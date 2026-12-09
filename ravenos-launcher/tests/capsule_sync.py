@@ -46,6 +46,37 @@ def sync_projection(cursor, *, trusted_head, trusted_digest, grant_allows_metada
     if cursor.get('settled_head')!=trusted_head or cursor.get('sync_digest')!=trusted_digest: raise ValueError('cursor mismatch')
     # No subject, free text, raw event, transcript, private memory, session token, or action.
     return {'settled_head':trusted_head,'sync_digest':trusted_digest}
+# Read adapter for the existing owner-native durable cursor format. It never writes
+# a cursor or authorizes a grant. The host must obtain the blob, expected work head,
+# and ancestry proof independently through an authenticated owner route.
+def verified_cursor_projection(raw, *, trusted_blob, required_work_head,
+                               ancestry_verified=False, grant_allows_metadata=False):
+    if grant_allows_metadata is not True:
+        raise PermissionError('metadata scope missing')
+    if ancestry_verified is not True:
+        raise ValueError('settled ancestry unverified')
+    if not isinstance(required_work_head,str) or not HEX40.fullmatch(required_work_head):
+        raise ValueError('required work head missing')
+    if not isinstance(raw,bytes) or len(raw)>65536 or not isinstance(trusted_blob,str) or not HEX40.fullmatch(trusted_blob) or git_blob_sha(raw)!=trusted_blob:
+        raise ValueError('trusted cursor blob mismatch')
+    def unique(pairs):
+        out={}
+        for k,v in pairs:
+            if k in out: raise ValueError('duplicate cursor key')
+            out[k]=v
+        return out
+    doc=json.loads(raw,object_pairs_hook=unique)
+    if not isinstance(doc,dict) or doc.get('schema')!='ravenos.chat-sync.durable-current.v1' or doc.get('authority')!='RAVEN' or doc.get('owner')!='RavenOS temporal composition':
+        raise ValueError('cursor owner mismatch')
+    cursor=doc.get('payload')
+    if not isinstance(cursor,dict) or doc.get('payload_sha256')!=digest(cursor) or doc.get('document_sha256')!=digest({k:v for k,v in doc.items() if k!='document_sha256'}):
+        raise ValueError('cursor digest mismatch')
+    flags=('transcript_content_included','private_content_included','chain_of_thought_included','owner_authority_granted','owner_effect_executed')
+    if any(cursor.get(k) is not False for k in flags) or doc.get('automatic_carrier_adoption') is not False or doc.get('effect_authority') is not False:
+        raise ValueError('cursor containment mismatch')
+    if cursor.get('settled_head')!=required_work_head:
+        raise ValueError('stale or wrong work coordinate')
+    return sync_projection(cursor,trusted_head=required_work_head,trusted_digest=cursor.get('sync_digest'),grant_allows_metadata=True)
 if __name__=='__main__':
     inputs=json.loads(Path(__file__).with_name('static-role-fixture.json').read_text())
     c=capsule(**inputs)
