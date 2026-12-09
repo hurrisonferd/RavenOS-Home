@@ -65,6 +65,24 @@ object RavenGoblinVisionOverlay {
         if (root != null) renderCurrent(context)
     }
 
+    // Secure only our own private image preview, not the normal cross-app bubble.
+    private fun setPreviewSecure(secure: Boolean): Boolean {
+        val params = lp ?: return !secure
+        val view = root ?: return !secure
+        val manager = wm ?: return !secure
+        val old = params.flags
+        val next = if (secure) old or WindowManager.LayoutParams.FLAG_SECURE else old and WindowManager.LayoutParams.FLAG_SECURE.inv()
+        if (old == next) return true
+        params.flags = next
+        return try {
+            manager.updateViewLayout(view, params)
+            true
+        } catch (_: Exception) {
+            params.flags = old
+            false
+        }
+    }
+
     private fun clearPreview() {
         previewGeneration++
         RavenScreenWatchService.discardPendingSnapshot()
@@ -75,6 +93,7 @@ object RavenGoblinVisionOverlay {
         previewBitmap?.recycle()
         previewBitmap = null
         previewMessage = ""
+        setPreviewSecure(false)
     }
 
     private fun askScreen(context: Context) {
@@ -90,6 +109,9 @@ object RavenGoblinVisionOverlay {
         clearPreview()
         val generation = previewGeneration
         waitingPreview = true
+        pendingRunnable?.let(handler::removeCallbacks)
+        pendingRunnable = null
+        pendingReaction = null
         previewMessage = "Waiting for a fresh permitted frame…"
         collapseRunnable?.let(handler::removeCallbacks)
         renderCurrent(context)
@@ -99,8 +121,10 @@ object RavenGoblinVisionOverlay {
                 return@requestSnapshot
             }
             waitingPreview = false
-            previewBitmap = bitmap
-            previewMessage = if (bitmap == null) reason else "Local preview • Destination: none (provider not connected). Sending disabled. Nothing sent."
+            val safe = bitmap != null && setPreviewSecure(true)
+            if (!safe) bitmap?.recycle()
+            previewBitmap = if (safe) bitmap else null
+            previewMessage = if (safe) "Local preview • Destination: none (provider not connected). Sending disabled. Nothing sent." else if (bitmap == null) reason else "Private preview protection unavailable; image discarded"
             renderCurrent(context)
             val expires = Runnable { if (generation == previewGeneration) clearScreenPreview(context) }
             expiry = expires
@@ -238,7 +262,11 @@ object RavenGoblinVisionOverlay {
         val eventGlyph = RavenEmployeePresentation.signalGlyph(lastSignal, lastDetail)
         when (mode) {
             Mode.CHIP -> {
-                statusView?.visibility = View.GONE
+                statusView?.apply {
+                    visibility = if (RavenScreenWatchService.isActive(context)) View.VISIBLE else View.GONE
+                    text = RavenScreenWatchService.status(context)
+                    setTextColor(0xFFBFC0CC.toInt())
+                }
                 ownerView?.apply {
                     visibility = View.VISIBLE
                     text = lastOwnerLine
@@ -253,7 +281,7 @@ object RavenGoblinVisionOverlay {
             Mode.COMMENT -> {
                 statusView?.apply {
                     visibility = View.VISIBLE
-                    text = listOf(if (RavenScreenWatchService.isActive(context)) "👁 META GOBLIN · CAPTURING" else "👁 META GOBLIN", eventGlyph).filter { it.isNotBlank() }.joinToString("  ")
+                    text = if (RavenScreenWatchService.isActive(context)) "👁 " + RavenScreenWatchService.status(context) else listOf("👁 META GOBLIN", eventGlyph).filter { it.isNotBlank() }.joinToString("  ")
                     setTextColor(0xFFBFC0CC.toInt())
                 }
                 ownerView?.apply {
@@ -455,7 +483,7 @@ object RavenGoblinVisionOverlay {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.END
@@ -516,7 +544,7 @@ object RavenGoblinVisionOverlay {
                             collapseRunnable?.let(handler::removeCallbacks)
                             clearPreview()
                             mode = when (mode) {
-                                Mode.CHIP -> if (lastNote.isBlank()) Mode.FEED else Mode.COMMENT
+                                Mode.CHIP -> if (lastNote.isBlank() && !RavenScreenWatchService.isActive(context)) Mode.FEED else Mode.COMMENT
                                 Mode.COMMENT -> Mode.FEED
                                 Mode.FEED -> Mode.CHIP
                             }

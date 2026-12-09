@@ -17,9 +17,15 @@ assert "createScreenCaptureIntent()" in activity
 assert "RavenGoblinReadOS.submit" not in service
 assert "RavenOfficeBarService.signal" not in ocr
 assert 'putString("last_text"' not in ocr and "putString(KEY_TEXT" not in ocr
-assert "Mode.CHIP -> if (lastNote.isBlank()) Mode.FEED else Mode.COMMENT" in overlay
+assert "Mode.CHIP -> if (lastNote.isBlank() && !RavenScreenWatchService.isActive(context)) Mode.FEED else Mode.COMMENT" in overlay
 assert "Mode.COMMENT -> Mode.FEED" in overlay and "Mode.FEED -> Mode.CHIP" in overlay
 assert "Destination: none (provider not connected)" in overlay
 assert "RavenOfficeBarService.signal" not in overlay
 assert "FLAG_SECURE" in overlay and "previewBitmap?.recycle()" in overlay
 print("LIVE_SCREEN_BRIDGE_STATIC_BOUNDARIES_PASS; Android compile and device behavior are separate")
+assert "FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_SECURE" not in overlay
+assert "setPreviewSecure(true)" in overlay and "setPreviewSecure(false)" in overlay
+assert "Receiving permitted pixels" in service and "Screen changed · local pixels only" in service
+assert "RavenScreenWatchService.status(context)" in overlay
+assert "pendingReaction = null" in overlay
+print("EYE_STATUS_AND_PREVIEW_SCOPE_STATIC_PASS")

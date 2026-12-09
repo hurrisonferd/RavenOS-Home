@@ -75,9 +75,13 @@ class RavenScreenWatchService : Service() {
         override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
             contentVisible = isVisible
             if (!isVisible) {
+                updateEyeStatus("Selected app hidden · capture paused")
                 cancelSnapshot("Selected content is not visible")
                 RavenGoblinVisionOverlay.clearScreenPreview(this@RavenScreenWatchService)
                 lastSample = null
+            } else if (active) {
+                lastSample = null
+                updateEyeStatus("Waiting for permitted pixels")
             }
         }
 
@@ -94,6 +98,7 @@ class RavenScreenWatchService : Service() {
                     old?.setOnImageAvailableListener(null, null)
                     old?.close()
                     lastSample = null
+                    updateEyeStatus("Screen resized · waiting for pixels")
                 } catch (_: Exception) {
                     stopInternal(explicit = false)
                 }
@@ -185,7 +190,7 @@ class RavenScreenWatchService : Service() {
             return
         }
         active = true
-        RavenGoblinVisionOverlay.refreshEye(this)
+        updateEyeStatus("Capture started · waiting for permitted pixels")
         RavenOfficeBarService.signal(
             this,
             "SCREEN_VISUAL",
@@ -261,6 +266,12 @@ class RavenScreenWatchService : Service() {
         main.postDelayed(timeout, 5_000L)
     }
 
+    private fun updateEyeStatus(value: String) {
+        if (eyeStatus == value) return
+        eyeStatus = value
+        RavenGoblinVisionOverlay.refreshEye(this)
+    }
+
     private fun analyze(image: Image) {
         if (stopping) return
         val now = System.currentTimeMillis()
@@ -308,6 +319,20 @@ class RavenScreenWatchService : Service() {
             }
         }
         if (idx < 32) return
+        // Uniform frames are ambiguous (blank, protected, or a legitimately plain view).
+        // Never claim a protected or blank frame is readable.
+        var low = 255
+        var high = 0
+        for (i in 0 until idx) {
+            low = minOf(low, samples[i])
+            high = maxOf(high, samples[i])
+        }
+        if (high < 8 || high - low < 3) {
+            lastSample = null
+            updateEyeStatus("Blank or uniform view · no readable pixels established")
+            return
+        }
+        if (lastSample == null) updateEyeStatus("Receiving permitted pixels · local only")
         val avg = (sumLum / idx).toInt()
         val rgb = Triple((sumR / idx).toInt(), (sumG / idx).toInt(), (sumB / idx).toInt())
         val hash = perceptualHash(samples, idx, avg)
@@ -328,6 +353,7 @@ class RavenScreenWatchService : Service() {
             if (meaningful && now - lastEmitAt >= 1200L) {
                 lastEmitAt = now
                 ignoreFrames = 2
+                updateEyeStatus("Screen changed · local pixels only")
                 RavenOfficeBarService.signal(
                     this,
                     "SCREEN_VISUAL",
@@ -418,6 +444,7 @@ class RavenScreenWatchService : Service() {
         stopping = true
         val wasActive = projection != null || active
         active = false
+        eyeStatus = "Eye stopped"
         contentVisible = false
         cancelSnapshot("Goblin Eye stopped")
         RavenGoblinVisionOverlay.clearScreenPreview(this)
@@ -457,6 +484,7 @@ class RavenScreenWatchService : Service() {
     companion object {
         @Volatile private var instance: RavenScreenWatchService? = null
         @Volatile private var active = false
+        @Volatile private var eyeStatus = "Eye stopped"
         const val CHANNEL_ID = "ravenos_goblin_eye"
         const val NOTIFICATION_ID = 0x474F42
         const val ACTION_START = "com.ravenos.launcher.screenwatch.START"
@@ -465,6 +493,7 @@ class RavenScreenWatchService : Service() {
         const val EXTRA_RESULT_DATA = "result_data"
 
         fun isActive(context: Context): Boolean = active && instance != null
+        fun status(context: Context): String = if (isActive(context)) eyeStatus else "Eye stopped"
 
         // UI callers use the main looper. No grant, image or active state survives process death.
         fun requestSnapshot(callback: (Bitmap?, String) -> Unit) {
