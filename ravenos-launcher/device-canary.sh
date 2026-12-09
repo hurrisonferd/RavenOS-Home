@@ -13,8 +13,40 @@ if [[ ! -s "$APK" ]]; then
   exit 2
 fi
 
+MODE="${2:---inspect-only}"
+[[ "$MODE" == "--inspect-only" || "$MODE" == "--install" ]] || { echo "BLOCKED: use --inspect-only or --install" >&2; exit 2; }
+SIGNER="${APKSIGNER:-$(command -v apksigner || true)}"
+if [[ -z "$SIGNER" && -n "${ANDROID_HOME:-}" ]]; then
+  SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+fi
+[[ -x "$SIGNER" ]] || { echo "BLOCKED: apksigner required" >&2; exit 2; }
 adb wait-for-device
 SERIAL="$(adb get-serialno)"
+CERT_TMP="$(mktemp -d)"
+trap 'rm -rf "$CERT_TMP"' EXIT
+cert_digests() {
+  local report
+  report="$("$SIGNER" verify --print-certs "$1")" || return 1
+  printf '%s\n' "$report" | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]' | sort
+}
+CANDIDATE_CERTS="$(cert_digests "$APK")"
+[[ -n "$CANDIDATE_CERTS" ]] || { echo "BLOCKED: candidate signature missing" >&2; exit 2; }
+printf 'candidate certificate SHA-256:\n%s\n' "$CANDIDATE_CERTS"
+INSTALLED_BASE="$(adb shell pm path "$PKG" | tr -d '\r' | sed -n 's/^package:\(.*\/base\.apk\)$/\1/p' | head -1)"
+[[ -n "$INSTALLED_BASE" ]] || { echo "BLOCKED: existing launcher base APK not found; upgrade-only canary" >&2; exit 2; }
+adb pull "$INSTALLED_BASE" "$CERT_TMP/installed.apk" >/dev/null
+INSTALLED_CERTS="$(cert_digests "$CERT_TMP/installed.apk")"
+[[ -n "$INSTALLED_CERTS" ]] || { echo "BLOCKED: installed signature unavailable" >&2; exit 2; }
+printf 'installed certificate SHA-256:\n%s\n' "$INSTALLED_CERTS"
+[[ "$CANDIDATE_CERTS" == "$INSTALLED_CERTS" ]] || { echo "HOLD: certificate mismatch; never uninstall to force upgrade" >&2; exit 2; }
+echo "PASS: signing certificate sets match"
+if [[ "$MODE" == "--inspect-only" ]]; then
+  echo "INSPECT_ONLY: no installation performed"
+  exit 0
+fi
+[[ "${RAVEN_HOME_BACKUP_VERIFIED:-}" == "YES" ]] || { echo "HOLD: verify Home recovery/backup before --install" >&2; exit 2; }
+[[ "${RAVEN_INSTALLED_APK_BACKUP:-}" != "" && -s "$RAVEN_INSTALLED_APK_BACKUP" ]] || { echo "HOLD: supply exact installed APK backup path" >&2; exit 2; }
+cmp -s "$CERT_TMP/installed.apk" "$RAVEN_INSTALLED_APK_BACKUP" || { echo "HOLD: installed APK backup differs" >&2; exit 2; }
 echo "RAVENOS DEVICE CANARY"
 echo "device=$SERIAL"
 echo "apk=$APK"

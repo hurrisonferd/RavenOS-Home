@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -23,7 +22,6 @@ private object GridLogin {
 class RavenGridLoginActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val status = TextView(this).apply { text = "GridMCP login check. No screen, microphone or device access." }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -50,7 +48,6 @@ class RavenGridLoginActivity : Activity() {
 class RavenGridLoginCallbackActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val status = TextView(this).apply { text = "Checking GridMCP login…" }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

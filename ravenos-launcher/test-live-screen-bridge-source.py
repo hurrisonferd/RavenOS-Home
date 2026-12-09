@@ -29,3 +29,14 @@ assert "Receiving permitted pixels" in service and "Screen changed · local pixe
 assert "RavenScreenWatchService.status(context)" in overlay
 assert "pendingReaction = null" in overlay
 print("EYE_STATUS_AND_PREVIEW_SCOPE_STATIC_PASS")
+
+login = (r / "RavenGridLoginActivity.kt").read_text()
+assert "FLAG_SECURE" not in login and "setFlags(" not in login
+assert "previewCleanupBlocked = true" in overlay and "root?.visibility = View.GONE" in overlay
+assert "manager.removeViewImmediate(view)" in overlay and "private_preview_cleanup_pending" in overlay
+assert "if (previewCleanupBlocked) return" in overlay
+canary = (base / "device-canary.sh").read_text()
+assert canary.index("certificate mismatch") < canary.index('adb install -r')
+assert canary.index("INSPECT_ONLY: no installation performed") < canary.index('adb install -r')
+assert canary.index("installed APK backup differs") < canary.index('adb install -r')
+print("SCREENSHOT_AND_INSTALL_SAFETY_STATIC_PASS; real Galaxy screenshots and signer comparison pending")

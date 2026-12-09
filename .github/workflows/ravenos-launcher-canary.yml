@@ -212,6 +212,14 @@ jobs:
           grep -F "package: name='com.ravenos.launcher'" RavenOS-Launcher-badging.txt
           grep -F "application-label:'RavenOS Launcher'" RavenOS-Launcher-badging.txt
 
+      - name: Verify APK signing certificate
+        run: |
+          set -euo pipefail
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          test -x "$SIGNER"
+          "$SIGNER" verify --verbose --print-certs RavenOS-Launcher-debug.apk | tee RavenOS-Launcher-signing.txt
+          grep -F 'certificate SHA-256 digest:' RavenOS-Launcher-signing.txt
+
       - name: Upload RavenOS Launcher APK
         uses: actions/upload-artifact@v4
         with:
@@ -220,4 +228,5 @@ jobs:
             RavenOS-Launcher-debug.apk
             RavenOS-Launcher-debug.sha256
             RavenOS-Launcher-badging.txt
+            RavenOS-Launcher-signing.txt
             ravenos-launcher/device-canary.sh

@@ -83,6 +83,8 @@ object RavenGoblinVisionOverlay {
         }
     }
 
+    private var previewCleanupBlocked = false
+
     private fun clearPreview() {
         previewGeneration++
         RavenScreenWatchService.discardPendingSnapshot()
@@ -93,7 +95,34 @@ object RavenGoblinVisionOverlay {
         previewBitmap?.recycle()
         previewBitmap = null
         previewMessage = ""
-        setPreviewSecure(false)
+        if (!setPreviewSecure(false)) {
+            // Never leave a visible secure overlay after discarding its private bitmap.
+            previewCleanupBlocked = true
+            root?.visibility = View.GONE
+            detachPreviewWindow()
+        }
+    }
+
+    private fun detachPreviewWindow(): Boolean {
+        val view = root ?: run { previewCleanupBlocked = false; return true }
+        val manager = wm ?: return false
+        try { manager.removeViewImmediate(view) } catch (_: Exception) {
+            if (view.isAttachedToWindow) return false
+        }
+        root = null
+        statusView = null
+        ownerView = null
+        noteView = null
+        contextView = null
+        askView = null
+        stopView = null
+        previewView = null
+        previewStatus = null
+        cancelView = null
+        lp = null
+        wm = null
+        previewCleanupBlocked = false
+        return true
     }
 
     private fun askScreen(context: Context) {
@@ -107,6 +136,7 @@ object RavenGoblinVisionOverlay {
             return
         }
         clearPreview()
+        if (previewCleanupBlocked) return
         val generation = previewGeneration
         waitingPreview = true
         pendingRunnable?.let(handler::removeCallbacks)
@@ -246,6 +276,10 @@ object RavenGoblinVisionOverlay {
             return
         }
 
+        if (previewCleanupBlocked && !detachPreviewWindow()) {
+            RavenSurfaceIntegrity.mark(context, RavenSurfaceIntegrity.FOLLOW_ME, "BLOCKED", stateAt, "private_preview_cleanup_pending")
+            return
+        }
         ensureView(context.applicationContext)
         val box = root ?: run {
             RavenSurfaceIntegrity.mark(context, RavenSurfaceIntegrity.FOLLOW_ME, "BLOCKED", stateAt, "goblin_vision_unavailable")
@@ -405,20 +439,8 @@ object RavenGoblinVisionOverlay {
         pendingRunnable?.let(handler::removeCallbacks)
         pendingRunnable = null
         pendingReaction = null
-        val view = root ?: return
-        try { wm?.removeView(view) } catch (_: Throwable) {}
-        root = null
-        statusView = null
-        ownerView = null
-        noteView = null
-        contextView = null
-        askView = null
-        stopView = null
-        previewView = null
-        previewStatus = null
-        cancelView = null
-        lp = null
-        wm = null
+        root?.visibility = View.GONE
+        previewCleanupBlocked = !detachPreviewWindow()
     }
 
     private fun ensureView(context: Context) {
