@@ -26,8 +26,9 @@ CERT_TMP="$(mktemp -d)"
 trap 'rm -rf "$CERT_TMP"' EXIT
 cert_digests() {
   local report
-  report="$("$SIGNER" verify --print-certs "$1")" || return 1
-  printf '%s\n' "$report" | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]' | sort
+  report="$("$SIGNER" verify --verbose --print-certs "$1")" || return 1
+  # Build-tools output may use either Signer #1 or V2 Signer: labels.
+  printf '%s\n' "$report" | sed -nE 's/^(V[0-9.]+ )?Signer( #[0-9]+)?:? certificate SHA-256 digest: ([0-9A-Fa-f]{64})[[:space:]]*$/\3/p' | tr '[:upper:]' '[:lower:]' | sort -u
 }
 CANDIDATE_CERTS="$(cert_digests "$APK")"
 [[ -n "$CANDIDATE_CERTS" ]] || { echo "BLOCKED: candidate signature missing" >&2; exit 2; }
