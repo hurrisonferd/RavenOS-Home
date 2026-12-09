@@ -2,7 +2,7 @@ name: RavenOS Launcher Canary
 
 on:
   push:
-    branches: [ravenos-launcher]
+    branches: [ravenos-launcher, meta-goblin-0.9.1-live-screen-bridge]
     paths:
       - 'ravenos-launcher/**'
       - 'faeryware/house/**'
@@ -182,6 +182,10 @@ jobs:
           grep -R 'RavenSurfaceIntegrity.compact' "$RAVEN/RavenSystemDeckPane.kt"
           grep -R 'RavenScreenMonitor.start' "$RAVEN/RavenOfficeBarService.kt"
           test -s 'ravenos-launcher/device-canary.sh'
+
+      - name: Verify local screen bridge boundaries
+        run: |
+          python3 ravenos-launcher/test-live-screen-bridge-source.py
 
       - name: Fast Kotlin compile gate
         working-directory: faeryware/house/iappyxOS-Launcher/src/launcher

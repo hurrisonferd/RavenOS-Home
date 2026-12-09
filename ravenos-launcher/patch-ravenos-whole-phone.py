@@ -49,7 +49,7 @@ replace_once(
     manifest,
     "RAVENOS WHOLE PHONE: owner-armed Goblin Eye",
     "    </application>",
-    '''        <!-- RAVENOS WHOLE PHONE: owner-armed Goblin Eye. No boot start; Android consent required per session. -->\n        <activity\n            android:name=".ravenos.RavenScreenWatchActivity"\n            android:exported="false"\n            android:excludeFromRecents="true"\n            android:noHistory="true" />\n\n        <service\n            android:name=".ravenos.RavenScreenWatchService"\n            android:exported="false"\n            android:foregroundServiceType="mediaProjection" />\n\n    </application>''',
+    '''        <!-- RAVENOS WHOLE PHONE: owner-armed Goblin Eye. No boot start; Android consent required per session. -->\n        <activity\n            android:name=".ravenos.RavenScreenWatchActivity"\n            android:exported="false"\n            android:excludeFromRecents="true"\n            android:noHistory="false" />\n\n        <service\n            android:name=".ravenos.RavenScreenWatchService"\n            android:exported="false"\n            android:foregroundServiceType="mediaProjection" />\n\n    </application>''',
 )
 
 old_post = '''        // RAVENOS OFFICE BAR: notification-source signal. Metadata only here; no body/text routing.\n        if (sbn != null) {\n            com.iappyx.launcher.ravenos.RavenOfficeBarService.signal(\n                this, "NOTIFICATION", "package:${sbn.packageName}",\n            )\n        }\n'''

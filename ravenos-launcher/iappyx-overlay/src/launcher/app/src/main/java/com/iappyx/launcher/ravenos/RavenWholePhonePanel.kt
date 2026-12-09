@@ -57,11 +57,11 @@ object RavenWholePhonePanel {
             RavenOfficeBarService.signal(activity, "MEDIA_SESSION", RavenMediaSessionSenseOS.signalDetail(RavenMediaSessionSenseOS.snapshot(activity)))
         }
 
-        section("GOBLIN EYE 👁", "Owner-armed MediaProjection. Low-resolution frames are sampled in memory into motion/color/hash deltas; raw frames are not persisted by ScreenWatchOS.")
+        section("GOBLIN EYE 👁", "Owner-armed MediaProjection. Select a single app in Android's chooser. Local visual deltas and a one-shot Ask preview; no raw frames saved.")
         button("👁 ARM GOBLIN EYE") { RavenPermissionDeck.armGoblinEye(activity) }
         button("STOP GOBLIN EYE") { RavenPermissionDeck.stopGoblinEye(activity) }
 
-        section("GOBLIN READ 👁🔤", "Optional local OCR layered on Goblin Eye. Changed frames may become short visible-text snippets for meta commentary. Raw frames are discarded; obvious credential/verification surfaces are suppressed. Requires Goblin Eye to be armed separately.")
+        section("GOBLIN READ 👁🔤", "Optional local OCR preference retained. Background OCR and screen-text history are disabled. Ask currently previews an image locally; text preview and provider transport are held.")
         button("ENABLE LOCAL GOBLIN READ") { RavenGoblinReadOS.setEnabled(activity, true) }
         button("DISABLE GOBLIN READ") { RavenGoblinReadOS.setEnabled(activity, false) }
 

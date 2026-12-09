@@ -2,6 +2,7 @@ package com.iappyx.launcher.ravenos
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -14,7 +15,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Button
 import android.widget.TextView
 import kotlin.math.abs
 
@@ -42,6 +45,68 @@ object RavenGoblinVisionOverlay {
     private var ownerView: TextView? = null
     private var noteView: TextView? = null
     private var contextView: TextView? = null
+    private var askView: Button? = null
+    private var stopView: Button? = null
+    private var previewView: ImageView? = null
+    private var previewStatus: TextView? = null
+    private var cancelView: Button? = null
+    private var previewBitmap: Bitmap? = null
+    private var previewMessage: String = ""
+    private var previewGeneration = 0L
+    private var waitingPreview = false
+    private var expiry: Runnable? = null
+
+    fun refreshEye(context: Context) {
+        if (root != null) renderCurrent(context)
+    }
+
+    fun clearScreenPreview(context: Context) {
+        clearPreview()
+        if (root != null) renderCurrent(context)
+    }
+
+    private fun clearPreview() {
+        previewGeneration++
+        RavenScreenWatchService.discardPendingSnapshot()
+        expiry?.let(handler::removeCallbacks)
+        expiry = null
+        waitingPreview = false
+        previewView?.setImageDrawable(null)
+        previewBitmap?.recycle()
+        previewBitmap = null
+        previewMessage = ""
+    }
+
+    private fun askScreen(context: Context) {
+        if (!RavenScreenWatchService.isActive(context)) {
+            try {
+                context.startActivity(Intent(context, RavenScreenWatchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                previewMessage = "Unable to open Android consent"
+                renderCurrent(context)
+            }
+            return
+        }
+        clearPreview()
+        val generation = previewGeneration
+        waitingPreview = true
+        previewMessage = "Waiting for a fresh permitted frame…"
+        collapseRunnable?.let(handler::removeCallbacks)
+        renderCurrent(context)
+        RavenScreenWatchService.requestSnapshot { bitmap, reason ->
+            if (generation != previewGeneration || root == null || mode != Mode.COMMENT || !RavenScreenWatchService.isActive(context)) {
+                bitmap?.recycle()
+                return@requestSnapshot
+            }
+            waitingPreview = false
+            previewBitmap = bitmap
+            previewMessage = if (bitmap == null) reason else "Local preview • Destination: none (provider not connected). Sending disabled. Nothing sent."
+            renderCurrent(context)
+            val expires = Runnable { if (generation == previewGeneration) clearScreenPreview(context) }
+            expiry = expires
+            handler.postDelayed(expires, 30_000L)
+        }
+    }
     private val handler = Handler(Looper.getMainLooper())
     private var collapseRunnable: Runnable? = null
     private var pendingRunnable: Runnable? = null
@@ -69,12 +134,13 @@ object RavenGoblinVisionOverlay {
     ) {
         val packet = RavenEmployeePresentation.packet(member, signal, detail, note)
         remember(context, member, packet.ownerLine, cleanVisible(packet.note), signal, detail, hauntMode)
-        mode = if (lastNote.isBlank()) Mode.CHIP else Mode.COMMENT
+        if (!waitingPreview && previewBitmap == null && previewMessage.isBlank()) mode = if (lastNote.isBlank()) Mode.CHIP else Mode.COMMENT
         renderCurrent(context)
     }
 
     fun renderReaction(context: Context, reaction: RavenReactionPacket, hauntMode: RavenHauntMode) {
         if (reaction.markerId == lastMarkerId) return
+        if (waitingPreview || previewBitmap != null || previewMessage.isNotBlank()) return
         val spoken = cleanVisible(reaction.dialogue)
         if (mode == Mode.COMMENT) {
             val elapsed = System.currentTimeMillis() - lastCommentAt
@@ -187,7 +253,7 @@ object RavenGoblinVisionOverlay {
             Mode.COMMENT -> {
                 statusView?.apply {
                     visibility = View.VISIBLE
-                    text = listOf("👁 META GOBLIN", eventGlyph).filter { it.isNotBlank() }.joinToString("  ")
+                    text = listOf(if (RavenScreenWatchService.isActive(context)) "👁 META GOBLIN · CAPTURING" else "👁 META GOBLIN", eventGlyph).filter { it.isNotBlank() }.joinToString("  ")
                     setTextColor(0xFFBFC0CC.toInt())
                 }
                 ownerView?.apply {
@@ -234,6 +300,19 @@ object RavenGoblinVisionOverlay {
                 }
             }
         }
+
+        val comment = mode == Mode.COMMENT
+        askView?.visibility = if (comment && !waitingPreview && previewBitmap == null) View.VISIBLE else View.GONE
+        stopView?.visibility = if (comment && RavenScreenWatchService.isActive(context)) View.VISIBLE else View.GONE
+        previewView?.apply {
+            visibility = if (comment && previewBitmap != null) View.VISIBLE else View.GONE
+            setImageBitmap(if (comment) previewBitmap else null)
+        }
+        previewStatus?.apply {
+            visibility = if (comment && previewMessage.isNotBlank()) View.VISIBLE else View.GONE
+            text = previewMessage
+        }
+        cancelView?.visibility = if (comment && (waitingPreview || previewBitmap != null || previewMessage.isNotBlank())) View.VISIBLE else View.GONE
 
         lp?.let { params ->
             val widthDp = when (mode) {
@@ -282,7 +361,7 @@ object RavenGoblinVisionOverlay {
         collapseRunnable?.let(handler::removeCallbacks)
         if (!reaction.interruptible || hauntMode == RavenHauntMode.APOCALYPSE) return
         val runnable = Runnable {
-            if (mode == Mode.COMMENT) {
+            if (mode == Mode.COMMENT && !waitingPreview && previewBitmap == null && previewMessage.isBlank()) {
                 mode = Mode.CHIP
                 renderCurrent(context.applicationContext)
             }
@@ -292,6 +371,7 @@ object RavenGoblinVisionOverlay {
     }
 
     fun hide() {
+        clearPreview()
         collapseRunnable?.let(handler::removeCallbacks)
         collapseRunnable = null
         pendingRunnable?.let(handler::removeCallbacks)
@@ -304,6 +384,11 @@ object RavenGoblinVisionOverlay {
         ownerView = null
         noteView = null
         contextView = null
+        askView = null
+        stopView = null
+        previewView = null
+        previewStatus = null
+        cancelView = null
         lp = null
         wm = null
     }
@@ -338,13 +423,39 @@ object RavenGoblinVisionOverlay {
             setPadding(0, dp(context, 6), 0, 0)
         }.also(box::addView)
 
+        askView = Button(context).apply {
+            text = "Ask about this screen"
+            isAllCaps = false
+            setOnClickListener { askScreen(context) }
+        }.also(box::addView)
+        previewView = ImageView(context).apply {
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 240))
+            contentDescription = "Exact local snapshot preview"
+        }.also(box::addView)
+        previewStatus = TextView(context).apply {
+            textSize = 12f
+            setTextColor(0xFFF8F8FC.toInt())
+        }.also(box::addView)
+        cancelView = Button(context).apply {
+            text = "Discard preview"
+            isAllCaps = false
+            setOnClickListener { clearScreenPreview(context) }
+        }.also(box::addView)
+        stopView = Button(context).apply {
+            text = "Stop Eye"
+            isAllCaps = false
+            setOnClickListener { RavenScreenWatchService.stop(context) }
+        }.also(box::addView)
+
         val params = WindowManager.LayoutParams(
             dp(context, 302),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_SECURE,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.END
@@ -403,6 +514,7 @@ object RavenGoblinVisionOverlay {
                             } catch (_: Throwable) {}
                         } else {
                             collapseRunnable?.let(handler::removeCallbacks)
+                            clearPreview()
                             mode = when (mode) {
                                 Mode.CHIP -> if (lastNote.isBlank()) Mode.FEED else Mode.COMMENT
                                 Mode.COMMENT -> Mode.FEED

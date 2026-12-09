@@ -1,6 +1,8 @@
 package com.iappyx.launcher.ravenos
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.widget.Toast
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
@@ -18,11 +20,34 @@ class RavenScreenWatchActivity : Activity() {
             finish()
             return
         }
+        if (savedInstanceState?.getBoolean("consent_launched") == true) {
+            consentLaunched = true
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Start Goblin Eye?")
+            .setMessage("Stop Gemini Live screen sharing or any other screen share first. In Android's chooser, select only the app you want to share (for example ChatGPT). Goblin Eye cannot inspect another app's projection status. No screen data is sent.")
+            .setNegativeButton("Cancel") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .setPositiveButton("Other sharing stopped") { _, _ -> requestCapture() }
+            .show()
+    }
+
+    private var consentLaunched = false
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("consent_launched", consentLaunched)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun requestCapture() {
+        if (consentLaunched) return
         val manager = getSystemService(MediaProjectionManager::class.java) ?: run {
             finish()
             return
         }
         try {
+            consentLaunched = true
             startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE)
         } catch (_: Throwable) {
             finish()
@@ -37,7 +62,9 @@ class RavenScreenWatchActivity : Activity() {
                 .setAction(RavenScreenWatchService.ACTION_START)
                 .putExtra(RavenScreenWatchService.EXTRA_RESULT_CODE, resultCode)
                 .putExtra(RavenScreenWatchService.EXTRA_RESULT_DATA, data)
-            try { ContextCompat.startForegroundService(this, start) } catch (_: Throwable) {}
+            try { ContextCompat.startForegroundService(this, start) } catch (_: Exception) {
+                Toast.makeText(this, "Goblin Eye could not start", Toast.LENGTH_SHORT).show()
+            }
         }
         finish()
     }

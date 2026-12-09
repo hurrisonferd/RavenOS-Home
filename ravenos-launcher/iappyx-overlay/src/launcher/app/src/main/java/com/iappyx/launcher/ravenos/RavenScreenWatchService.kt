@@ -1,5 +1,11 @@
 package com.iappyx.launcher.ravenos
 
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.SystemClock
+import android.os.PowerManager
+import android.view.WindowManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -17,25 +23,47 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
-import android.os.HandlerThread
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.iappyx.launcher.R
 import kotlin.math.abs
 
 /**
- * Owner-armed whole-screen Goblin Eye.
+ * Owner-armed Goblin Eye; Android owns selected-app consent.
  *
  * Raw frames stay in memory and are immediately discarded. The default analyzer emits coarse
- * deterministic visual deltas. When Raven separately enables Goblin Read, selected changed frames
- * may also be copied into local ML Kit OCR; the bitmap is recycled after recognition and never saved.
+ * deterministic visual deltas. Ask takes one fresh in-memory frame, never sends it to Office Bar.
+ * All capture lifecycle transitions and frame acceptance run on the main looper.
  */
 class RavenScreenWatchService : Service() {
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var reader: ImageReader? = null
-    private var workerThread: HandlerThread? = null
-    private var worker: Handler? = null
+    private val main = Handler(android.os.Looper.getMainLooper())
+    private var snapshotCallback: ((Bitmap?, String) -> Unit)? = null
+    private var snapshotTimeout: Runnable? = null
+    private var contentVisible = false
+    private var screenReceiverRegistered = false
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) stopInternal(explicit = false, systemStop = true)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        active = false
+        getSharedPreferences("ravenos_screen_watch_v1", Context.MODE_PRIVATE).edit().remove("active").apply()
+        RavenGoblinReadOS.clearLegacyReading(this)
+        ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+        screenReceiverRegistered = true
+    }
+
+    private fun unlocked(): Boolean =
+        getSystemService(PowerManager::class.java)?.isInteractive == true &&
+            getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false
     private var lastSample: IntArray? = null
     private var lastHash: Long = 0L
     private var lastAnalyzeAt = 0L
@@ -44,6 +72,34 @@ class RavenScreenWatchService : Service() {
     private var stopping = false
 
     private val projectionCallback = object : MediaProjection.Callback() {
+        override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
+            contentVisible = isVisible
+            if (!isVisible) {
+                cancelSnapshot("Selected content is not visible")
+                RavenGoblinVisionOverlay.clearScreenPreview(this@RavenScreenWatchService)
+                lastSample = null
+            }
+        }
+
+        override fun onCapturedContentResize(width: Int, height: Int) {
+            if (!stopping && virtualDisplay != null && width > 0 && height > 0) {
+                cancelSnapshot("Screen size changed; ask again")
+                RavenGoblinVisionOverlay.clearScreenPreview(this@RavenScreenWatchService)
+                try {
+                    val old = reader
+                    val next = makeReader(width, height)
+                    reader = next
+                    virtualDisplay?.resize(next.width, next.height, resources.displayMetrics.densityDpi)
+                    virtualDisplay?.surface = next.surface
+                    old?.setOnImageAvailableListener(null, null)
+                    old?.close()
+                    lastSample = null
+                } catch (_: Exception) {
+                    stopInternal(explicit = false)
+                }
+            }
+        }
+
         override fun onStop() {
             if (stopping) return
             stopInternal(explicit = false, stopProjection = false, systemStop = true)
@@ -60,18 +116,24 @@ class RavenScreenWatchService : Service() {
             }
             ACTION_START -> {
                 val code = intent.getIntExtra(EXTRA_RESULT_CODE, Int.MIN_VALUE)
-                val data = intent.intentExtra(EXTRA_RESULT_DATA) ?: return START_NOT_STICKY
-                if (code == Int.MIN_VALUE) return START_NOT_STICKY
-                if (projection != null) return START_STICKY
+                val data = intent.intentExtra(EXTRA_RESULT_DATA)
+                if (projection != null) return START_NOT_STICKY
+                if (data == null || code != android.app.Activity.RESULT_OK || !unlocked()) {
+                    stopInternal(explicit = false)
+                    return START_NOT_STICKY
+                }
                 stopping = false
-                startProjection(code, data)
+                try { startProjection(code, data) } catch (_: Exception) { stopInternal(explicit = false) }
             }
         }
-        return START_STICKY
+        if (projection == null) stopSelf()
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         stopInternal(explicit = false)
+        if (screenReceiverRegistered) { unregisterReceiver(screenOff); screenReceiverRegistered = false }
+        if (instance === this) instance = null
         super.onDestroy()
     }
 
@@ -96,19 +158,13 @@ class RavenScreenWatchService : Service() {
         p.registerCallback(projectionCallback, Handler(mainLooper))
 
         val metrics = resources.displayMetrics
-        val width = 240
-        val height = ((metrics.heightPixels.toFloat() / metrics.widthPixels.coerceAtLeast(1)) * width)
-            .toInt().coerceIn(240, 560)
-        val imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        val bounds = if (Build.VERSION.SDK_INT >= 30) getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds else null
+        val imageReader = makeReader(bounds?.width() ?: metrics.widthPixels, bounds?.height() ?: metrics.heightPixels)
         reader = imageReader
-        val thread = HandlerThread("RavenGoblinEye").also { it.start() }
-        workerThread = thread
-        val handler = Handler(thread.looper)
-        worker = handler
-        imageReader.setOnImageAvailableListener({ source ->
-            val image = try { source.acquireLatestImage() } catch (_: Throwable) { null } ?: return@setOnImageAvailableListener
-            try { analyze(image) } finally { image.close() }
-        }, handler)
+        val width = imageReader.width
+        val height = imageReader.height
+        // Android 14+ reports selected content visibility; until then fail closed for Ask.
+        contentVisible = Build.VERSION.SDK_INT < 34
 
         virtualDisplay = try {
             p.createVirtualDisplay(
@@ -119,7 +175,7 @@ class RavenScreenWatchService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 imageReader.surface,
                 null,
-                handler,
+                main,
             )
         } catch (_: Throwable) {
             null
@@ -128,12 +184,81 @@ class RavenScreenWatchService : Service() {
             stopInternal(explicit = false)
             return
         }
-        setActive(this, true)
+        active = true
+        RavenGoblinVisionOverlay.refreshEye(this)
         RavenOfficeBarService.signal(
             this,
             "SCREEN_VISUAL",
             "state:armed|size:${width}x$height|goblin_read:${RavenGoblinReadOS.isEnabled(this)}|raw_persist:false|cloud:false",
         )
+    }
+
+    private fun makeReader(sourceWidth: Int, sourceHeight: Int): ImageReader {
+        val scale = minOf(1.0, 1080.0 / minOf(sourceWidth, sourceHeight).coerceAtLeast(1), 2400.0 / maxOf(sourceWidth, sourceHeight).coerceAtLeast(1))
+        val width = (sourceWidth * scale).toInt().coerceAtLeast(1)
+        val height = (sourceHeight * scale).toInt().coerceAtLeast(1)
+        return ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).apply {
+            setOnImageAvailableListener({ source ->
+                val image = try { source.acquireLatestImage() } catch (_: Exception) { null } ?: return@setOnImageAvailableListener
+                try {
+                    if (stopping || !active || reader !== source) return@setOnImageAvailableListener
+                    if (!unlocked()) {
+                        main.post { stopInternal(explicit = false, systemStop = true) }
+                        return@setOnImageAvailableListener
+                    }
+                    if (!contentVisible) return@setOnImageAvailableListener
+                    val callback = snapshotCallback
+                    if (callback != null) {
+                        snapshotCallback = null
+                        snapshotTimeout?.let(main::removeCallbacks)
+                        snapshotTimeout = null
+                        val bitmap = snapshotBitmap(image)
+                        if (bitmap == null || blank(bitmap)) {
+                            bitmap?.recycle()
+                            callback(null, "Blank or unavailable screen; nothing shared")
+                        } else {
+                            callback(bitmap, "")
+                        }
+                    }
+                    analyze(image)
+                } finally { image.close() }
+            }, main)
+        }
+    }
+
+    private fun blank(bitmap: Bitmap): Boolean {
+        var low = 255
+        var high = 0
+        for (y in 0 until 12) for (x in 0 until 12) {
+            val p = bitmap.getPixel((x * bitmap.width / 12).coerceAtMost(bitmap.width - 1), (y * bitmap.height / 12).coerceAtMost(bitmap.height - 1))
+            val l = (android.graphics.Color.red(p) + android.graphics.Color.green(p) + android.graphics.Color.blue(p)) / 3
+            low = minOf(low, l)
+            high = maxOf(high, l)
+        }
+        return high < 8 || high - low < 3
+    }
+
+    private fun cancelSnapshot(reason: String) {
+        snapshotTimeout?.let(main::removeCallbacks)
+        snapshotTimeout = null
+        val callback = snapshotCallback
+        snapshotCallback = null
+        callback?.invoke(null, reason)
+    }
+
+    private fun queueSnapshot(callback: (Bitmap?, String) -> Unit) {
+        if (!active || stopping || !contentVisible || !unlocked()) {
+            callback(null, "Goblin Eye is stopped, locked or selected content is hidden")
+            return
+        }
+        if (snapshotCallback != null) {
+            callback(null, "A screen request is already pending")
+            return
+        }
+        snapshotCallback = callback
+        val timeout = Runnable { cancelSnapshot("No fresh permitted frame; try again") }
+        snapshotTimeout = timeout
+        main.postDelayed(timeout, 5_000L)
     }
 
     private fun analyze(image: Image) {
@@ -187,7 +312,6 @@ class RavenScreenWatchService : Service() {
         val rgb = Triple((sumR / idx).toInt(), (sumG / idx).toInt(), (sumB / idx).toInt())
         val hash = perceptualHash(samples, idx, avg)
         val prior = lastSample
-        var shouldRead = prior == null
         if (prior != null) {
             val n = minOf(prior.size, samples.size, idx)
             var changed = 0
@@ -201,7 +325,6 @@ class RavenScreenWatchService : Service() {
             val delta = (deltaSum / n.coerceAtLeast(1)).toInt()
             val hashDistance = java.lang.Long.bitCount(hash xor lastHash)
             val meaningful = motion >= 18 || delta >= 20 || hashDistance >= 22
-            shouldRead = meaningful
             if (meaningful && now - lastEmitAt >= 1200L) {
                 lastEmitAt = now
                 ignoreFrames = 2
@@ -213,34 +336,29 @@ class RavenScreenWatchService : Service() {
             }
         }
 
-        if (shouldRead && RavenGoblinReadOS.isEnabled(this)) {
-            snapshotBitmap(image)?.let { RavenGoblinReadOS.submit(this, it) }
-        }
         lastSample = samples
         lastHash = hash
     }
 
     private fun snapshotBitmap(image: Image): Bitmap? {
         val plane = image.planes.firstOrNull() ?: return null
-        val pixelStride = plane.pixelStride
-        val rowStride = plane.rowStride
-        if (pixelStride <= 0 || rowStride <= 0) return null
+        if (plane.pixelStride != 4 || plane.rowStride < image.width * 4) return null
         return try {
-            val rowPadding = (rowStride - pixelStride * image.width).coerceAtLeast(0)
-            val paddedWidth = image.width + rowPadding / pixelStride
-            val buffer = plane.buffer.duplicate().apply { rewind() }
-            val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
-            padded.copyPixelsFromBuffer(buffer)
-            if (paddedWidth == image.width) {
-                padded
-            } else {
-                val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-                padded.recycle()
-                cropped
+            val buffer = plane.buffer.duplicate()
+            val pixels = IntArray(image.width * image.height)
+            val row = ByteArray(image.width * 4)
+            for (y in 0 until image.height) {
+                val offset = y * plane.rowStride
+                if (offset + row.size > buffer.limit()) return null
+                buffer.position(offset)
+                buffer.get(row)
+                for (x in 0 until image.width) {
+                    val i = x * 4
+                    pixels[y * image.width + x] = android.graphics.Color.argb(255, row[i].toInt() and 255, row[i + 1].toInt() and 255, row[i + 2].toInt() and 255)
+                }
             }
-        } catch (_: Throwable) {
-            null
-        }
+            Bitmap.createBitmap(pixels, image.width, image.height, Bitmap.Config.ARGB_8888)
+        } catch (_: Exception) { null }
     }
 
     private fun perceptualHash(samples: IntArray, count: Int, average: Int): Long {
@@ -265,7 +383,7 @@ class RavenScreenWatchService : Service() {
             Intent(this, RavenScreenWatchService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val sense = if (RavenGoblinReadOS.isEnabled(this)) "visual deltas + local Goblin Read" else "local visual deltas"
+        val sense = "Local capture · Ask preview only"
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("👁 Goblin Eye armed")
@@ -298,7 +416,12 @@ class RavenScreenWatchService : Service() {
     ) {
         if (stopping) return
         stopping = true
-        val wasActive = projection != null || isActive(this)
+        val wasActive = projection != null || active
+        active = false
+        contentVisible = false
+        cancelSnapshot("Goblin Eye stopped")
+        RavenGoblinVisionOverlay.clearScreenPreview(this)
+        RavenGoblinReadOS.clearLegacyReading(this)
         try { reader?.setOnImageAvailableListener(null, null) } catch (_: Throwable) {}
         try { virtualDisplay?.release() } catch (_: Throwable) {}
         virtualDisplay = null
@@ -309,12 +432,9 @@ class RavenScreenWatchService : Service() {
             try { projection?.stop() } catch (_: Throwable) {}
         }
         projection = null
-        try { workerThread?.quitSafely() } catch (_: Throwable) {}
-        workerThread = null
-        worker = null
         lastSample = null
         lastHash = 0L
-        setActive(this, false)
+        RavenGoblinVisionOverlay.refreshEye(this)
         if (wasActive) {
             val state = when {
                 explicit -> "stopped_by_raven"
@@ -335,8 +455,8 @@ class RavenScreenWatchService : Service() {
     }
 
     companion object {
-        private const val PREFS = "ravenos_screen_watch_v1"
-        private const val KEY_ACTIVE = "active"
+        @Volatile private var instance: RavenScreenWatchService? = null
+        @Volatile private var active = false
         const val CHANNEL_ID = "ravenos_goblin_eye"
         const val NOTIFICATION_ID = 0x474F42
         const val ACTION_START = "com.ravenos.launcher.screenwatch.START"
@@ -344,17 +464,27 @@ class RavenScreenWatchService : Service() {
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
 
-        fun isActive(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_ACTIVE, false)
+        fun isActive(context: Context): Boolean = active && instance != null
 
-        private fun setActive(context: Context, active: Boolean) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ACTIVE, active).apply()
+        // UI callers use the main looper. No grant, image or active state survives process death.
+        fun requestSnapshot(callback: (Bitmap?, String) -> Unit) {
+            val service = instance
+            if (service == null) callback(null, "Goblin Eye is not running")
+            else service.queueSnapshot(callback)
+        }
+
+        fun discardPendingSnapshot() {
+            instance?.let { service ->
+                service.snapshotTimeout?.let(service.main::removeCallbacks)
+                service.snapshotTimeout = null
+                service.snapshotCallback = null
+            }
         }
 
         fun stop(context: Context) {
-            try {
-                context.startService(Intent(context, RavenScreenWatchService::class.java).setAction(ACTION_STOP))
-            } catch (_: Throwable) {}
+            val service = instance
+            if (service != null) service.stopInternal(explicit = true)
+            else context.stopService(Intent(context, RavenScreenWatchService::class.java))
         }
     }
 }
