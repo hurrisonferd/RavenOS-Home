@@ -35,6 +35,12 @@ object RavenGoblinControlPanel {
             setOnClickListener { status.text = action() }
         }
 
+        content.addView(button("GRIDMCP LOGIN CHECK") {
+            try {
+                activity.startActivity(android.content.Intent(activity, RavenGridLoginActivity::class.java))
+                "Login check opened. No live access enabled."
+            } catch (_: Exception) { "GridMCP login check unavailable." }
+        })
         content.addView(button("WHY DID THEY SAY THAT?") { RavenEvidenceBoard.why(activity) })
         content.addView(button("SAVE THAT SHIT") { RavenReplayOS.saveCurrent(activity) })
         content.addView(button("REPLAY / BOOKMARKS") { RavenReplayOS.compact(activity, 10) })

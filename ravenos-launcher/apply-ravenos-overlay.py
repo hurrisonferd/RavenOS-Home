@@ -153,6 +153,7 @@ def main() -> None:
     text = manifest.read_text(encoding="utf-8")
     text = text.replace('android:label="iappyxOS notification badges"', 'android:label="RavenOS notification awareness"')
     manifest.write_text(text, encoding="utf-8")
+    subprocess.check_call(["python3", str(RAVEN / "patch-raven-grid-login.py"), str(UPSTREAM)])
 
     share_helper = UPSTREAM / "src/launcher/app/src/main/java/com/iappyx/launcher/sharing/ShareHelper.kt"
     replace_once(
