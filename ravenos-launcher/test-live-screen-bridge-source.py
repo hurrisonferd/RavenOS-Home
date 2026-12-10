@@ -91,3 +91,21 @@ for invalid in [start + "</manifest>", start + "    <queries />\n" + end]:
     else:
         raise AssertionError("unsupported manifest accepted")
 print("GOBLIN_VOICE_STATIC_AND_MANIFEST_BOUNDARIES_PASS; Android speech and audio behavior untested")
+
+
+# Explicit local OCR stays within the existing secure, expiring preview.
+read = overlay.split("private fun readScreenPreview(context: Context)", 1)[1].split("private val handler", 1)[0]
+clear = overlay.split("private fun clearPreview()", 1)[1].split("private fun detachPreviewWindow", 1)[0]
+assert "RavenGoblinReadOS.readPreview(context, bitmap)" in read
+assert overlay.count("RavenGoblinReadOS.readPreview(") == 1
+assert "setOnClickListener { readScreenPreview(context) }" in overlay
+assert "generation != previewGeneration || previewBitmap !== bitmap || !waitingRead" in read
+assert read.count("RavenScreenWatchService.canReadPreview()") == 2
+assert read.count("RavenGoblinReadOS.isEnabled(context)") == 2
+assert read.count("setPreviewSecure(true)") == 2
+assert "take(600)" in read and "nothing sent" in read
+assert "RavenOfficeBarService" not in read and "RavenLlamaLocalProvider" not in read
+assert clear.index('previewStatus?.text = ""') < clear.index("setPreviewSecure(false)")
+assert "waitingRead = false" in clear
+assert "return active && !service.stopping && service.contentVisible && service.unlocked()" in service
+print("EYE_EXPLICIT_OCR_STATIC_PASS; device OCR and semantic inference untested")
