@@ -15,12 +15,14 @@ internal object RavenCommentaryProvider {
     fun snapshot(): Binding? = binding
     fun isCurrent(expected: Binding): Boolean = binding === expected
 
-    /** A model supplies dialogue, never identity, evidence or effect authority. */
+    /** Null = invalid/unavailable (fallback); empty = explicit silence; text = dialogue. */
     fun accept(request: Request, proposal: Proposal?): String? {
         if (proposal == null || proposal.owner != request.owner) return null
         val text = proposal.dialogue ?: return null
         if (text.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
         val clean = text.replace(Regex("\\s+"), " ").trim()
+        if (clean == "[SILENCE]") return ""
+        if (clean.startsWith("[SILENCE]", ignoreCase = true)) return null
         return clean.takeIf { it.isNotEmpty() && it.length <= 196 }
     }
 }
