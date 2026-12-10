@@ -17,7 +17,7 @@ object RavenComplexEventOS {
         val signature: String,
     )
 
-    @Synchronized
+    // Lock order: MarkerBus transaction first, then analyzeRecent monitor.
     fun analyze(context: Context, marker: RavenMarkerBus.Marker): Result =
         RavenMarkerBus.admit(context, marker, System.currentTimeMillis())
 

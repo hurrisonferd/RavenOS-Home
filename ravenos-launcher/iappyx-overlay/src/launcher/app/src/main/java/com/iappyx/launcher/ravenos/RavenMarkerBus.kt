@@ -51,6 +51,10 @@ object RavenMarkerBus {
     @Synchronized
     internal fun admit(context: Context, marker: Marker, now: Long): RavenComplexEventOS.Result {
         val history = recent(context, MAX_MARKERS)
+        // Reject replay across the full retained ring and preserve append chronology.
+        if (history.any { it.id == marker.id } || history.lastOrNull()?.let { it.at > marker.at } == true) {
+            return RavenComplexEventOS.Result(0, emptySet(), 0, "REJECTED_HISTORY")
+        }
         val result = RavenComplexEventOS.analyzeRecent(history + marker, marker, now)
         if (result.occurrence <= 0) return result
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -62,6 +66,7 @@ object RavenMarkerBus {
         return result
     }
 
+    @Synchronized
     fun recent(context: Context, limit: Int = 24): List<Marker> {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val ring = readArray(prefs.getString(KEY_RING, null))
@@ -85,6 +90,7 @@ object RavenMarkerBus {
         return out.takeLast(limit.coerceIn(1, MAX_MARKERS))
     }
 
+    @Synchronized
     fun clear(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
