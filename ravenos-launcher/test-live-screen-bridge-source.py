@@ -138,3 +138,18 @@ assert "RavenPhoneSceneOS.readSharedMedia(activity, true)" in dialog
 assert "localOnly = true" in session
 assert "filterNot { it.localOnly }" in session
 print("MEDIA_CONTEXT_STATIC_BOUNDARIES_PASS; permission and timing behavior require device testing")
+
+
+# Omni Awareness is inspection, not an authority or observation grant.
+awareness = (r / "RavenAwarenessStatus.kt").read_text()
+permission_deck = (r / "RavenPermissionDeck.kt").read_text()
+system_deck = (r / "RavenSystemDeckPane.kt").read_text()
+assert len(re.findall(r'lane\("[^"]+"', awareness)) == 20
+assert 'Lane(name, availability, consent, execution, "Not assessed", evidence)' in awareness
+assert "cannot retrieve window content" in awareness
+inspect = permission_deck.split("fun showOmniAwareness", 1)[1].split("private fun safeStart", 1)[0]
+assert "snapshot.omniAwarenessText()" in inspect
+assert "requestPermissions" not in inspect
+assert "RavenPermissionDeck.showOmniAwareness(activity)" in system_deck
+assert "canonicalIntent(expected.raw)" in session and "120_000L" in session
+print("OMNI_AWARENESS_STATIC_PASS; inventory is not live sensor evidence")
