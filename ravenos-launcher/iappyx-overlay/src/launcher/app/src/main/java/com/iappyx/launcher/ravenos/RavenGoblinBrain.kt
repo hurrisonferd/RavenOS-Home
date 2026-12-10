@@ -22,8 +22,9 @@ object RavenGoblinBrain {
         record: Boolean = true,
     ): Result {
         val marker = RavenMarkerBus.emit(context, signal, detail)
-        val sense = RavenLocalSenseOS.resolve(marker)
         val complex = RavenComplexEventOS.analyze(context, marker)
+        if (complex.occurrence <= 0) return rejected(context, marker.id, manualOwner, quiet)
+        val sense = RavenLocalSenseOS.resolve(marker)
         val episode = RavenEpisodeOS.phase(context, marker, complex)
         val callback = RavenCallbackMemoryOS.observe(context, marker, complex)
         val member = cast(context, marker, complex, manualOwner, quiet)
@@ -87,6 +88,25 @@ object RavenGoblinBrain {
         )
         if (record) RavenEvidenceBoard.record(context, packet)
         return Result(member, packet)
+    }
+
+    /** No narrative, cast rotation, evidence record, or event-derived visual on rejection. */
+    private fun rejected(context: Context, markerId: String, manualOwner: String?, quiet: Boolean): Result {
+        val last = context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_OWNER, null)
+        val member = if (quiet) RavenOfficeRegistry.member("NYX")!! else
+            RavenOfficeRegistry.member(manualOwner)?.takeIf { it.routable }
+                ?: RavenOfficeRegistry.member(last)?.takeIf { it.routable }
+                ?: RavenOfficeRegistry.member("NYX")!!
+        return Result(member, RavenReactionPacket(
+            markerId = markerId, owner = member.id, emojiSoup = member.emoji, kaomoji = "",
+            accent = member.accent, lane = member.lane, signal = "NONE", detail = "",
+            senseRoute = "SILENCE", sourceTrusted = false, visualState = "IDLE", pose = "PERCH",
+            zone = "", dialogue = "", authorNote = "", dialogueFamily = "SILENCE",
+            occurrence = 0, complexTags = emptySet(), episode = "", highlight = "",
+            highlightScore = 0, interruptible = false, lifetimeMs = 0L,
+            proof = "REJECTED_TEMPORAL", effectAuthority = "NONE", updatedAt = System.currentTimeMillis(),
+        ))
     }
 
     private fun cast(
