@@ -303,3 +303,44 @@ Existing authoring, identity, asset and resident owners remain upstream. Asset c
 ### Wave VII re-entry and acceptance
 
 This checkpoint is documentation only. Prior research rounds used targeted source and upstream documentation, not comprehensive dependency closure. Resolve mutable donors to exact commits before import; blobs above preserve observed coordinates, absent pins/licenses explicitly HOLD. Reconcile current owner routes and private asset inventory inside private source only. Subtract duplicate owners, audit licenses and dependency security, define ordered minimal changes and rollback; verify actual native compile, unit/static negative controls, signer identity, no regression, authorized on-device scenarios, long-run thermal/performance and differentiated member behavior. No production integration or install from this checkpoint. Zero additional spending authorized; no paid CI, model API, storage or deployment. No automatic release/build trigger requested. Resume Research Wave VII first, then only explicitly authorized implementation.
+
+## Full launcher development lineage — checkpoint extension
+
+The 18 numbered engineering waves and the six technology harvest waves (including IV extension) are separate sequences. Preserve prior release lineage, history, exact evidence, and negative results; do not treat new research as replacing earlier working technology. This checkpoint includes a bounded recovery of early wave labels from prior conversation records, not a complete replay or verified every-commit audit.
+
+### Pre-wave foundation and release ancestry
+
+- V16 GOLD Live Goblin is a historical commentary/behavior donor, not the current install target. Historical physical acceptance was reported; exact complete rebuild and missing source closure remain unverified. V20 Goblin Eyes is a sensor donor, not a replacement build.
+- Meta Goblin 0.8.0 / 0.9.0 working lineage; 0.9.0 baseline 8eab9eeba5a572d10233aefa0ee580695a78d4e3 is a prior reported source coordinate. Owner designates current working Meta Goblin APK as GOLD; physical installed certificate/version still needs read-only evidence.
+- 0.9.3 live carrier candidate 6a93b05074d3d21f26b75a53ce5df8289fb6fc93: prior reported RavenLiveSessionGate 38/38 synthetic checks, source checks 2/2; not connected live provider. GOLD protection/recovery b5adfacb4bbfedf9509902d841d0c8ef65f35bc1, prior reported 6/6 signing fixtures and 16/16 native recovery fixtures; no actual production key or installation. GOLD README blob c584eb40a45120c0c19f126d39d577a6828d2053 read in this checkpoint.
+- Existing HOUSE foundation: app drawer/dock/grid/folders, stock and HTML widgets, wallpaper/transitions, profiles/triggers, clippings, plugins, remote editor, resident-only bridge, POSSESS/LEAVE transaction, Office Bar and deterministic System Deck/SurfaceOS/IntelligenceOS. Retain ordinary HOME usability with no AI or network. Goblin Vision, foreground/notification awareness, Follow-Me and privacy gates are material; previous screenshots/user reports do not establish every physical feature.
+- 117 commits ahead of GOLD and zero behind at Wave 18 (fresh compare endpoint, 40 changed paths). Historical points remain accessible by immutable commit; no squashing or rewriting.
+
+### Engineering wave recovery index
+
+| Wave | Recovered focus | Evidence/ceiling |
+| --- | --- | --- |
+| 1 | Scene freshness | Prior conversation reports 0a44fba short commit; current RavenPhoneSceneOS and freshness tests; exact early revision and tests still need audit |
+| 2 | Independent perception | Prior reports 5bbd1b9, f8ee8f0, 5810c23; coarse screen and foreground/notification state; exact early revision audit pending |
+| 3 | Asynchronous cognition | Prior reports c4454c5, 8708c0c; bounded worker, replace-pending and freshness; early verification pending |
+| 4 | Office integration | Prior reports 3299e33, e9c09b7, 3684a38, 325cac1; deterministic owner/context delivery; early verification pending |
+| 5 | Resident responsiveness | Prior reported 61/61 host checks, three commits; exact full coordinates not yet recovered |
+| 6 | Local cognition | Prior reported 91c6760, 16 new/77 cumulative; loopback llama pilot; source vs real model/device distinct |
+| 7 | Contextual perception and individual prosody | Prior reported 25625da, 89/89; early source audit pending |
+| 8 | ChatOS conversation and expressive direction | Prior conversation and README local pilot; scoped raw user turns, corrections, silence, local dialogue; exact wave boundary not fully recovered |
+| 9 | Local dialogue / role development preceding embodiment | README reports 117 host checks in expressive pilot and 135 prior to Wave 10; exact wave title and commit mapping HOLD, do not invent |
+| 10 | Source-bound resident embodiment | 149 host checks (135 prior), seven-field role projection, original Kyu SVG, finite phase animation; native/device held |
+| 11 | Original portrait recovery and Follow-Me | 167 default / 179 with pack, 9 staging checks; 6 exact portraits local, no full-body atlas |
+| 12 | Execution recovery stop rule | BasicDeploy excluded; truncated RIFF retrieval rejected, no new full replay |
+| 13 | Verified binary handoff and independent probes | 179/179 fresh host report; exact six-asset patch and stage; binary remote transfer held |
+| 14 | Goblin Voice/Eye and upgrade preflight | 74/74 JVM and 9 mocked upgrade; older native and inference jobs retained; no current device |
+| 15 | Correlated voice embodiment and build route | 104/104 plus 9 = 113/113 historical baseline; voice callback and lifecycle, standard public CI |
+| 16 | Native compile, draft delivery, explicit local OCR | Actual historical native build and draft delivery receipt; no approved upgrade |
+| 17 | Delivery closure and signer recovery | ADB installed-only read-only helper, 6 synthetic cases; later strengthened fixture not yet replayed |
+| 18 | Actual narrow semantic inference and interrupted OCR-to-local integration | 9/9 host semantic run; two source-only commits, native/static/lifecycle acceptance outstanding |
+
+These counts cover different suites; never add them into a fabricated total. Wave 17 README's fresh replay claim is not independently supported by current evidence; use the actual Wave 15 historical 113/113, not a new replay. Retain prior reported 193 checks in separate historical checkpoint only if exact suite mapping recovered. No new tests executed in this documentation save. Early engineering wave labels are recovery leads, not exact commit-level acceptance. Further historical research before the six harvest waves (V16/V20, Hakko, AtomApplications, Goblin Brain/Fairytale, iappyx, Android/Windows) is represented as lineage above and in research sections; original sources and previous conversations remain authoritative for unresolved specifics.
+
+### Recovery and continuity policy
+
+Use existing README as the public-safe project chronology, not a separate history owner. Private MemberOS deposits, exact creative anchor records and source-owner graph remain private. Re-read the existing README sections for exact later wave proof and each research donor. All six technology harvest waves plus IV extension are preserved above; Research VII remains planning, not performed. Any additional historical files/commits missing from this index remain recoverable evidence tasks for Wave VII rather than reconstructed facts. No rename of package or installed product, no new build, no merge, no private continuity expansion or added spend.
