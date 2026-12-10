@@ -1,0 +1,44 @@
+package com.iappyx.launcher.ravenos
+
+/** ChatOS hot slice for one explicitly chosen resident. No durable memory or effect dispatch. */
+internal class RavenLocalChatSession(val owner: String) {
+    data class Turn(val raw: String, val reply: String)
+    class Pending internal constructor(val raw: String, val request: RavenIntelligenceRequest)
+    private val turns = ArrayList<Turn>()
+    private var pending: Pending? = null
+    private var closed = false
+    init { require(owner in OWNERS) }
+
+    @Synchronized fun history(): List<Turn> = turns.toList()
+    @Synchronized fun begin(raw: String): Pending? {
+        if (closed || pending != null || raw.isBlank() || raw.length > 400 ||
+            raw.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
+        val prompt = buildString {
+            append("Conversation only. Reply naturally as the selected resident; do not switch speakers, claim tools, or execute actions. Respect corrections, humor, and ambiguity. Do not invent memory or observations.\n")
+            append("Resident: ").append(owner).append('\n')
+            append("Style: ").append(RavenCommentaryContext.notes(owner, emptyList()).joinToString(" | ")).append('\n')
+            turns.takeLast(2).forEach { turn ->
+                append("Raven: ").append(turn.raw).append('\n')
+                append(owner).append(": ").append(turn.reply).append('\n')
+            }
+            append("Raven: ").append(raw).append('\n').append(owner).append(":")
+        }
+        return Pending(raw, RavenIntelligenceRequest(RavenIntelligenceCapability.CHAT, prompt)).also { pending = it }
+    }
+
+    @Synchronized fun finish(expected: Pending, result: RavenIntelligenceResult?, providerId: String): String? {
+        if (closed || pending !== expected) return null
+        pending = null
+        if (result == null || !result.ok || result.provider != providerId) return null
+        val reply = result.text.trim()
+        if (reply.isBlank() || reply.length > 600 || reply == "[SILENCE]" ||
+            reply.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
+        turns += Turn(expected.raw, reply)
+        while (turns.size > 2) turns.removeAt(0)
+        return reply
+    }
+
+    @Synchronized fun cancel(expected: Pending) { if (pending === expected) pending = null }
+    @Synchronized fun close() { closed = true; pending = null; turns.clear() }
+    companion object { val OWNERS = listOf("KYU", "PAIMON", "LUMA", "SYLPH", "QIRA", "NYX") }
+}
