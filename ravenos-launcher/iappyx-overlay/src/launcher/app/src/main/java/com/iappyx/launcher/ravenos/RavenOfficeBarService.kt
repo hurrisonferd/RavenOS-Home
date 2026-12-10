@@ -153,8 +153,12 @@ class RavenOfficeBarService : Service() {
         val epoch = presentationEpoch
         fun settle(candidate: RavenReactionPacket) {
             if (epoch != presentationEpoch || !isEnabled(this)) return
-            val packet = if (RavenInterruptibilityOS.canPostAmbient(quietGeneration)) candidate else
+            val eligible = if (RavenInterruptibilityOS.canPostAmbient(quietGeneration)) candidate else
                 candidate.copy(dialogue = "", authorNote = "", dialogueFamily = "SILENCE", interruptible = false)
+            val filtered = RavenMetaSceneOS.filterRetiredPost(eligible.owner, eligible.dialogueFamily,
+                eligible.detail, eligible.dialogue)
+            val packet = if (filtered == eligible.dialogue) eligible else
+                eligible.copy(dialogue = filtered, authorNote = filtered)
             invalidateCommentary()
             RavenEvidenceBoard.record(this, packet)
             val notification = buildNotification(member, packet, signal, detail, manual, quiet, hauntMode)

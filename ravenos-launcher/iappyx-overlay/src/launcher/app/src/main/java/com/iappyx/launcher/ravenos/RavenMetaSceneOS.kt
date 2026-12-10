@@ -51,6 +51,16 @@ object RavenMetaSceneOS {
     @Synchronized private fun retired(owner: String, subject: String?): Boolean =
         retirement?.second?.let { it.owner == owner && it.subject == subject } == true
 
+    /** Revalidate a prepared beat at the existing posting boundary, after any correction. */
+    @Synchronized internal fun filterRetiredPost(owner: String, family: String, detail: String,
+        dialogue: String): String {
+        if (family != "META_ATTRIBUTED_APP" || owner != "KYU") return dialogue
+        val subject = detail.split('|').map { it.trim() }.filter { it.startsWith("package:") }
+            .singleOrNull()?.substringAfter(':') ?: return dialogue
+        if (!retired(owner, subject) || !dialogue.startsWith("App-entry report: $subject. ")) return dialogue
+        return dialogue.removeSuffix(KYU_APP_STINGER)
+    }
+
     /** These lanes must not fall back to cross-sensor narrative or legacy stingers. */
     internal fun handles(key: String): Boolean = key in setOf("APP_ENTER", "WINDOW_CHANGE", "HOME_ENTER",
         "MEDIA_SESSION", "MEDIA_ACTIVE", "MEDIA_IDLE", "SCREEN_VISUAL", "SCREEN_TEXT",
