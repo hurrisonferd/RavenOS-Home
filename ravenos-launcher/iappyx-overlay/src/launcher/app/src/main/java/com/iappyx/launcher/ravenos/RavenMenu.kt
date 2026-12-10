@@ -65,6 +65,7 @@ object RavenMenu {
             "✦  Cycle haunt intensity",
             "◎  Office auto",
             "☾  Sleep office",
+            "✦  ChatOS · local text pilot",
         )
         AlertDialog.Builder(activity)
             .setTitle("RavenOS")
@@ -81,6 +82,7 @@ object RavenMenu {
                     7 -> RavenOfficeBarService.cycleHaunt(activity)
                     8 -> RavenOfficeBarService.auto(activity)
                     9 -> RavenOfficeBarService.disable(activity)
+                    10 -> RavenLocalChatDialog.choose(activity)
                 }
             }
             .setNegativeButton("Close", null)
