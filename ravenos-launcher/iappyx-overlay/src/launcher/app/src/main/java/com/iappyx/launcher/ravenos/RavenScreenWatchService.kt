@@ -502,6 +502,12 @@ class RavenScreenWatchService : Service() {
 
         fun isActive(context: Context): Boolean = active && instance != null
 
+        /** Local private preview eligibility; no new capture or permission. */
+        fun canReadPreview(): Boolean {
+            val service = instance ?: return false
+            return active && !service.stopping && service.contentVisible && service.unlocked()
+        }
+
         /** No persisted marker or previous projection can supply current motion. */
         fun latestMotion(context: Context): Int? {
             val service = instance ?: return null
