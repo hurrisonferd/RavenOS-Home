@@ -95,9 +95,10 @@ internal object RavenLocalChatDialog {
                 activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
                     activity.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == false
             } catch (_: Exception) { false }
-        val voice = RavenGoblinVoice(activity, owner, ::foreground, { status.text = it }) { listening ->
-            mic.text = if (listening) "STOP MIC" else "SPEAK · LOCAL"
-        }
+        var renderVoiceBody: () -> Unit = {}
+        val voice = RavenGoblinVoice(activity, owner, ::foreground, { status.text = it },
+            { listening -> mic.text = if (listening) "STOP MIC" else "SPEAK · LOCAL" },
+            { renderVoiceBody() })
         speakReply.setOnCheckedChangeListener { _, enabled -> voice.setSpeech(enabled) }
         mic.setOnClickListener {
             if (!voice.listening && input.text.isNotBlank()) {
@@ -122,7 +123,7 @@ internal object RavenLocalChatDialog {
         val focusListener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
             if (!focused) suspendVoice()
         }
-        fun renderBody() {
+        fun renderBody(voiceEvent: Boolean = false) {
             val view = body ?: return
             view.animate().cancel()
             view.translationY = 0f
@@ -131,19 +132,32 @@ internal object RavenLocalChatDialog {
             view.scaleY = 1f
             if (!active || (android.os.Build.VERSION.SDK_INT >= 26 &&
                     !android.animation.ValueAnimator.areAnimatorsEnabled())) return
+            when (voice.phase()) {
+                RavenVoiceTurnGate.Phase.LISTENING -> {
+                    view.animate().rotation(4f).translationY(-2 * density).setDuration(180).start()
+                    return
+                }
+                RavenVoiceTurnGate.Phase.SPEAKING -> {
+                    view.animate().scaleX(1.06f).scaleY(1.06f).translationY(-4 * density).setDuration(180).start()
+                    return
+                }
+                RavenVoiceTurnGate.Phase.IDLE -> Unit
+            }
             when (session.bodyPose()) {
                 RavenLocalChatSession.BodyPose.COMPOSING ->
                     view.animate().translationY(-3 * density).rotation(-3f).setDuration(180).start()
-                RavenLocalChatSession.BodyPose.SIGNAL ->
+                RavenLocalChatSession.BodyPose.SIGNAL -> if (!voiceEvent)
                     view.animate().translationY(-7 * density).scaleX(1.04f).scaleY(1.04f)
                         .setDuration(160).withEndAction {
-                            if (active && session.bodyPose() == RavenLocalChatSession.BodyPose.SIGNAL)
+                            if (active && voice.phase() == RavenVoiceTurnGate.Phase.IDLE &&
+                                session.bodyPose() == RavenLocalChatSession.BodyPose.SIGNAL)
                                 view.animate().translationY(0f).scaleX(1f).scaleY(1f)
                                     .setDuration(200).start()
-                        }.start()
+                        }.start() else Unit
                 else -> Unit
             }
         }
+        renderVoiceBody = { renderBody(true) }
         fun render() {
             transcript.text = session.history().joinToString("\n\n") { "Raven: ${it.raw}\n${resident.marker} $owner: ${it.reply}" }
                 .ifBlank { "Session only · ${resident.marker} $owner" }
@@ -160,7 +174,10 @@ internal object RavenLocalChatDialog {
         send.setOnClickListener {
             if (!active) return@setOnClickListener
             voice.cancelCapture()
-            voice.stopSpeech()
+            if (!voice.stopSpeech()) {
+                status.text = "Playback stop failed. Retry before sending."
+                return@setOnClickListener
+            }
             val interactive = if (shareWindow.isChecked || shareEye.isChecked) try {
                 activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive
             } catch (_: Exception) { null } else null
