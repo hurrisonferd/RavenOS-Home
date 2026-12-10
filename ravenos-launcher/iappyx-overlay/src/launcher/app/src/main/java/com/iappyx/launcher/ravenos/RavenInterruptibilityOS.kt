@@ -13,6 +13,8 @@ object RavenInterruptibilityOS {
         haunt: RavenHauntMode,
         quiet: Boolean,
     ): Boolean {
+        // Rejected temporal evidence never earns a spoken exception, even at high salience.
+        if (complex.occurrence <= 0) return false
         if (quiet) return marker.salience >= 8
         if ("BOUNDARY" in marker.tags || "ERROR" in marker.tags || "PAYOFF" in complex.tags) return true
         val minimum = when (haunt) {
