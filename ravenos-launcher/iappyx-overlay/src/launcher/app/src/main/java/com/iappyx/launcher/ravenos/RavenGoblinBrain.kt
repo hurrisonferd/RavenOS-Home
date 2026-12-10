@@ -26,21 +26,24 @@ object RavenGoblinBrain {
         if (complex.occurrence <= 0) return rejected(context, marker.id, manualOwner, quiet)
         val sense = RavenLocalSenseOS.resolve(marker)
         val episode = RavenEpisodeOS.phase(context, marker, complex)
-        val callback = RavenCallbackMemoryOS.observe(context, marker, complex)
+        val attributedOnly = RavenMetaSceneOS.handles(marker.key)
+        val callback = if (attributedOnly) RavenCallbackMemoryOS.Callback("", "")
+            else RavenCallbackMemoryOS.observe(context, marker, complex)
         val member = cast(context, marker, complex, manualOwner, quiet)
-        val meta = RavenMetaCommentaryOS.compose(context, member, marker, complex, episode)
-        val sceneBeat = RavenMetaGoblinDialogueOS.select(context, member, marker, complex, episode)
+        val meta = if (attributedOnly) null else RavenMetaCommentaryOS.compose(context, member, marker, complex, episode)
+        val sceneBeat = if (attributedOnly) null else RavenMetaGoblinDialogueOS.select(context, member, marker, complex, episode)
         val fusedScene = RavenMetaSceneOS.compose(context, member, marker, complex, callback)
-        val allowed = RavenInterruptibilityOS.allow(context, marker, complex, hauntMode, quiet)
+        val allowed = (!attributedOnly || fusedScene.text.isNotBlank()) &&
+            RavenInterruptibilityOS.allow(context, marker, complex, hauntMode, quiet)
         val visual = RavenVisualAtlas.resolve(member.id, marker, complex)
-        val character = RavenDialogueBank.select(member, marker, complex, visual, episode)
+        val character = if (attributedOnly) null else RavenDialogueBank.select(member, marker, complex, visual, episode)
 
         // One compact visible beat: strongest fused phone truth first, then at most one employee stinger.
         // Rich telemetry and causal detail stay in evidence instead of becoming a visible thesis.
-        val truth = fusedScene.text.ifBlank { sceneBeat.text.ifBlank { meta.text } }.trim()
+        val truth = fusedScene.text.ifBlank { sceneBeat?.text.orEmpty().ifBlank { meta?.text.orEmpty() } }.trim()
         val spoken = if (!allowed) "" else buildString {
             append(truth)
-            if (character.text.isNotBlank() && character.text != truth) {
+            if (character != null && character.text.isNotBlank() && character.text != truth) {
                 if (isNotEmpty()) append("  ")
                 append(character.text.trim())
             }
@@ -50,9 +53,9 @@ object RavenGoblinBrain {
         val presentation = RavenEmployeePresentation.packet(member, signal, detail, spoken)
         val dialogueFamily = if (!allowed) "SILENCE" else listOf(
             fusedScene.family,
-            meta.family,
-            sceneBeat.family,
-            character.family,
+            meta?.family.orEmpty(),
+            sceneBeat?.family.orEmpty(),
+            character?.family.orEmpty(),
         ).filter { it.isNotBlank() }.distinct().joinToString("+")
         val zone = RavenOfficeGeography.zone(member.id, marker, complex)
         val highlight = RavenHighlightOS.score(marker, complex, episode)
