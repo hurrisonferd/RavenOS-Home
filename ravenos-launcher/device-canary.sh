@@ -3,18 +3,23 @@ set -euo pipefail
 
 APK="${1:-RavenOS-Launcher-debug.apk}"
 PKG="com.ravenos.launcher"
+MODE="${2:---inspect-only}"
+if [[ "$APK" == "--installed-only" ]]; then
+  [[ "$#" == 1 ]] || { echo "BLOCKED: --installed-only takes no other arguments" >&2; exit 2; }
+  MODE="--installed-only"
+fi
+[[ "$MODE" == "--inspect-only" || "$MODE" == "--install" || "$MODE" == "--installed-only" && "$APK" == "--installed-only" ]] || {
+  echo "BLOCKED: use --installed-only, --inspect-only, or --install" >&2; exit 2;
+}
 
 if ! command -v adb >/dev/null 2>&1; then
   echo "BLOCKED: adb is not installed or not on PATH" >&2
   exit 2
 fi
-if [[ ! -s "$APK" ]]; then
+if [[ "$MODE" != "--installed-only" && ! -s "$APK" ]]; then
   echo "BLOCKED: APK not found: $APK" >&2
   exit 2
 fi
-
-MODE="${2:---inspect-only}"
-[[ "$MODE" == "--inspect-only" || "$MODE" == "--install" ]] || { echo "BLOCKED: use --inspect-only or --install" >&2; exit 2; }
 SIGNER="${APKSIGNER:-$(command -v apksigner || true)}"
 if [[ -z "$SIGNER" && -n "${ANDROID_HOME:-}" ]]; then
   SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
@@ -35,9 +40,11 @@ cert_digests() {
   # Build-tools output may use either Signer #1 or V2 Signer: labels.
   printf '%s\n' "$report" | sed -nE 's/^(V[0-9.]+ )?Signer( #[0-9]+)?:? certificate SHA-256 digest: ([0-9A-Fa-f]{64})[[:space:]]*$/\3/p' | tr '[:upper:]' '[:lower:]' | sort -u
 }
-CANDIDATE_CERTS="$(cert_digests "$APK")"
-[[ -n "$CANDIDATE_CERTS" ]] || { echo "BLOCKED: candidate signature missing" >&2; exit 2; }
-printf 'candidate certificate SHA-256:\n%s\n' "$CANDIDATE_CERTS"
+if [[ "$MODE" != "--installed-only" ]]; then
+  CANDIDATE_CERTS="$(cert_digests "$APK")"
+  [[ -n "$CANDIDATE_CERTS" ]] || { echo "BLOCKED: candidate signature missing" >&2; exit 2; }
+  printf 'candidate certificate SHA-256:\n%s\n' "$CANDIDATE_CERTS"
+fi
 INSTALLED_PATHS="$(adb shell pm path "$PKG" | tr -d '\r')"
 [[ "$(printf '%s\n' "$INSTALLED_PATHS" | grep -c '^package:' || true)" == "1" ]] || {
   echo "HOLD: missing package or split APK install; single-base backup is insufficient" >&2; exit 2;
@@ -48,6 +55,16 @@ adb pull "$INSTALLED_BASE" "$CERT_TMP/installed.apk" >/dev/null
 INSTALLED_CERTS="$(cert_digests "$CERT_TMP/installed.apk")"
 [[ -n "$INSTALLED_CERTS" ]] || { echo "BLOCKED: installed signature unavailable" >&2; exit 2; }
 printf 'installed certificate SHA-256:\n%s\n' "$INSTALLED_CERTS"
+if [[ "$MODE" == "--installed-only" ]]; then
+  installed_report="$("$AAPT" dump badging "$CERT_TMP/installed.apk")"
+  package_line="$(printf '%s\n' "$installed_report" | grep -E "^package: name='com\.ravenos\.launcher' versionCode='[0-9]{1,10}' " || true)"
+  [[ -n "$package_line" && "$package_line" != *$'\n'* ]] || { echo "HOLD: installed package identity ambiguous" >&2; exit 2; }
+  printf '%s\n' "$package_line"
+  printf 'installed APK SHA-256: '
+  sha256sum "$CERT_TMP/installed.apk" | cut -d ' ' -f 1
+  echo "INSTALLED_ONLY: no install, signing, or launcher data mutation performed"
+  exit 0
+fi
 [[ "$CANDIDATE_CERTS" == "$INSTALLED_CERTS" ]] || { echo "HOLD: certificate mismatch; never uninstall to force upgrade" >&2; exit 2; }
 echo "PASS: signing certificate sets match"
 # Preflight only: no install or package mutation here.
