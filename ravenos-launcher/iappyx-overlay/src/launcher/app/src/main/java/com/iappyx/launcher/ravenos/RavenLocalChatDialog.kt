@@ -24,7 +24,7 @@ internal object RavenLocalChatDialog {
                 val owner = owners[index]
                 AlertDialog.Builder(activity)
                     .setTitle("Talk to $owner locally?")
-                    .setMessage((if (owner == "KYU") "Kyu tries supported exact-intent dialogue offline first. For unmatched messages, the local-model checkbox is off by default. If enabled, " else "") + "Typed text and the last two successful exchanges go to the loopback server at 127.0.0.1:9931. A separate unchecked option can share the last observed launcher/other-app window category, never the package name. This endpoint is not authenticated; only use a server you trust. Optional Goblin Eye shares only fresh motion category, never pixels or screen text. Speak uses on-device recognition to fill an editable draft; only Send submits text. Optional reply speech uses an installed offline system voice. No raw microphone, private memory or commands go to the model. Closing clears the launcher session, but the server or speech engine may retain its own data.")
+                    .setMessage((if (owner == "KYU") "Kyu tries supported exact-intent dialogue offline first. Optional media context reads the current player report with existing notification-listener access; no audio capture or controls. Media-specific exchanges stay out of model history and clear when sharing stops. For unmatched messages, the local-model checkbox is off by default. If enabled, " else "") + "Typed text and the last two successful exchanges go to the loopback server at 127.0.0.1:9931. A separate unchecked option can share the last observed launcher/other-app window category, never the package name. This endpoint is not authenticated; only use a server you trust. Optional Goblin Eye shares only fresh motion category, never pixels or screen text. Speak uses on-device recognition to fill an editable draft; only Send submits text. Optional reply speech uses an installed offline system voice. No raw microphone, private memory or commands go to the model. Closing clears the launcher session, but the server or speech engine may retain its own data.")
                     .setPositiveButton("Open chat") { _, _ -> show(activity, owner) }
                     .setNegativeButton("Cancel", null).show()
             }
@@ -49,6 +49,10 @@ internal object RavenLocalChatDialog {
         }
         val shareEye = android.widget.CheckBox(activity).apply {
             text = "Share fresh Goblin Eye motion (optional)"
+            isChecked = false
+        }
+        val shareMedia = android.widget.CheckBox(activity).apply {
+            text = "Share current player metadata locally (optional)"
             isChecked = false
         }
         val allowLocalModel = android.widget.CheckBox(activity).apply {
@@ -85,7 +89,10 @@ internal object RavenLocalChatDialog {
         root.addView(input)
         root.addView(shareWindow)
         root.addView(shareEye)
-        if (owner == "KYU") root.addView(allowLocalModel)
+        if (owner == "KYU") {
+            root.addView(shareMedia)
+            root.addView(allowLocalModel)
+        }
         root.addView(speakReply)
         root.addView(mic)
         root.addView(send)
@@ -118,7 +125,17 @@ internal object RavenLocalChatDialog {
                 } else status.text = "Existing draft preserved. Speech was not sent."
             }
         }
+        fun render() {
+            transcript.text = session.history().joinToString("\n\n") { "Raven: ${it.raw}\n${resident.marker} $owner: ${it.reply}" }
+                .ifBlank { "Session only · ${resident.marker} $owner" }
+        }
+        shareMedia.setOnCheckedChangeListener { _, enabled ->
+            if (!enabled) { session.clearMediaContext(); render() }
+        }
         fun suspendVoice() {
+            shareMedia.isChecked = false
+            session.clearMediaContext()
+            render()
             voice.pause()
             speakReply.isChecked = false
         }
@@ -163,10 +180,6 @@ internal object RavenLocalChatDialog {
             }
         }
         renderVoiceBody = { renderBody(true) }
-        fun render() {
-            transcript.text = session.history().joinToString("\n\n") { "Raven: ${it.raw}\n${resident.marker} $owner: ${it.reply}" }
-                .ifBlank { "Session only · ${resident.marker} $owner" }
-        }
         fun reset(message: String) {
             timeout?.let { main.removeCallbacks(it) }
             timeout = null
@@ -197,7 +210,10 @@ internal object RavenLocalChatDialog {
                 status.text = "Enter 1–400 characters; only one message at a time."
                 return@setOnClickListener
             }
-            val deterministic = session.finishDeterministic(pending, window, motion)
+            val media = if (owner == "KYU" && shareMedia.isChecked && foreground())
+                RavenPhoneSceneOS.readSharedMedia(activity, true) else null
+            if (media == null) { session.clearMediaContext(); render() }
+            val deterministic = session.finishDeterministic(pending, window, motion, media, SystemClock.elapsedRealtime())
             if (deterministic != null) {
                 input.setText(""); render(); reset("Offline deterministic reply"); voice.speak(deterministic)
                 return@setOnClickListener
