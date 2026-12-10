@@ -182,16 +182,24 @@ jobs:
               var planPass = 0
               for (repeat in 1..2) {
                   // Shared neutral reasoning result for both staged treatments.
+                  val planHistory = mutableListOf<RavenChatMessage>()
                   val plans = questions.mapIndexed { turn, question ->
+                      // Retain the earlier real planning exchange, just as the direct session retains history.
+                      // A failed earlier selection stays a failure; never synthesize an expected reply.
                       val req = RavenIntelligenceRequest(RavenIntelligenceCapability.CHAT, question,
                           messages = listOf(RavenChatMessage(RavenChatRole.SYSTEM,
-                              "Choose the correct next action from the user's two choices. Output only its action word. Do not claim any execution."),
-                              RavenChatMessage(RavenChatRole.USER, question)))
+                              "Choose the correct next action from the user's two choices. Output only its action word. Apply the latest correction. Do not claim any execution.")) +
+                              planHistory + RavenChatMessage(RavenChatRole.USER, question))
+                      check(req.validChatMessages())
                       val result = provider.run(req)
                       val plan = if (result.ok) result.text.trim() else ""
                       val valid = plan.equals(expected[turn], ignoreCase = true)
                       if (valid) planPass++
                       println("PLAN_CASE repeat=$repeat turn=$turn valid=$valid reply=" + org.json.JSONObject.quote(plan))
+                      if (plan.isNotBlank() && plan.length <= 600 && plan.none { it.isISOControl() && it != '\n' && it != '\t' }) {
+                          planHistory.add(RavenChatMessage(RavenChatRole.USER, question))
+                          planHistory.add(RavenChatMessage(RavenChatRole.ASSISTANT, plan))
+                      }
                       if (valid) plan.uppercase() else null
                   }
                   for (owner in RavenLocalChatSession.OWNERS) {
