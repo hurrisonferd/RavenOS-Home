@@ -9,6 +9,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.iappyx.launcher.LauncherActivity
 import java.util.concurrent.Executor
 
@@ -17,12 +19,12 @@ internal object RavenLocalChatDialog {
     fun choose(activity: LauncherActivity) {
         val owners = RavenLocalChatSession.OWNERS
         AlertDialog.Builder(activity)
-            .setTitle("ChatOS · local text pilot")
+            .setTitle("ChatOS · local text and Goblin Voice pilot")
             .setItems(owners.toTypedArray()) { _, index ->
                 val owner = owners[index]
                 AlertDialog.Builder(activity)
                     .setTitle("Talk to $owner locally?")
-                    .setMessage("Typed text and the last two successful exchanges go to the loopback server at 127.0.0.1:9931. A separate unchecked option can share the last observed launcher/other-app window category, never the package name. This endpoint is not authenticated; only use a server you trust. No screen, microphone, private memory or commands. Closing clears the launcher session, but the server may log input.")
+                    .setMessage("Typed text and the last two successful exchanges go to the loopback server at 127.0.0.1:9931. A separate unchecked option can share the last observed launcher/other-app window category, never the package name. This endpoint is not authenticated; only use a server you trust. Optional Goblin Eye shares only fresh motion category, never pixels or screen text. Speak uses on-device recognition to fill an editable draft; only Send submits text. Optional reply speech uses an installed offline system voice. No raw microphone, private memory or commands go to the model. Closing clears the launcher session, but the server or speech engine may retain its own data.")
                     .setPositiveButton("Open chat") { _, _ -> show(activity, owner) }
                     .setNegativeButton("Cancel", null).show()
             }
@@ -45,6 +47,15 @@ internal object RavenLocalChatDialog {
             text = "Share recent window category (optional)"
             isChecked = false
         }
+        val shareEye = android.widget.CheckBox(activity).apply {
+            text = "Share fresh Goblin Eye motion (optional)"
+            isChecked = false
+        }
+        val speakReply = android.widget.CheckBox(activity).apply {
+            text = "Speak accepted replies (installed offline voice)"
+            isChecked = false
+        }
+        val mic = Button(activity).apply { text = "SPEAK · LOCAL" }
         val scroll = ScrollView(activity).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(android.graphics.Color.TRANSPARENT)
@@ -69,12 +80,48 @@ internal object RavenLocalChatDialog {
         val send = Button(activity).apply { text = "SEND" }
         root.addView(input)
         root.addView(shareWindow)
+        root.addView(shareEye)
+        root.addView(speakReply)
+        root.addView(mic)
         root.addView(send)
         root.addView(status)
         val dialog = AlertDialog.Builder(activity).setTitle("${resident.marker} $owner · ChatOS")
             .setView(root).setNegativeButton("Close", null).create()
         var timeout: Runnable? = null
         var active = true
+        fun foreground(): Boolean = active && root.isShown && root.hasWindowFocus() &&
+            activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            try {
+                activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
+                    activity.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == false
+            } catch (_: Exception) { false }
+        val voice = RavenGoblinVoice(activity, owner, ::foreground, { status.text = it }) { listening ->
+            mic.text = if (listening) "STOP MIC" else "SPEAK · LOCAL"
+        }
+        speakReply.setOnCheckedChangeListener { _, enabled -> voice.setSpeech(enabled) }
+        mic.setOnClickListener {
+            if (!voice.listening && input.text.isNotBlank()) {
+                status.text = "Send or clear your existing draft before speaking."
+                return@setOnClickListener
+            }
+            voice.listen(send.isEnabled && input.isEnabled) { raw ->
+                if (input.text.isBlank()) {
+                    input.setText(raw)
+                    input.setSelection(input.length())
+                    status.text = "Review speech draft, then Send. Nothing sent yet."
+                } else status.text = "Existing draft preserved. Speech was not sent."
+            }
+        }
+        fun suspendVoice() {
+            voice.pause()
+            speakReply.isChecked = false
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) suspendVoice()
+        }
+        val focusListener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+            if (!focused) suspendVoice()
+        }
         fun renderBody() {
             val view = body ?: return
             view.animate().cancel()
@@ -106,24 +153,31 @@ internal object RavenLocalChatDialog {
             timeout = null
             send.isEnabled = true
             input.isEnabled = true
+            mic.isEnabled = true
             status.text = message
             renderBody()
         }
         send.setOnClickListener {
             if (!active) return@setOnClickListener
-            val interactive = if (shareWindow.isChecked) try {
+            voice.cancelCapture()
+            voice.stopSpeech()
+            val interactive = if (shareWindow.isChecked || shareEye.isChecked) try {
                 activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive
             } catch (_: Exception) { null } else null
             val window = if (shareWindow.isChecked)
                 RavenCommentaryContext.windowObservation.current(SystemClock.elapsedRealtime(), interactive)
             else null
-            val pending = session.begin(input.text.toString(), window)
+            val motion = if (shareEye.isChecked && interactive == true) try {
+                RavenCommentaryContext.fromSensors(true, null, RavenScreenWatchService.latestMotion(activity)).motion
+            } catch (_: Exception) { null } else null
+            val pending = session.begin(input.text.toString(), window, motion)
             if (pending == null) {
                 status.text = "Enter 1–400 characters; only one message at a time."
                 return@setOnClickListener
             }
             send.isEnabled = false
             input.isEnabled = false
+            mic.isEnabled = false
             status.text = "Waiting for local model…"
             renderBody()
             val submitted = worker.submit(pending, RavenLocalChatSession.REPLY_BUDGET_MS, { turn ->
@@ -131,7 +185,7 @@ internal object RavenLocalChatDialog {
             }) { response ->
                 if (!active) return@submit
                 val text = session.finish(pending, response, RavenLlamaLocalProvider.id)
-                if (text != null) { input.setText(""); render(); reset("") }
+                if (text != null) { input.setText(""); render(); reset(""); voice.speak(text) }
                 else reset("Local reply unavailable or invalid. Your input is still here.")
             }
             if (!submitted) {
@@ -149,6 +203,9 @@ internal object RavenLocalChatDialog {
         }
         dialog.setOnDismissListener {
             active = false
+            activity.lifecycle.removeObserver(observer)
+            if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnWindowFocusChangeListener(focusListener)
+            voice.close()
             timeout?.let { main.removeCallbacks(it) }
             worker.close()
             session.close()
@@ -164,6 +221,8 @@ internal object RavenLocalChatDialog {
             transcript.text = ""
         }
         dialog.show()
+        activity.lifecycle.addObserver(observer)
+        root.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
     }
 
     private fun makeKyuBody(activity: LauncherActivity): android.webkit.WebView? {
