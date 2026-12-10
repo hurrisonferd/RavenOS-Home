@@ -75,6 +75,25 @@ internal class RavenLocalChatSession(val owner: String) {
         return reply
     }
 
+    /** Small exact-intent offline route. Unknown text stays pending for the existing provider or cancellation. */
+    @Synchronized fun finishDeterministic(expected: Pending,
+        window: RavenCommentaryContext.WindowOwner? = null,
+        eyeMotion: RavenCommentaryContext.Motion? = null): String? {
+        if (closed || eyeOnly || pending !== expected || owner != "KYU") return null
+        val intent = expected.raw.trim().lowercase(java.util.Locale.ROOT).trimEnd('?', '!', '.').trim()
+        val reply = when (intent) {
+            "hi", "hello", "hey kyu", "hi kyu", "hello kyu" -> "Hiii, Raven! Kyu here. ♡"
+            "who are you" -> "Kyu, your little clipboard fairy! This is our local chat session. ♡"
+            "what can you see" -> if (eyeMotion == null) "No fresh motion observation was shared with this chat."
+                else "The shared motion category is ${eyeMotion.name.lowercase(java.util.Locale.ROOT)}; that doesn't identify the scene."
+            "what app am i in", "what app is open" -> if (window == null) "No recent window category was shared with this chat."
+                else "The last shared window category is ${window.name.lowercase(java.util.Locale.ROOT)}; I don't have the app name here."
+            "what song is playing", "what are we watching" -> "I don't have a verified media identity in this chat yet. ♡"
+            else -> return null
+        }
+        return finish(expected, RavenIntelligenceResult(true, reply, "deterministic"), "deterministic")
+    }
+
     @Synchronized fun cancel(expected: Pending) { if (pending === expected) { pending = null; pose = BodyPose.PERCH } }
     @Synchronized fun close() { closed = true; pending = null; turns.clear(); pose = BodyPose.CLOSED }
     companion object {
