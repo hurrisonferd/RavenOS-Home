@@ -14,4 +14,6 @@ kotlinc "$SRC/RavenCommentaryProvider.kt" "$SRC/RavenCommentaryContext.kt" "$SRC
 java -jar "$WORK/local.jar"
 kotlinc "$SRC/RavenLocalChatSession.kt" "$SRC/RavenIntelligenceProvider.kt" "$SRC/RavenCommentaryContext.kt" "$HERE/tests/RavenLocalChatSessionTest.kt" -include-runtime -d "$WORK/chat.jar"
 java -jar "$WORK/chat.jar"
+kotlinc "$SRC/RavenResidentPortraits.kt" "$HERE/tests/RavenResidentPortraitsTest.kt" -include-runtime -d "$WORK/portraits.jar"
+java -jar "$WORK/portraits.jar" "$HERE/iappyx-overlay/src/launcher/app/src/main/assets/ravenos/faeryware/portraits/portrait-index.tsv" "$@"
 printf '%s\n' 'HOST SUITE COMPLETE; native Android, JSON codec, real model and device acceptance NOT TESTED.'
