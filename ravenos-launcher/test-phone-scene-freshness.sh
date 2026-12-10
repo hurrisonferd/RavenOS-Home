@@ -19,7 +19,9 @@ object RavenMarkerBus {
 }
 object RavenScreenWatchService {
     var active = false
+    var motion: Int? = null
     fun isActive(context: Context) = active
+    fun latestMotion(context: Context): Int? = if (active) motion else null
 }
 KOTLIN
 cat >"$WORK/Test.kt" <<'KOTLIN'
@@ -34,8 +36,9 @@ fun main() {
     val motion = m("SCREEN_VISUAL", "state:changed|motion:48", 50)
     val on = m("DEVICE", "screen:on", 200)
     val off = m("NIGHT", "screen:off", 1)
-    fun scene(vararg markers:RavenMarkerBus.Marker, eye:Boolean=false):RavenPhoneSceneOS.Scene {
+    fun scene(vararg markers:RavenMarkerBus.Marker, eye:Boolean=false, motionNow:Int?=null):RavenPhoneSceneOS.Scene {
         RavenMarkerBus.history=markers.toList(); RavenScreenWatchService.active=eye
+        RavenScreenWatchService.motion=motionNow
         return RavenPhoneSceneOS.snapshot(ctx, now)
     }
     val p = RavenSceneFreshness
@@ -59,11 +62,14 @@ fun main() {
         scene(playing.copy(at=now-600_001)).let { !it.mediaHot && it.mediaTitle==null },
         scene(playing.copy(at=now+1)).events60s==0,
         scene(playing,m("MEDIA_ACTIVE","",5)).let { it.mediaHot && it.mediaTitle==null },
-        scene(on,motion,eye=true).lastVisualMotion==48,
-        scene(on,motion,eye=false).lastVisualMotion==null,
-        scene(on,motion,off,eye=true).lastVisualMotion==null,
+        scene(on,motion,eye=true,motionNow=48).lastVisualMotion==48,
+        scene(on,motion,eye=false,motionNow=48).lastVisualMotion==null,
+        scene(on,motion,off,eye=true,motionNow=48).lastVisualMotion==null,
         scene(on,motion.copy(at=now-120_001),eye=true).lastVisualMotion==null,
-        scene(on,motion.copy(at=now+1),eye=true).lastVisualMotion==null
+        scene(on,motion.copy(at=now+1),eye=true).lastVisualMotion==null,
+        scene(on,motion,eye=true).lastVisualMotion==null,
+        scene(on,eye=true,motionNow=17).lastVisualMotion==17,
+        scene(on,motion,eye=true,motionNow=0).lastVisualMotion==0
     )
     cases.forEachIndexed { i,passed -> check(passed) { "scene case ${i+1}" } }
     println("PHONE_SCENE_FRESHNESS: ${cases.size}/${cases.size} PASS")
