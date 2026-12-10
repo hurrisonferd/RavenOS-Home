@@ -105,6 +105,18 @@ object RavenPermissionDeck {
         )
     }
 
+    /** Inspect current readiness without requesting or escalating any permission. */
+    fun showOmniAwareness(activity: Activity) {
+        val snapshot = RavenAwarenessStatus.snapshot(activity)
+        android.app.AlertDialog.Builder(activity)
+            .setTitle("OMNI AWARENESS")
+            .setMessage("Readiness is not observation. Optional permissions are not required for basic offline chat.\n\n" +
+                snapshot.omniAwarenessText())
+            .setPositiveButton("Close", null)
+            .setNeutralButton("App permissions") { _, _ -> openAppDetails(activity) }
+            .show()
+    }
+
     private fun safeStart(activity: Activity, intent: Intent) {
         try { activity.startActivity(intent) }
         catch (_: Throwable) {
