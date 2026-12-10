@@ -220,13 +220,19 @@ jobs:
           "$SIGNER" verify --verbose --print-certs RavenOS-Launcher-debug.apk | tee RavenOS-Launcher-signing.txt
           grep -F 'certificate SHA-256 digest:' RavenOS-Launcher-signing.txt
 
-      - name: Upload RavenOS Launcher APK
+      - name: Mark disposable signing boundary
+        run: |
+          printf '%s\n' 'CANARY ONLY: disposable CI debug signature. NOT an approved upgrade or release. Use owner-pinned signing procedure and device preflight.' > RavenOS-Launcher-CANARY-ONLY.txt
+          printf 'source=%s\n' "$GITHUB_SHA" >> RavenOS-Launcher-CANARY-ONLY.txt
+
+      - name: Upload RavenOS Launcher canary APK
         uses: actions/upload-artifact@v4
         with:
-          name: RavenOS-Launcher-debug-apk
+          name: RavenOS-Launcher-CANARY-NOT-UPGRADE-${{ github.sha }}
           path: |
             RavenOS-Launcher-debug.apk
             RavenOS-Launcher-debug.sha256
             RavenOS-Launcher-badging.txt
             RavenOS-Launcher-signing.txt
+            RavenOS-Launcher-CANARY-ONLY.txt
             ravenos-launcher/device-canary.sh
