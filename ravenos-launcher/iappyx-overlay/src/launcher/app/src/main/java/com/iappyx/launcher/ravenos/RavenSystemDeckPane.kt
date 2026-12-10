@@ -105,6 +105,25 @@ class RavenSystemDeckPane(
         }, weight())
         root.addView(hauntRow2, top(6))
 
+        root.addView(section("LOCAL COMMENTARY PILOT"), top(28))
+        val localStatus = text("", 12f, 0xFFD5D5DF.toInt(), true)
+        fun refreshLocalStatus() {
+            localStatus.text = if (RavenCommentaryProvider.current() == null)
+                "OFF · deterministic commentary"
+            else "CONFIGURED · local runtime health not verified"
+        }
+        refreshLocalStatus()
+        root.addView(localStatus, top(8))
+        root.addView(text("Optional session-only llama-server on this device (127.0.0.1:9931). Only resident, event type, role and bounded style notes are sent. No screenshots, notification bodies or private memory. If unavailable, normal commentary remains. Reopening the app process defaults to OFF.", 11f, 0xFFAAAABA.toInt(), false), top(4))
+        root.addView(button("ENABLE LOCAL LLAMA PILOT") {
+            RavenLocalCommentary.install(RavenLlamaLocalProvider)
+            refreshLocalStatus()
+        }, top(8))
+        root.addView(button("DISABLE LOCAL COMMENTARY") {
+            RavenLocalCommentary.install(null)
+            refreshLocalStatus()
+        }, top(6))
+
         root.addView(section("OFFICE FLIGHT RECORDER"), top(28))
         traceView = text(RavenOfficeTraceStore.compact(activity), 11f, 0xFFC8C8D4.toInt(), false)
         root.addView(traceView, top(8))
