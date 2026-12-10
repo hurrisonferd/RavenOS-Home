@@ -43,6 +43,8 @@ object RavenGoblinVisionOverlay {
     private var lp: WindowManager.LayoutParams? = null
     private var statusView: TextView? = null
     private var ownerView: TextView? = null
+    private var portraitView: ImageView? = null
+    private var portraitOwner: String? = null
     private var noteView: TextView? = null
     private var contextView: TextView? = null
     private var askView: Button? = null
@@ -112,6 +114,8 @@ object RavenGoblinVisionOverlay {
         root = null
         statusView = null
         ownerView = null
+        clearPortrait()
+        portraitView = null
         noteView = null
         contextView = null
         askView = null
@@ -221,7 +225,10 @@ object RavenGoblinVisionOverlay {
         mode = if (spoken.isBlank()) Mode.CHIP else Mode.COMMENT
         if (spoken.isNotBlank()) lastCommentAt = System.currentTimeMillis()
         renderCurrent(context)
-        if (spoken.isNotBlank()) scheduleCollapse(context, reaction, hauntMode)
+        if (spoken.isNotBlank()) {
+            pulsePortrait(context)
+            scheduleCollapse(context, reaction, hauntMode)
+        }
     }
 
     private fun schedulePendingFlush(context: Context, delayMs: Long) {
@@ -364,6 +371,8 @@ object RavenGoblinVisionOverlay {
         }
 
         val comment = mode == Mode.COMMENT
+        renderPortrait(context, member.id, comment && lastNote.isNotBlank() &&
+            !waitingPreview && previewBitmap == null && previewMessage.isBlank())
         askView?.visibility = if (comment && !waitingPreview && previewBitmap == null) View.VISIBLE else View.GONE
         stopView?.visibility = if (comment && RavenScreenWatchService.isActive(context)) View.VISIBLE else View.GONE
         previewView?.apply {
@@ -404,6 +413,43 @@ object RavenGoblinVisionOverlay {
         )
     }
 
+    private fun clearPortrait() {
+        portraitOwner = null
+        portraitView?.apply {
+            animate().cancel()
+            translationY = 0f
+            setImageDrawable(null)
+            visibility = View.GONE
+        }
+    }
+
+    private fun renderPortrait(context: Context, owner: String, visible: Boolean) {
+        val view = portraitView ?: return
+        if (!visible || owner !in RavenResidentPortraits.owners) {
+            clearPortrait()
+            return
+        }
+        if (portraitOwner != owner) {
+            clearPortrait()
+            portraitOwner = owner
+            val bitmap = RavenResidentPortraitView.load(context, owner)
+            if (bitmap != null) {
+                view.setImageBitmap(bitmap)
+                view.contentDescription = "$owner source portrait"
+                view.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    private fun pulsePortrait(context: Context) {
+        val view = portraitView ?: return
+        if (view.visibility != View.VISIBLE || !view.isAttachedToWindow ||
+            (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled())) return
+        view.animate().cancel()
+        view.translationY = -dp(context, 4).toFloat()
+        view.animate().translationY(0f).setDuration(240L).start()
+    }
+
     private fun miniFeed(context: Context): String = RavenOfficeTraceStore.recent(context, 8)
         .mapNotNull { entry ->
             val line = cleanVisible(entry.note)
@@ -440,6 +486,7 @@ object RavenGoblinVisionOverlay {
         pendingRunnable = null
         pendingReaction = null
         root?.visibility = View.GONE
+        clearPortrait()
         previewCleanupBlocked = !detachPreviewWindow()
     }
 
@@ -461,6 +508,14 @@ object RavenGoblinVisionOverlay {
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             setPadding(0, dp(context, 3), 0, 0)
+        }.also(box::addView)
+        portraitView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(context, 60), dp(context, 60)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+            visibility = View.GONE
+            isFocusable = false
         }.also(box::addView)
         noteView = TextView(context).apply {
             textSize = 13.5f
