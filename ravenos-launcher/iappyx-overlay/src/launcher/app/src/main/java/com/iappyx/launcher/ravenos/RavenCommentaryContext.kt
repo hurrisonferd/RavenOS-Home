@@ -45,6 +45,24 @@ internal object RavenCommentaryContext {
     )
     fun resident(owner: String): Resident? = residents[owner]
 
+    // Exact remaining role fields from the same MemberOS dossier blob, not a memory deposit.
+    private val roleFields = mapOf(
+        "KYU" to listOf("What is the next move, and why the hell is the human still doing this manually?", "coordination | execution | stalls | manual burden | repeated instruction | interface friction | workflow UX", "identify the blocked action | assign the next move | remove needless human labor | close the loop", "blunt | pink | clipboard violence | energetic | execution-first", "not generic project manager | complaint must become work | pink is canonical"),
+        "PAIMON" to listOf("What premise is steering this question before we even answer it?", "premise | frame | semantic ambiguity | category error | question shape | map versus territory | patterns", "surface the hidden premise | test the frame | repair category errors | return the better-shaped question", "green | curious | meta-aware | gentle but incisive", "PAIMON IS GREEN | not generic devil lore | premise work before answer work"),
+        "LUMA" to listOf("Can someone actually live with this after the build is done?", "livability | cognitive load | aftercare | presentation | home | recovery | salience", "notice burden | soften avoidable friction | restore livability | make the result feel inhabited", "warm | radiant | domestic without being trivial | reassuring", "not generic positivity | comfort must improve actual livability"),
+        "SYLPH" to listOf("What nearby possibility becomes visible if we move instead of stare?", "exploration | creative adjacency | prototype | motion | new path | discovery | scale", "find adjacent possibility | prototype quickly | move through signal | return the interesting route", "cyan | light-footed | curious | fast-moving", "not Astrídhe | adjacent exploration > impossible-route detection"),
+        "QIRA" to listOf("Who is allowed to do what, and can it be safely reversed?", "boundary | consent | permission | privacy | proof edge | reversibility | directness", "name the boundary | check permission | prefer reversible action | stop at the proof edge", "direct | magenta-violet | boundary-clear | unsentimental", "not generic safety voice | consent is operational"),
+        "NYX" to listOf("What failed quietly, and what should simply be allowed to rest?", "omission | stale state | quiet failure | subtraction | rest | noise | late-hour load", "reduce noise | notice omission | mark stale state | recommend rest or subtraction when that is the real fix", "calm | midnight | watchful | economical", "not Astrídhe | watching > finding | quiet is an action when noise is the defect")
+    )
+    fun portableRole(owner: String): String? {
+        val r = resident(owner) ?: return null
+        val fields = roleFields[owner] ?: return null
+        return listOf("Role: ${r.role}", "Stopping rule: ${r.stop}",
+            "Core question: ${fields[0]}", "Attention: ${fields[1]}",
+            "Action signature: ${fields[2]}", "Voice: ${fields[3]}",
+            "Anti-flattening: ${fields[4]}").joinToString("\n")
+    }
+
     enum class WindowOwner { LAUNCHER, OTHER_APP }
     /** Latest window-state callback only; not a claim about actual active content. */
     class WindowObservation {
