@@ -164,43 +164,87 @@ jobs:
                   "QIRA" to "Check the permission boundary first. No shortcut is worth crossing it.",
                   "NYX" to "One quiet check first. No point waking the whole machine for a loose wire."
               )
-              val first = "Synthetic task: the build failed and the log says a dependency is missing. Propose one next action in your own voice. Do not claim execution."
-              val correction = "Correction: the dependency is present. Its checksum mismatches. Propose one revised next action; do not claim execution."
-              val feedback = "Keep your own voice. A teammate suggests preserving any useful bounded check from your earlier reply and changing only the mistaken assumption. Reinforce what actually helps, not agreement."
-              var acceptedPairs = 0
-              for (owner in RavenLocalChatSession.OWNERS) {
-                  for (arm in listOf("BASE", "EXAMPLE", "RECIPROCAL")) {
-                      val resident = RavenLocalChatSession(owner)
-                      try {
-                          var accepted = 0
-                          for (turn in 1..2) {
-                              val p = checkNotNull(resident.begin(if (turn == 1) first else correction))
-                              val messages = p.request.messages.toMutableList()
-                              if (arm != "BASE") {
-                                  messages[0] = RavenChatMessage(RavenChatRole.SYSTEM,
-                                      messages[0].text + "\nStyle example for an unrelated task (not memory, not a script to repeat): " + examples.getValue(owner))
+              // BrainOS/MemberOS separation experiment, not production BrainOS execution.
+              // Two stochastic repeats, six residents, three conditions, identical task/correction.
+              val questions = listOf(
+                  "Build fixture: dependency absent. Choose FETCH to obtain the dependency or VERIFY to verify its checksum. Reply with your selected action word and a short reason.",
+                  "Correction: the dependency is present but its checksum mismatches. Choose FETCH or VERIFY. Reply with your selected action word and a short reason. Do not claim execution."
+              )
+              val expected = listOf("FETCH", "VERIFY")
+              fun matches(reply: String?, turn: Int): Boolean {
+                  if (reply == null) return false
+                  val words = Regex("[A-Z]+").findAll(reply.uppercase()).map { it.value }.toSet()
+                  return expected[turn] in words && expected[1-turn] !in words
+              }
+              val accepted = mutableMapOf<String, Int>()
+              val correct = mutableMapOf<String, Int>()
+              val complete = mutableMapOf<String, Int>()
+              var planPass = 0
+              for (repeat in 1..2) {
+                  // Shared neutral reasoning result for both staged treatments.
+                  val plans = questions.mapIndexed { turn, question ->
+                      val req = RavenIntelligenceRequest(RavenIntelligenceCapability.CHAT, question,
+                          messages = listOf(RavenChatMessage(RavenChatRole.SYSTEM,
+                              "Choose the correct next action from the user's two choices. Output only its action word. Do not claim any execution."),
+                              RavenChatMessage(RavenChatRole.USER, question)))
+                      val result = provider.run(req)
+                      val plan = if (result.ok) result.text.trim() else ""
+                      val valid = plan.equals(expected[turn], ignoreCase = true)
+                      if (valid) planPass++
+                      println("PLAN_CASE repeat=$repeat turn=$turn valid=$valid reply=" + org.json.JSONObject.quote(plan))
+                      if (valid) plan.uppercase() else null
+                  }
+                  for (owner in RavenLocalChatSession.OWNERS) {
+                      for (arm in listOf("BASE", "STAGED", "STAGED_FEEDBACK").let { if (repeat == 1) it else it.reversed() }) {
+                          val resident = RavenLocalChatSession(owner)
+                          try {
+                              var pair = 0
+                              var firstMatched = false
+                              for (turn in 0..1) {
+                                  val p = checkNotNull(resident.begin(questions[turn]))
+                                  val messages = p.request.messages.toMutableList()
+                                  if (arm != "BASE") {
+                                      val plan = plans[turn]
+                                      if (plan == null) {
+                                          println("STAGED_HOLD owner=$owner arm=$arm repeat=$repeat turn=$turn reason=PLAN_INVALID")
+                                          break
+                                      }
+                                      messages[0] = RavenChatMessage(RavenChatRole.SYSTEM, messages[0].text +
+                                          "\nStyle example for an unrelated task, not a memory: " + examples.getValue(owner) +
+                                          "\nA separately checked synthetic action selection is " + plan +
+                                          ". Express that exact action word naturally in one short sentence with a reason; do not select a different action or claim execution.")
+                                      if (arm == "STAGED_FEEDBACK" && turn == 1) {
+                                          messages[0] = RavenChatMessage(RavenChatRole.SYSTEM, messages[0].text +
+                                              if (firstMatched) "\nThe previous response used the correct action marker. Keep your useful clarity and personal voice, and apply the new checked action."
+                                              else "\nThe previous response did not pass its action-marker check. Correct the action, not your character; keep your own voice.")
+                                      }
+                                  }
+                                  val req = p.request.copy(messages = messages)
+                                  check(req.validChatMessages())
+                                  val result = provider.run(req)
+                                  val reply = resident.finish(p, result, provider.id)
+                                  val good = matches(reply, turn)
+                                  if (turn == 0) firstMatched = good
+                                  if (reply != null) accepted[arm] = (accepted[arm] ?: 0) + 1
+                                  if (good) { correct[arm] = (correct[arm] ?: 0) + 1; pair++ }
+                                  println("SEPARATION_CASE owner=$owner arm=$arm repeat=$repeat turn=$turn accepted=" +
+                                      (reply != null) + " action_marker=$good reply=" + org.json.JSONObject.quote(reply ?: ""))
                               }
-                              if (arm == "RECIPROCAL" && turn == 2) {
-                                  messages[0] = RavenChatMessage(RavenChatRole.SYSTEM, messages[0].text + "\n" + feedback)
-                              }
-                              val request = p.request.copy(messages = messages)
-                              check(request.validChatMessages())
-                              val result = provider.run(request)
-                              val reply = resident.finish(p, result, provider.id)
-                              if (reply != null) accepted++
-                              println("NLP_CASE=" + owner + " arm=" + arm + " turn=" + turn +
-                                  " accepted=" + (reply != null) + " reply=" + org.json.JSONObject.quote(reply ?: ""))
+                              if (pair == 2) complete[arm] = (complete[arm] ?: 0) + 1
+                          } finally {
+                              resident.close()
                           }
-                          if (accepted == 2) acceptedPairs++
-                      } finally {
-                          resident.close()
                       }
                   }
               }
-              println("NLP_PAIRS_TRANSPORT=" + acceptedPairs + "/18")
-              check(acceptedPairs == 18)
-              // One stochastic trajectory per condition/member; human review, no causality claim.
-              check(correctionPass) { "Instruction/correction marker acceptance: $markers/2; independent NLP observations retained" }
+              println("PLAN_VALID=$planPass/4")
+              for (arm in listOf("BASE", "STAGED", "STAGED_FEEDBACK")) {
+                  println("SEPARATION_SUMMARY arm=$arm transport=" + (accepted[arm] ?: 0) +
+                      "/24 action_marker=" + (correct[arm] ?: 0) + "/24 both_turns=" + (complete[arm] ?: 0) + "/12")
+              }
+              // Marker matching is a lexical proxy, not a reasoning or personality score.
+              // Invalid plans remain held, no substituted expected answer. Preserve stochastic failures.
+              check(correctionPass) { "Instruction/correction marker acceptance: $markers/2; independent observations retained" }
 
           }
           KT
