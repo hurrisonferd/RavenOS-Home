@@ -12,4 +12,6 @@ kotlinc "$SRC/RavenCommentaryProvider.kt" "$SRC/RavenCommentaryContext.kt" "$HER
 java -jar "$WORK/provider.jar"
 kotlinc "$SRC/RavenCommentaryProvider.kt" "$SRC/RavenCommentaryContext.kt" "$SRC/RavenIntelligenceProvider.kt" "$SRC/RavenLocalCommentary.kt" "$HERE/tests/RavenLocalCommentaryTest.kt" -include-runtime -d "$WORK/local.jar"
 java -jar "$WORK/local.jar"
+kotlinc "$SRC/RavenLocalChatSession.kt" "$SRC/RavenIntelligenceProvider.kt" "$SRC/RavenCommentaryContext.kt" "$HERE/tests/RavenLocalChatSessionTest.kt" -include-runtime -d "$WORK/chat.jar"
+java -jar "$WORK/chat.jar"
 printf '%s\n' 'HOST SUITE COMPLETE; native Android, JSON codec, real model and device acceptance NOT TESTED.'
