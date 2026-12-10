@@ -141,6 +141,12 @@ class RavenOfficeBarService : Service() {
         )
         val member = brain.member
         val reaction = brain.packet
+        // Keep the foreground-service notification alive without publishing rejected evidence.
+        if (reaction.occurrence <= 0) {
+            startForeground(NOTIFICATION_ID, buildNotification(member, reaction, "NONE", "", manual,
+                quiet, hauntMode, provisional = true))
+            return
+        }
         val epoch = presentationEpoch
         fun settle(packet: RavenReactionPacket) {
             if (epoch != presentationEpoch || !isEnabled(this)) return
@@ -197,10 +203,11 @@ class RavenOfficeBarService : Service() {
     ): android.app.Notification {
         // Silence is a valid deterministic result. Never manufacture "X is watching" filler.
         val body = reaction.dialogue.trim()
-        val notificationBody = if (provisional) "Resident ready · composing"
+        val notificationBody = if (reaction.occurrence <= 0) "Resident ready · waiting"
+            else if (provisional) "Resident ready · composing"
             else body.ifBlank { "👁 resident · waiting for a phone moment worth commenting on" }
 
-        if (!provisional) {
+        if (!provisional && reaction.occurrence > 0) {
             RavenReactionStateStore.write(this, reaction)
             RavenOfficeStateStore.write(
                 this,
