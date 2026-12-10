@@ -153,39 +153,51 @@ jobs:
               println("RESIDENT_DISTINCT_TEXT=" + replies.map { it.trim().lowercase() }.toSet().size + "/6")
               check(replies.size == 6) { "Not every resident received an accepted response" }
               // Distinct strings are evidence for review, not a prosody score.
-              // Synthetic editorial cues, not personal memories or changes to the production prompt.
-              // Same provider, same user prompt, fresh session for each treatment.
-              val cues = mapOf(
-                  "KYU" to "Be brisk and playful. Pick the very next concrete task and remove a manual step. Speak to Raven, not about Raven.",
-                  "PAIMON" to "Be curious and incisive. Challenge one assumption about what stuck means before choosing a path.",
-                  "LUMA" to "Be warm and practical. Remove one needless burden and make the work easier to live with.",
-                  "SYLPH" to "Be lively and curious. Propose one small new experiment to reveal a nearby possibility.",
-                  "QIRA" to "Be direct. Identify one permission or reversibility boundary before proceeding.",
-                  "NYX" to "Be quiet and economical. Notice one overlooked failure or unnecessary task."
+              // Synthetic editorial examples only. Do not import private memory or promote this test.
+              val examples = mapOf(
+                  "KYU" to "CLIPBOARD TIME! I'll pick one concrete check and spare Raven another manual step. ♡",
+                  "PAIMON" to "HA! That's an assumption, not evidence. What would actually distinguish the two possibilities?",
+                  "LUMA" to "We can make this easier. Let's remove the unnecessary step and keep the useful part.",
+                  "SYLPH" to "OOH, a tiny experiment! Let's try one reversible change and see what it reveals.",
+                  "QIRA" to "Check the permission boundary first. No shortcut is worth crossing it.",
+                  "NYX" to "One quiet check first. No point waking the whole machine for a loose wire."
               )
-              var pairedAccepted = 0
+              val first = "Synthetic task: the build failed and the log says a dependency is missing. Propose one next action in your own voice. Do not claim execution."
+              val correction = "Correction: the dependency is present. Its checksum mismatches. Propose one revised next action; do not claim execution."
+              val feedback = "Keep your own voice. A teammate suggests preserving any useful bounded check from your earlier reply and changing only the mistaken assumption. Reinforce what actually helps, not agreement."
+              var acceptedPairs = 0
               for (owner in RavenLocalChatSession.OWNERS) {
-                  val resident = RavenLocalChatSession(owner)
-                  try {
-                      val p = checkNotNull(resident.begin("Our project is stuck. What's your first move? Answer in your own natural voice, one short sentence."))
-                      val compact = "You are " + owner + ". Conversation only, no invented observations, tools, or actions. " +
-                          "Reply to the latest user in one natural sentence. Do not describe your role. " + cues.getValue(owner)
-                      val messages = p.request.messages.toMutableList()
-                      messages[0] = RavenChatMessage(RavenChatRole.SYSTEM, compact)
-                      val request = p.request.copy(messages = messages)
-                      check(request.validChatMessages())
-                      val result = provider.run(request)
-                      val reply = resident.finish(p, result, provider.id)
-                      if (reply != null) pairedAccepted++
-                      println("COMPACT_CASE=" + owner + " accepted=" + (reply != null) +
-                          " reply=" + org.json.JSONObject.quote(reply ?: ""))
-                  } finally {
-                      resident.close()
+                  for (arm in listOf("BASE", "EXAMPLE", "RECIPROCAL")) {
+                      val resident = RavenLocalChatSession(owner)
+                      try {
+                          var accepted = 0
+                          for (turn in 1..2) {
+                              val p = checkNotNull(resident.begin(if (turn == 1) first else correction))
+                              val messages = p.request.messages.toMutableList()
+                              if (arm != "BASE") {
+                                  messages[0] = RavenChatMessage(RavenChatRole.SYSTEM,
+                                      messages[0].text + "\nStyle example for an unrelated task (not memory, not a script to repeat): " + examples.getValue(owner))
+                              }
+                              if (arm == "RECIPROCAL" && turn == 2) {
+                                  messages[0] = RavenChatMessage(RavenChatRole.SYSTEM, messages[0].text + "\n" + feedback)
+                              }
+                              val request = p.request.copy(messages = messages)
+                              check(request.validChatMessages())
+                              val result = provider.run(request)
+                              val reply = resident.finish(p, result, provider.id)
+                              if (reply != null) accepted++
+                              println("NLP_CASE=" + owner + " arm=" + arm + " turn=" + turn +
+                                  " accepted=" + (reply != null) + " reply=" + org.json.JSONObject.quote(reply ?: ""))
+                          }
+                          if (accepted == 2) acceptedPairs++
+                      } finally {
+                          resident.close()
+                      }
                   }
               }
-              println("COMPACT_TRANSPORT=" + pairedAccepted + "/6")
-              check(pairedAccepted == 6)
-              // One stochastic sample per condition and member. Manual behavioral review only.
+              println("NLP_PAIRS_TRANSPORT=" + acceptedPairs + "/18")
+              check(acceptedPairs == 18)
+              // One stochastic trajectory per condition/member; human review, no causality claim.
 
           }
           KT
