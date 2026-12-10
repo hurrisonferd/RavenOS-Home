@@ -14,12 +14,18 @@ internal object RavenLlamaLocalProvider : RavenLocalIntelligence {
     override fun run(request: RavenIntelligenceRequest): RavenIntelligenceResult {
         fun failed() = RavenIntelligenceResult(false, provider = id, error = "local_model_unavailable_or_invalid")
         if (request.capability !in capabilities || request.context.isNotEmpty()) return failed()
+        val interactive = request.messages.isNotEmpty()
+        if (interactive && !request.validChatMessages()) return failed()
         if (!inferenceLock.tryLock()) return failed()
         return try {
-            val messages = JSONArray().put(JSONObject().put("role", "user").put("content", request.prompt))
+            val messages = JSONArray()
+            if (interactive) request.messages.forEach { message ->
+                messages.put(JSONObject().put("role", message.role.name.lowercase(java.util.Locale.ROOT))
+                    .put("content", message.text))
+            } else messages.put(JSONObject().put("role", "user").put("content", request.prompt))
             val payload = JSONObject().put("messages", messages).put("stream", false)
                 .put("max_tokens", 48).put("temperature", 0.7).toString()
-            val raw = transport.post(payload) ?: return failed()
+            val raw = transport.post(payload, interactive) ?: return failed()
             val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
             val message = choice.getJSONObject("message")
             if (message.optString("role") != "assistant" || message.has("tool_calls")) return failed()
