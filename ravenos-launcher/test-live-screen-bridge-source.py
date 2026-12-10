@@ -122,3 +122,19 @@ assert "lastMember?.id != member.id" in remember
 assert remember.index("clearPreview()") < remember.index("lastMember = member")
 assert "clearInterpretation()" in clear and "previewExcerpt = null" in clear
 print("EYE_INTERPRETATION_STATIC_SCOPE_PASS; native lifecycle and loopback trust remain separate")
+
+
+# Native media conversation: public synthetic source boundaries only.
+media_adapter = (r / "RavenPhoneSceneMediaAdapter.kt").read_text()
+assert "if (!consent" in media_adapter
+assert media_adapter.index("if (!consent") < media_adapter.index("getActiveSessions")
+assert "singleOrNull()" in media_adapter
+assert "isNotificationListenerAccessGranted(listener)" in media_adapter
+assert "SystemClock.elapsedRealtime()" in media_adapter
+assert "transportControls" not in media_adapter
+assert "shareMedia.isChecked && foreground()" in dialog
+assert "session.clearMediaContext()" in dialog
+assert "RavenPhoneSceneOS.readSharedMedia(activity, true)" in dialog
+assert "localOnly = true" in session
+assert "filterNot { it.localOnly }" in session
+print("MEDIA_CONTEXT_STATIC_BOUNDARIES_PASS; permission and timing behavior require device testing")
