@@ -24,7 +24,7 @@ internal object RavenLocalChatDialog {
                 val owner = owners[index]
                 AlertDialog.Builder(activity)
                     .setTitle("Talk to $owner locally?")
-                    .setMessage("Typed text and the last two successful exchanges go to the loopback server at 127.0.0.1:9931. A separate unchecked option can share the last observed launcher/other-app window category, never the package name. This endpoint is not authenticated; only use a server you trust. Optional Goblin Eye shares only fresh motion category, never pixels or screen text. Speak uses on-device recognition to fill an editable draft; only Send submits text. Optional reply speech uses an installed offline system voice. No raw microphone, private memory or commands go to the model. Closing clears the launcher session, but the server or speech engine may retain its own data.")
+                    .setMessage((if (owner == "KYU") "Kyu tries supported exact-intent dialogue offline first. For unmatched messages, the local-model checkbox is off by default. If enabled, " else "") + "Typed text and the last two successful exchanges go to the loopback server at 127.0.0.1:9931. A separate unchecked option can share the last observed launcher/other-app window category, never the package name. This endpoint is not authenticated; only use a server you trust. Optional Goblin Eye shares only fresh motion category, never pixels or screen text. Speak uses on-device recognition to fill an editable draft; only Send submits text. Optional reply speech uses an installed offline system voice. No raw microphone, private memory or commands go to the model. Closing clears the launcher session, but the server or speech engine may retain its own data.")
                     .setPositiveButton("Open chat") { _, _ -> show(activity, owner) }
                     .setNegativeButton("Cancel", null).show()
             }
@@ -49,6 +49,10 @@ internal object RavenLocalChatDialog {
         }
         val shareEye = android.widget.CheckBox(activity).apply {
             text = "Share fresh Goblin Eye motion (optional)"
+            isChecked = false
+        }
+        val allowLocalModel = android.widget.CheckBox(activity).apply {
+            text = "Use trusted loopback model for unmatched messages"
             isChecked = false
         }
         val speakReply = android.widget.CheckBox(activity).apply {
@@ -81,6 +85,7 @@ internal object RavenLocalChatDialog {
         root.addView(input)
         root.addView(shareWindow)
         root.addView(shareEye)
+        if (owner == "KYU") root.addView(allowLocalModel)
         root.addView(speakReply)
         root.addView(mic)
         root.addView(send)
@@ -190,6 +195,16 @@ internal object RavenLocalChatDialog {
             val pending = session.begin(input.text.toString(), window, motion)
             if (pending == null) {
                 status.text = "Enter 1–400 characters; only one message at a time."
+                return@setOnClickListener
+            }
+            val deterministic = session.finishDeterministic(pending, window, motion)
+            if (deterministic != null) {
+                input.setText(""); render(); reset("Offline deterministic reply"); voice.speak(deterministic)
+                return@setOnClickListener
+            }
+            if (owner == "KYU" && !allowLocalModel.isChecked) {
+                session.cancel(pending)
+                reset("No deterministic match. Draft preserved. Enable the trusted local model for this question if desired.")
                 return@setOnClickListener
             }
             send.isEnabled = false
