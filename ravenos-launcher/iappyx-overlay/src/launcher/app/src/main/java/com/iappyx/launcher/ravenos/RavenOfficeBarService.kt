@@ -161,9 +161,16 @@ class RavenOfficeBarService : Service() {
             return
         }
 
+        // Read live coarse sensors, not commentary history. Unknown stays unknown.
         // No raw screen, notification body, event detail, or continuity is passed to this seam.
+        val interactive = try { getSystemService(android.os.PowerManager::class.java)?.isInteractive }
+            catch (_: Exception) { null }
+        val audioActive = try { getSystemService(android.media.AudioManager::class.java)?.isMusicActive }
+            catch (_: Exception) { null }
+        val motion = if (interactive == true) RavenScreenWatchService.latestMotion(this) else null
+        val scene = RavenCommentaryContext.fromSensors(interactive, audioActive, motion)
         val request = RavenCommentaryProvider.Request(member.id, signal.uppercase(), member.lane,
-            member.signatureNotes.take(4).map { it.take(160) })
+            RavenCommentaryContext.notes(member.id, member.signatureNotes), scene)
         // Keep the existing controls and custom surface while waiting, without committing dialogue.
         startForeground(NOTIFICATION_ID, buildNotification(member, reaction, signal, detail, manual,
             quiet, hauntMode, provisional = true))
