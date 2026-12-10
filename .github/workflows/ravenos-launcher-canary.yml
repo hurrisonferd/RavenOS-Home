@@ -235,7 +235,7 @@ jobs:
           printf 'source=%s\n' "$GITHUB_SHA" >> RavenOS-Launcher-CANARY-ONLY.txt
 
       - name: Upload RavenOS Launcher canary APK
-        if: github.ref_name != 'meta-goblin-digital-embodiment-wave1' || (github.event_name == 'workflow_dispatch' && inputs.retain_candidate_apk == true)
+        if: github.ref_name != 'meta-goblin-digital-embodiment-wave1' || (github.event_name == 'workflow_dispatch' && inputs.retain_candidate_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retain disposable APK]'))
         uses: actions/upload-artifact@v4
         with:
           name: RavenOS-Launcher-CANARY-NOT-UPGRADE-${{ github.sha }}
