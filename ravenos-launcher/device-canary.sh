@@ -20,7 +20,12 @@ if [[ -z "$SIGNER" && -n "${ANDROID_HOME:-}" ]]; then
   SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
 fi
 [[ -x "$SIGNER" ]] || { echo "BLOCKED: apksigner required" >&2; exit 2; }
-adb wait-for-device
+AAPT="${AAPT:-$(command -v aapt || true)}"
+if [[ -z "$AAPT" && -n "${ANDROID_HOME:-}" ]]; then
+  AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+fi
+[[ -x "$AAPT" ]] || { echo "BLOCKED: aapt required for package/version checks" >&2; exit 2; }
+[[ "$(adb get-state 2>/dev/null)" == "device" ]] || { echo "HOLD: connect one authorized device; no waiting or installation" >&2; exit 2; }
 SERIAL="$(adb get-serialno)"
 CERT_TMP="$(mktemp -d)"
 trap 'rm -rf "$CERT_TMP"' EXIT
@@ -33,7 +38,11 @@ cert_digests() {
 CANDIDATE_CERTS="$(cert_digests "$APK")"
 [[ -n "$CANDIDATE_CERTS" ]] || { echo "BLOCKED: candidate signature missing" >&2; exit 2; }
 printf 'candidate certificate SHA-256:\n%s\n' "$CANDIDATE_CERTS"
-INSTALLED_BASE="$(adb shell pm path "$PKG" | tr -d '\r' | sed -n 's/^package:\(.*\/base\.apk\)$/\1/p' | head -1)"
+INSTALLED_PATHS="$(adb shell pm path "$PKG" | tr -d '\r')"
+[[ "$(printf '%s\n' "$INSTALLED_PATHS" | grep -c '^package:' || true)" == "1" ]] || {
+  echo "HOLD: missing package or split APK install; single-base backup is insufficient" >&2; exit 2;
+}
+INSTALLED_BASE="$(printf '%s\n' "$INSTALLED_PATHS" | sed -n 's/^package:\(.*\/base\.apk\)$/\1/p')"
 [[ -n "$INSTALLED_BASE" ]] || { echo "BLOCKED: existing launcher base APK not found; upgrade-only canary" >&2; exit 2; }
 adb pull "$INSTALLED_BASE" "$CERT_TMP/installed.apk" >/dev/null
 INSTALLED_CERTS="$(cert_digests "$CERT_TMP/installed.apk")"
@@ -41,6 +50,22 @@ INSTALLED_CERTS="$(cert_digests "$CERT_TMP/installed.apk")"
 printf 'installed certificate SHA-256:\n%s\n' "$INSTALLED_CERTS"
 [[ "$CANDIDATE_CERTS" == "$INSTALLED_CERTS" ]] || { echo "HOLD: certificate mismatch; never uninstall to force upgrade" >&2; exit 2; }
 echo "PASS: signing certificate sets match"
+# Preflight only: no install or package mutation here.
+require_upgrade_identity() {
+  local candidate_report installed_report candidate_code installed_code
+  candidate_report="$("$AAPT" dump badging "$1")" || return 1
+  installed_report="$("$AAPT" dump badging "$2")" || return 1
+  candidate_code="$(printf '%s\n' "$candidate_report" | sed -nE "s/^package: name='com\.ravenos\.launcher' versionCode='([0-9]{1,10})'.*$/\1/p")"
+  installed_code="$(printf '%s\n' "$installed_report" | sed -nE "s/^package: name='com\.ravenos\.launcher' versionCode='([0-9]{1,10})'.*$/\1/p")"
+  [[ "$candidate_code" =~ ^[0-9]{1,10}$ && "$installed_code" =~ ^[0-9]{1,10}$ ]] || {
+    echo "HOLD: package identity or versionCode unavailable" >&2; return 1;
+  }
+  (( 10#$candidate_code > 10#$installed_code )) || {
+    echo "HOLD: candidate versionCode must exceed installed versionCode" >&2; return 1;
+  }
+  printf 'PASS: package identity and upgrade versionCode (%s -> %s)\n' "$installed_code" "$candidate_code"
+}
+require_upgrade_identity "$APK" "$CERT_TMP/installed.apk" || exit 2
 if [[ "$MODE" == "--inspect-only" ]]; then
   echo "INSPECT_ONLY: no installation performed"
   exit 0
