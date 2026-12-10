@@ -8,8 +8,8 @@ trap 'rm -rf "$WORK"' EXIT
 bash "$HERE/test-phone-scene-freshness.sh"
 kotlinc "$SRC/RavenCommentaryWorker.kt" "$HERE/tests/RavenCommentaryWorkerTest.kt" -include-runtime -d "$WORK/worker.jar"
 java -jar "$WORK/worker.jar"
-kotlinc "$SRC/RavenCommentaryProvider.kt" "$HERE/tests/RavenCommentaryProviderTest.kt" -include-runtime -d "$WORK/provider.jar"
+kotlinc "$SRC/RavenCommentaryProvider.kt" "$SRC/RavenCommentaryContext.kt" "$HERE/tests/RavenCommentaryProviderTest.kt" -include-runtime -d "$WORK/provider.jar"
 java -jar "$WORK/provider.jar"
-kotlinc "$SRC/RavenCommentaryProvider.kt" "$SRC/RavenIntelligenceProvider.kt" "$SRC/RavenLocalCommentary.kt" "$HERE/tests/RavenLocalCommentaryTest.kt" -include-runtime -d "$WORK/local.jar"
+kotlinc "$SRC/RavenCommentaryProvider.kt" "$SRC/RavenCommentaryContext.kt" "$SRC/RavenIntelligenceProvider.kt" "$SRC/RavenLocalCommentary.kt" "$HERE/tests/RavenLocalCommentaryTest.kt" -include-runtime -d "$WORK/local.jar"
 java -jar "$WORK/local.jar"
 printf '%s\n' 'HOST SUITE COMPLETE; native Android, JSON codec, real model and device acceptance NOT TESTED.'
