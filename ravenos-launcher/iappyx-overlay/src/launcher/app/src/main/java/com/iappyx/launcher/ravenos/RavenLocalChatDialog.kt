@@ -55,7 +55,12 @@ internal object RavenLocalChatDialog {
             setPadding(pad, pad, pad, pad)
             addView(transcript)
         }
-        val height = (220 * activity.resources.displayMetrics.density).toInt()
+        // Exact existing Faeryware Kyu sticker, not a recolored proxy for other members.
+        // Static local markup only. No JavaScript, file/content access, network, or bridge.
+        val body = if (owner == "KYU") makeKyuBody(activity) else null
+        val density = activity.resources.displayMetrics.density
+        body?.let { root.addView(it, LinearLayout.LayoutParams(-1, (100 * density).toInt())) }
+        val height = ((if (body == null) 220 else 160) * density).toInt()
         root.addView(scroll, LinearLayout.LayoutParams(-1, height))
         val input = EditText(activity).apply { hint = "Talk naturally (up to 400 characters)"; maxLines = 4 }
         val status = TextView(activity)
@@ -68,6 +73,28 @@ internal object RavenLocalChatDialog {
             .setView(root).setNegativeButton("Close", null).create()
         var timeout: Runnable? = null
         var active = true
+        fun renderBody() {
+            val view = body ?: return
+            view.animate().cancel()
+            view.translationY = 0f
+            view.rotation = 0f
+            view.scaleX = 1f
+            view.scaleY = 1f
+            if (!active || (android.os.Build.VERSION.SDK_INT >= 26 &&
+                    !android.animation.ValueAnimator.areAnimatorsEnabled())) return
+            when (session.bodyPose()) {
+                RavenLocalChatSession.BodyPose.COMPOSING ->
+                    view.animate().translationY(-3 * density).rotation(-3f).setDuration(180).start()
+                RavenLocalChatSession.BodyPose.SIGNAL ->
+                    view.animate().translationY(-7 * density).scaleX(1.04f).scaleY(1.04f)
+                        .setDuration(160).withEndAction {
+                            if (active && session.bodyPose() == RavenLocalChatSession.BodyPose.SIGNAL)
+                                view.animate().translationY(0f).scaleX(1f).scaleY(1f)
+                                    .setDuration(200).start()
+                        }.start()
+                else -> Unit
+            }
+        }
         fun render() {
             transcript.text = session.history().joinToString("\n\n") { "Raven: ${it.raw}\n${resident.marker} $owner: ${it.reply}" }
                 .ifBlank { "Session only · ${resident.marker} $owner" }
@@ -78,6 +105,7 @@ internal object RavenLocalChatDialog {
             send.isEnabled = true
             input.isEnabled = true
             status.text = message
+            renderBody()
         }
         send.setOnClickListener {
             if (!active) return@setOnClickListener
@@ -95,6 +123,7 @@ internal object RavenLocalChatDialog {
             send.isEnabled = false
             input.isEnabled = false
             status.text = "Waiting for local model…"
+            renderBody()
             val submitted = worker.submit(pending, 3_500L, { turn ->
                 RavenLlamaLocalProvider.run(turn.request)
             }) { response ->
@@ -121,9 +150,41 @@ internal object RavenLocalChatDialog {
             timeout?.let { main.removeCallbacks(it) }
             worker.close()
             session.close()
+            body?.let {
+                it.animate().cancel()
+                root.removeView(it)
+                it.stopLoading()
+                it.destroy()
+            }
             input.setText("")
             transcript.text = ""
         }
         dialog.show()
+    }
+
+    private fun makeKyuBody(activity: LauncherActivity): android.webkit.WebView? {
+        var created: android.webkit.WebView? = null
+        return try {
+            val html = activity.assets.open("ravenos/faeryware/kyu-body.html")
+                .bufferedReader(Charsets.UTF_8).use { it.readText() }
+            if (html.length > 16_384) return null
+            val view = android.webkit.WebView(activity)
+            created = view
+            view.settings.apply {
+                javaScriptEnabled = false
+                allowFileAccess = false
+                allowContentAccess = false
+                blockNetworkLoads = true
+                domStorageEnabled = false
+            }
+            view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            view.contentDescription = "KYU Faeryware sticker"
+            view.isFocusable = false
+            view.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+            view
+        } catch (_: Exception) {
+            created?.destroy()
+            null
+        }
     }
 }
