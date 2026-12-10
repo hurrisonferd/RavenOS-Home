@@ -33,6 +33,11 @@ internal object RavenLocalChatDialog {
 
     private fun show(activity: LauncherActivity, owner: String) {
         val session = RavenLocalChatSession(owner)
+        var quietLease: Any? = null
+        fun releaseQuiet() {
+            RavenInterruptibilityOS.endSessionQuiet(quietLease)
+            quietLease = null
+        }
         val resident = checkNotNull(RavenCommentaryContext.resident(owner))
         val main = Handler(Looper.getMainLooper())
         val worker = RavenCommentaryWorker<RavenLocalChatSession.Pending, RavenIntelligenceResult>(
@@ -133,6 +138,7 @@ internal object RavenLocalChatDialog {
             if (!enabled) { session.clearMediaContext(); render() }
         }
         fun suspendVoice() {
+            releaseQuiet()
             shareMedia.isChecked = false
             session.clearMediaContext()
             render()
@@ -215,7 +221,14 @@ internal object RavenLocalChatDialog {
             if (media == null) { session.clearMediaContext(); render() }
             val deterministic = session.finishDeterministic(pending, window, motion, media, SystemClock.elapsedRealtime())
             if (deterministic != null) {
-                input.setText(""); render(); reset("Offline deterministic reply"); voice.speak(deterministic)
+                val act = session.takeContextAct()
+                var replyStatus = "Offline deterministic reply"
+                if (act == RavenLocalChatSession.ContextAct.QUIET_REQUEST && foreground()) {
+                    if (quietLease == null) quietLease = RavenInterruptibilityOS.beginSessionQuiet()
+                    replyStatus = if (quietLease != null) "Ambient quiet active until this chat loses focus"
+                        else "Quiet lease unavailable; no control changed"
+                }
+                input.setText(""); render(); reset(replyStatus); voice.speak(deterministic)
                 return@setOnClickListener
             }
             if (owner == "KYU" && !allowLocalModel.isChecked) {
@@ -256,6 +269,7 @@ internal object RavenLocalChatDialog {
             voice.close()
             timeout?.let { main.removeCallbacks(it) }
             worker.close()
+            releaseQuiet()
             session.close()
             body?.let {
                 it.animate().cancel()

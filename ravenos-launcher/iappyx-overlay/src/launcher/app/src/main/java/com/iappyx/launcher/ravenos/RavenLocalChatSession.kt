@@ -8,6 +8,10 @@ internal class RavenLocalChatSession(val owner: String) {
     private var pending: Pending? = null
     private var closed = false
     private var eyeOnly = false
+    enum class ContextAct { ACK_PAUSE, ACK_ENJOY, ACK_WORKFLOW, ACK_HUMOR, ADVISE_MEDIA, ADVISE_WORKFLOW, QUIET_REQUEST, RETIRE_REQUEST }
+    private var contextAct: ContextAct? = null
+    /** One-shot typed result of a successful local deterministic turn. Never a model command. */
+    @Synchronized fun takeContextAct(): ContextAct? = contextAct.also { contextAct = null }
     enum class BodyPose { PERCH, COMPOSING, SIGNAL, CLOSED }
     private var pose = BodyPose.PERCH
     @Synchronized fun bodyPose(): BodyPose = pose
@@ -18,6 +22,7 @@ internal class RavenLocalChatSession(val owner: String) {
         eyeMotion: RavenCommentaryContext.Motion? = null): Pending? {
         if (closed || eyeOnly || pending != null || raw.isBlank() || raw.length > 400 ||
             raw.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
+        contextAct = null
         val system = buildString {
             append("Conversation only. Reply naturally as the selected resident; do not switch speakers, claim tools, or execute actions. Respect corrections, humor, and ambiguity. Do not invent memory or observations.\n")
             append("Resident: ").append(owner).append('\n')
@@ -152,25 +157,25 @@ internal class RavenLocalChatSession(val owner: String) {
     }
 
     /** Bounded dialogue acts: recognize intent without granting app, ambient, or effect authority. */
-    private fun contextualReply(intent: String): String? {
+    private fun contextualReply(intent: String): Pair<ContextAct, String>? {
         fun matches(pattern: String) = Regex(pattern).matches(intent)
         return when {
-            matches("i (?:meant to (?:pause|stop) (?:it|the (?:music|track))|intentionally (?:paused|stopped) (?:it|the (?:music|track))|(?:paused|stopped) (?:it|the (?:music|track)) (?:on purpose|deliberately))") ->
-                "Got it, that was intentional. I won't treat your pause or stop as a problem in this reply. ♡"
+            matches("i (?:deliberately (?:paused|stopped) (?:it|the (?:music|track))|meant to (?:pause|stop) (?:it|the (?:music|track))|intentionally (?:paused|stopped) (?:it|the (?:music|track))|(?:paused|stopped) (?:it|the (?:music|track)) (?:on purpose|deliberately))") ->
+                ContextAct.ACK_PAUSE to "Got it, that was intentional. I won't treat your pause or stop as a problem in this reply. ♡"
             matches("i(?:'m| am) (?:enjoying|having fun with) (?:this|the) (?:game|music)|i like playing (?:this|the) game") ->
-                "Enjoy the game or music, Raven! No troubleshooting needed from that statement. ♡"
+                ContextAct.ACK_ENJOY to "Enjoy the game or music, Raven! No troubleshooting needed from that statement. ♡"
             matches("(?:the|those) app (?:changes|switches) are (?:intentional|deliberate)|i(?:'m| am) switching apps on purpose|i meant to switch between apps") ->
-                "Got it, those switches are intentional. A transition count alone doesn't mean wasted effort."
+                ContextAct.ACK_WORKFLOW to "Got it, those switches are intentional. A transition count alone doesn't mean wasted effort."
             matches("that(?: joke)? was (?:funny|hilarious)|i liked that (?:joke|bit)") ->
-                "Hehe, that one landed! ♡"
+                ContextAct.ACK_HUMOR to "Hehe, that one landed! ♡"
             matches("(?:(?:can you )?help (?:me )?(?:with|troubleshoot)|how can i fix|what can i do about) (?:media |playback )?buffering") ->
-                "If buffering is unwanted, check the player's connection and whether a different item buffers too. I can't diagnose the cause from here."
+                ContextAct.ADVISE_MEDIA to "If buffering is unwanted, check the player's connection and whether a different item buffers too. I can't diagnose the cause from here."
             matches("(?:(?:can you )?help me|how can i) (?:avoid copying the same (?:value|text) repeatedly|reduce repeated manual copying)|i keep copying the same (?:value|text) manually; help reduce that step") ->
-                "Identify the repeated input and destination first; a reusable template or supported share action might remove a step. I haven't changed any app."
+                ContextAct.ADVISE_WORKFLOW to "Identify the repeated input and destination first; a reusable template or supported share action might remove a step. I haven't changed any app."
             matches("(?:please )?keep me company quietly|quiet company(?:, please)?|can we have some quiet company|let's stay quiet") ->
-                "Quiet company sounds good. Ambient quiet is a separate control; this reply hasn't changed it."
+                ContextAct.QUIET_REQUEST to "Quiet company sounds good. Ambient quiet is a separate control; this reply hasn't changed it."
             matches("(?:please )?(?:stop repeating|retire) that (?:joke|bit)(?: please)?|don't use that (?:joke|bit) again|can we retire that (?:joke|bit)") ->
-                "Understood, you want that bit retired. I can't bind this chat request to an ambient joke yet."
+                ContextAct.RETIRE_REQUEST to "Understood, you want that bit retired. I can't bind this chat request to an ambient joke yet."
             else -> null
         }
     }
@@ -184,6 +189,7 @@ internal class RavenLocalChatSession(val owner: String) {
         mediaReply(intent, media, now)?.let {
             return finish(expected, RavenIntelligenceResult(true, it, "deterministic"), "deterministic", localOnly = true)
         }
+        val contextual = contextualReply(intent)
         val reply = when (intent) {
             "hi", "hello", "hey kyu", "hi kyu", "hello kyu" -> "Hiii, Raven! Kyu here. ♡"
             "who are you" -> "Kyu, your little clipboard fairy! This is our local chat session. ♡"
@@ -191,13 +197,13 @@ internal class RavenLocalChatSession(val owner: String) {
                 else "The shared motion category is ${eyeMotion.name.lowercase(java.util.Locale.ROOT)}; that doesn't identify the scene."
             "what app am i in", "what app is open" -> if (window == null) "No recent window category was shared with this chat."
                 else "The last shared window category is ${window.name.lowercase(java.util.Locale.ROOT)}; I don't have the app name here."
-            else -> contextualReply(intent) ?: return null
+            else -> contextual?.second ?: return null
         }
-        return finish(expected, RavenIntelligenceResult(true, reply, "deterministic"), "deterministic")
+        return finish(expected, RavenIntelligenceResult(true, reply, "deterministic"), "deterministic")?.also { contextAct = contextual?.first }
     }
 
     @Synchronized fun cancel(expected: Pending) { if (pending === expected) { pending = null; pose = BodyPose.PERCH } }
-    @Synchronized fun close() { closed = true; pending = null; mediaSubject = null; mediaSubjectAt = null; turns.clear(); pose = BodyPose.CLOSED }
+    @Synchronized fun close() { closed = true; pending = null; contextAct = null; mediaSubject = null; mediaSubjectAt = null; turns.clear(); pose = BodyPose.CLOSED }
     companion object {
         const val EYE_EXCERPT_LIMIT = 240
         const val REPLY_BUDGET_MS = 12_000L

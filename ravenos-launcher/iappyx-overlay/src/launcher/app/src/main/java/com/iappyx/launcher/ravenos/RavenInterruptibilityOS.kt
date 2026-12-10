@@ -6,7 +6,22 @@ import android.content.Context
 object RavenInterruptibilityOS {
     private const val PREFS = "ravenos_interruptibility_v2"
 
-    fun allow(
+
+    // Process-local, user-requested chat lease. No saved preference or continuity write.
+    private var quietLease: Any? = null
+    private var quietGeneration = 0L
+    @Synchronized internal fun beginSessionQuiet(): Any? {
+        if (quietLease != null) return null
+        return Any().also { quietLease = it; quietGeneration++ }
+    }
+    @Synchronized internal fun endSessionQuiet(token: Any?) {
+        if (token != null && token === quietLease) { quietLease = null; quietGeneration++ }
+    }
+    @Synchronized internal fun sessionQuietGeneration(): Long = quietGeneration
+    @Synchronized internal fun canPostAmbient(generation: Long): Boolean =
+        quietLease == null && quietGeneration == generation
+
+    @Synchronized fun allow(
         context: Context,
         marker: RavenMarkerBus.Marker,
         complex: RavenComplexEventOS.Result,
@@ -14,7 +29,7 @@ object RavenInterruptibilityOS {
         quiet: Boolean,
     ): Boolean {
         // Rejected temporal evidence never earns a spoken exception, even at high salience.
-        if (complex.occurrence <= 0) return false
+        if (complex.occurrence <= 0 || quietLease != null) return false
         if (quiet) return marker.salience >= 8
         if ("BOUNDARY" in marker.tags || "ERROR" in marker.tags || "PAYOFF" in complex.tags) return true
         val minimum = when (haunt) {

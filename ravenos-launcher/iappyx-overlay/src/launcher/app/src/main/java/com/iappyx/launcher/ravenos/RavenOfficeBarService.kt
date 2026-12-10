@@ -130,6 +130,7 @@ class RavenOfficeBarService : Service() {
         val quiet = prefs.getBoolean(KEY_QUIET, false)
         val hauntMode = RavenHauntModeStore.get(this)
 
+        val quietGeneration = RavenInterruptibilityOS.sessionQuietGeneration()
         val brain = RavenGoblinBrain.react(
             context = this,
             signal = signal,
@@ -148,8 +149,10 @@ class RavenOfficeBarService : Service() {
             return
         }
         val epoch = presentationEpoch
-        fun settle(packet: RavenReactionPacket) {
+        fun settle(candidate: RavenReactionPacket) {
             if (epoch != presentationEpoch || !isEnabled(this)) return
+            val packet = if (RavenInterruptibilityOS.canPostAmbient(quietGeneration)) candidate else
+                candidate.copy(dialogue = "", authorNote = "", dialogueFamily = "SILENCE", interruptible = false)
             invalidateCommentary()
             RavenEvidenceBoard.record(this, packet)
             val notification = buildNotification(member, packet, signal, detail, manual, quiet, hauntMode)
