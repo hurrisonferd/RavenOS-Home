@@ -114,7 +114,7 @@ class RavenSystemDeckPane(
         }
         refreshLocalStatus()
         root.addView(localStatus, top(8))
-        root.addView(text("Optional session-only llama-server on this device (127.0.0.1:9931). Only resident, event type, role and bounded style notes are sent. No screenshots, notification bodies or private memory. If unavailable, normal commentary remains. Reopening the app process defaults to OFF.", 11f, 0xFFAAAABA.toInt(), false), top(4))
+        root.addView(text("Optional session-only llama-server on this device (127.0.0.1:9931). Only resident, event type, role, bounded style notes and coarse screen/audio/motion facts are sent. No screenshots, notification bodies or private memory. If unavailable, normal commentary remains. Reopening the app process defaults to OFF.", 11f, 0xFFAAAABA.toInt(), false), top(4))
         root.addView(button("ENABLE LOCAL LLAMA PILOT") {
             RavenLocalCommentary.install(RavenLlamaLocalProvider)
             refreshLocalStatus()
