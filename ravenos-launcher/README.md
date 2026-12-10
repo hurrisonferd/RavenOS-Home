@@ -89,6 +89,16 @@ Source authority: Jarvis-Private main `cf096f2c0306e750946ace4c6d8347e754970cba`
 
 The ambient silence distinction has host-provider tests; the Android integration, full two-way NLP loop and newer unlocated theory details are not yet accepted. GOLD is not replaced.
 
+### Expressive NLP and local conversation pilot
+
+Reported newer Raven NLP theory (pending owner-native source reconciliation): Expressive Command Direction, Recursive Expressive Reinforcement, Collective Expressive Resonance. Treat language as contextual direction, iterative correction and cooperative meaning; do not treat tone, repetition or group enthusiasm as authorization or as proof of improved capability. No causal amplification claim. Existing ChatOS and Council Drive contracts remain owners.
+
+Raven Menu now includes a local text pilot for the six source-backed Fae. Explicit local-server approval, selected resident fixed per session, exact user text up to 400 characters, previous two successful exchanges, no raw sensors, no model-issued effects, no durable transcript. Cancelled, stale or invalid replies do not settle. The unauthenticated loopback server may retain logs independently; closing clears launcher-owned session state, not server-side data. Existing 48-token and short-timeout inference limits remain. Concurrent local provider calls fail closed rather than queue inside the provider.
+
+The prior live-carrier session gate at RavenOS-Home commit `6a93b05074d3d21f26b75a53ce5df8289fb6fc93` is a separate donor with source-only acceptance. Do not duplicate its future authenticated media transport boundary or imply it is wired here.
+
+Host suite: 117 checks (27 scene, 17 worker, 22 provider, 28 local commentary, 23 chat session), executed with Android stubs only for scene tests. Android dialog, JSON codec, actual model behavior, full MemberOS hydration, independent foreground ledger, animated embodiment and real carrier exchange remain HOLD. The local text pilot does not dispatch Raven commands; expressive action interpretation must use the existing command owner and separately verified scope.
+
 ## Existing inherited HOUSE features
 
 The branch inherits the green Faeryware HOUSE proof:
