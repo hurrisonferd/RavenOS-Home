@@ -35,7 +35,7 @@ object RavenPhoneSceneOS {
     }
 
     fun snapshot(context: Context, now: Long = System.currentTimeMillis()): Scene {
-        val recent = RavenMarkerBus.recent(context, 64)
+        val recent = RavenMarkerBus.recent(context, 64).filter { it.at >= 0L && it.at <= now }
         val focusMarker = recent.asReversed().firstOrNull {
             it.key == "APP_ENTER" || it.key == "HOME_ENTER" || it.key == "SYSTEM_DECK_OPENED" ||
                 it.key == "SEARCH_OPENED" || it.key == "APP_UNIVERSE_OPENED"
@@ -60,32 +60,36 @@ object RavenPhoneSceneOS {
         val session = recent.asReversed().firstOrNull { it.key == "MEDIA_SESSION" }
         val simpleMedia = recent.asReversed().firstOrNull { it.key == "MEDIA_ACTIVE" || it.key == "MEDIA_IDLE" }
         val sessionState = session?.let { field(it.detail, "state") }
-        val mediaHot = when {
-            session != null && now - session.at <= 10 * 60_000L -> sessionState == "PLAYING" || sessionState == "BUFFERING"
-            else -> simpleMedia?.key == "MEDIA_ACTIVE" && now - (simpleMedia?.at ?: 0L) <= 10 * 60_000L
+        val mediaSource = RavenSceneFreshness.media(session?.at, simpleMedia?.at, now)
+        val mediaHot = when (mediaSource) {
+            "SESSION" -> sessionState == "PLAYING" || sessionState == "BUFFERING"
+            "SIMPLE" -> simpleMedia?.key == "MEDIA_ACTIVE"
+            else -> false
         }
+        val activeSession = session?.takeIf { mediaSource == "SESSION" && mediaHot }
 
         val switches = recent.count { it.key == "APP_ENTER" && now - it.at <= 30_000L }
         val events = recent.count { now - it.at <= 60_000L }
         val notifMarker = recent.asReversed().firstOrNull {
             it.key == "NOTIFICATION_POSTED" && now - it.at <= 2 * 60_000L
         }
+        val eyeActive = RavenScreenWatchService.isActive(context)
         val visual = recent.asReversed().firstOrNull {
-            it.key == "SCREEN_VISUAL" && it.detail.contains("state:changed") && now - it.at <= 2 * 60_000L
+            it.key == "SCREEN_VISUAL" && it.detail.contains("state:changed") && RavenSceneFreshness.within(it.at, now, 120_000L)
         }
         return Scene(
             activeApp = focus,
             screen = screen,
             mediaHot = mediaHot,
-            mediaTitle = session?.let { field(it.detail, "title") },
-            mediaArtist = session?.let { field(it.detail, "artist") },
+            mediaTitle = activeSession?.let { field(it.detail, "title") },
+            mediaArtist = activeSession?.let { field(it.detail, "artist") },
             recentSwitches = switches,
             events60s = events,
             notificationSource = notifMarker?.let(::appLabel),
             notificationBurst = notifMarker?.let { field(it.detail, "burst")?.toIntOrNull() } ?: 0,
             notificationAlerting = notifMarker?.let { field(it.detail, "alerting") == "true" } ?: false,
-            goblinEyeActive = RavenScreenWatchService.isActive(context),
-            lastVisualMotion = visual?.let { field(it.detail, "motion")?.toIntOrNull() },
+            goblinEyeActive = eyeActive,
+            lastVisualMotion = visual?.takeIf { eyeActive && screen != "OFF" }?.let { field(it.detail, "motion")?.toIntOrNull() },
             recentKeys = recent.takeLast(7).map { it.key },
         )
     }
@@ -98,4 +102,20 @@ object RavenPhoneSceneOS {
 
     private fun field(detail: String, name: String): String? =
         Regex("(?:^|\\|)${Regex.escape(name)}:([^|]*)").find(detail)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
+}
+
+/** Scene facts must describe the current observation window, not future or stale events. */
+internal object RavenSceneFreshness {
+    fun within(at: Long, now: Long, maxAge: Long): Boolean =
+        at >= 0L && now >= at && now - at <= maxAge
+
+    fun media(sessionAt: Long?, simpleAt: Long?, now: Long): String {
+        val session = sessionAt?.takeIf { within(it, now, 600_000L) }
+        val simple = simpleAt?.takeIf { within(it, now, 600_000L) }
+        return when {
+            simple != null && (session == null || simple >= session) -> "SIMPLE"
+            session != null -> "SESSION"
+            else -> "NONE"
+        }
+    }
 }
