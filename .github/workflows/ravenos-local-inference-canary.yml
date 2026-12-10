@@ -1,0 +1,60 @@
+name: RavenOS Local Inference Canary
+on:
+  push:
+    branches: [meta-goblin-digital-embodiment-wave1]
+    paths: ['.github/workflows/ravenos-local-inference-canary.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  cpu:
+    if: github.ref_name == 'meta-goblin-digital-embodiment-wave1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Fetch and verify public test inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 90 --max-filesize 100000000 -o llama.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b10649/llama-b10649-bin-ubuntu-x64.tar.gz
+          echo '10c056f68bd941d8686b50b02176c3b24273e9d76812e6e361aceffedb8cf5f0  llama.tar.gz' | sha256sum -c -
+          curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 60 --max-filesize 2000000 -o stories260K.gguf https://huggingface.co/ggml-org/tiny-llamas/resolve/def3e2dd70df35ecbf6403ea347de4c5977220c1/stories260K.gguf
+          echo '047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b  stories260K.gguf' | sha256sum -c -
+          mkdir llama-runtime
+          tar -xzf llama.tar.gz --no-same-owner --no-same-permissions -C llama-runtime
+      - name: Actual CPU generation through loopback
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          SERVER="$(find llama-runtime -type f -name llama-server -print -quit)"
+          test -n "$SERVER"
+          test -x "$SERVER"
+          export LD_LIBRARY_PATH="$(dirname "$(realpath "$SERVER")")"
+          "$SERVER" --host 127.0.0.1 --port 9931 -m "$RUNNER_TEMP/stories260K.gguf" -c 256 -t 2 -ngl 0 > "$RUNNER_TEMP/llama.log" 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true; tail -n 60 "$RUNNER_TEMP/llama.log"' EXIT
+          python3 - <<'PY'
+          import json, time, urllib.request
+          base = "http://127.0.0.1:9931"
+          for _ in range(30):
+              try:
+                  with urllib.request.urlopen(base + "/health", timeout=1) as r:
+                      if r.status == 200:
+                          break
+              except (OSError, ValueError):
+                  time.sleep(1)
+          else:
+              raise SystemExit("Model server never became healthy")
+          req = urllib.request.Request(base + "/completion", data=json.dumps({
+              "prompt": "Once upon a time", "n_predict": 24, "temperature": 0.0,
+              "seed": 42, "stream": False
+          }).encode(), headers={"Content-Type": "application/json"})
+          with urllib.request.urlopen(req, timeout=30) as r:
+              out = json.load(r)
+          assert isinstance(out.get("content"), str) and out["content"].strip(), "empty generation"
+          assert isinstance(out.get("tokens_predicted"), int) and 0 < out["tokens_predicted"] <= 24, out
+          print("CPU_GENERATION_PASS", json.dumps({"tokens_predicted": out["tokens_predicted"], "content": out["content"]}))
+          PY
+      - name: Bound claim
+        run: echo "Public synthetic completion only. Not Android inference, chat-template compatibility, resident behavior or device acceptance."
