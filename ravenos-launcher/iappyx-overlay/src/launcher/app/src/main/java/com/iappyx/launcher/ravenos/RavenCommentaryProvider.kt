@@ -6,10 +6,13 @@ internal object RavenCommentaryProvider {
     data class Proposal(val owner: String, val dialogue: String?)
     fun interface LocalModel { fun infer(request: Request): Proposal? }
 
-    @Volatile private var model: LocalModel? = null
+    class Binding internal constructor(val model: LocalModel)
+    @Volatile private var binding: Binding? = null
     // Only an app-owned, explicitly configured local runtime may install a provider.
-    fun installLocal(provider: LocalModel?) { model = provider }
-    fun current(): LocalModel? = model
+    fun installLocal(provider: LocalModel?) { binding = provider?.let(::Binding) }
+    fun current(): LocalModel? = binding?.model
+    fun snapshot(): Binding? = binding
+    fun isCurrent(expected: Binding): Boolean = binding === expected
 
     /** A model supplies dialogue, never identity, evidence or effect authority. */
     fun accept(request: Request, proposal: Proposal?): String? {
