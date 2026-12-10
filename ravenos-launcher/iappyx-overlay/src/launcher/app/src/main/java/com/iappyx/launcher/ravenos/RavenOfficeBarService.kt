@@ -9,6 +9,11 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -16,6 +21,20 @@ import com.iappyx.launcher.R
 
 /** Persistent user-visible RavenOS Office Bar backed by the deterministic Goblin Vision brain. */
 class RavenOfficeBarService : Service() {
+    private val main = Handler(Looper.getMainLooper())
+    private val commentary = RavenCommentaryWorker<RavenCommentaryProvider.Request, RavenCommentaryProvider.Proposal>(
+        Executor { task -> if (!main.post(task)) throw RejectedExecutionException() },
+        { SystemClock.elapsedRealtime() },
+    )
+    private var presentationEpoch = 0L
+    private var fallback: Runnable? = null
+
+    private fun invalidateCommentary() {
+        presentationEpoch++
+        fallback?.let(main::removeCallbacks)
+        fallback = null
+        commentary.invalidate()
+    }
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -25,6 +44,8 @@ class RavenOfficeBarService : Service() {
     }
 
     override fun onDestroy() {
+        invalidateCommentary()
+        commentary.close()
         RavenScreenMonitor.stop(this)
         RavenFollowMeOverlay.hide()
         RavenGoblinVisionOverlay.hide()
@@ -36,6 +57,7 @@ class RavenOfficeBarService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val action = intent?.action
+        invalidateCommentary()
 
         if (action == ACTION_DISABLE) {
             prefs.edit().putBoolean(KEY_ENABLED, false).putBoolean(KEY_EXPLICIT_DISABLED, true).apply()
@@ -96,15 +118,11 @@ class RavenOfficeBarService : Service() {
         }
 
         if (!prefs.getBoolean(KEY_ENABLED, false)) return START_NOT_STICKY
-        val notification = buildNotification()
-        startForeground(NOTIFICATION_ID, notification)
-        RavenOfficeStateStore.read(this)?.let { snapshot ->
-            RavenSurfaceIntegrity.mark(this, RavenSurfaceIntegrity.OFFICE_BAR, "POSTED", snapshot.updatedAt, "foreground_notification")
-        }
+        dispatchCommentary()
         return START_STICKY
     }
 
-    private fun buildNotification(): android.app.Notification {
+    private fun dispatchCommentary() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val signal = prefs.getString(KEY_SIGNAL, "HOME") ?: "HOME"
         val detail = prefs.getString(KEY_DETAIL, "") ?: ""
@@ -119,9 +137,54 @@ class RavenOfficeBarService : Service() {
             manualOwner = manual,
             quiet = quiet,
             hauntMode = hauntMode,
+            record = false,
         )
         val member = brain.member
         val reaction = brain.packet
+        val epoch = presentationEpoch
+        fun settle(packet: RavenReactionPacket) {
+            if (epoch != presentationEpoch || !isEnabled(this)) return
+            invalidateCommentary()
+            RavenEvidenceBoard.record(this, packet)
+            val notification = buildNotification(member, packet, signal, detail, manual, quiet, hauntMode)
+            startForeground(NOTIFICATION_ID, notification)
+            RavenOfficeStateStore.read(this)?.let { snapshot ->
+                RavenSurfaceIntegrity.mark(this, RavenSurfaceIntegrity.OFFICE_BAR, "POSTED", snapshot.updatedAt, "foreground_notification")
+            }
+        }
+
+        // Disabled by default; keep the proven deterministic fallback without an extra wait.
+        val provider = RavenCommentaryProvider.current()
+        if (provider == null || quiet || !reaction.interruptible ||
+            !reaction.sourceTrusted || signal.uppercase() !in setOf("MEDIA_SESSION", "MEDIA", "MUSIC", "HOME", "ROOM", "APP_LAUNCH")) {
+            settle(reaction)
+            return
+        }
+
+        // No raw screen, notification body, event detail, or continuity is passed to this seam.
+        val request = RavenCommentaryProvider.Request(member.id, signal.uppercase(), member.lane,
+            member.signatureNotes.take(4).map { it.take(160) })
+        startForeground(NOTIFICATION_ID, NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(reaction.ownerLine)
+            .setContentText("Resident ready · composing")
+            .setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build())
+        val submitted = commentary.submit(request, 3_000L, provider::infer) { proposal ->
+            val text = RavenCommentaryProvider.accept(request, proposal)
+            val stillInstalled = RavenCommentaryProvider.current() === provider
+            settle(if (text != null && stillInstalled) reaction.copy(dialogue = text,
+                dialogueFamily = "LOCAL_MODEL_PROPOSAL",
+                updatedAt = System.currentTimeMillis()) else reaction)
+        }
+        if (!submitted) { settle(reaction); return }
+        fallback = Runnable { settle(reaction) }.also { main.postDelayed(it, 3_000L) }
+    }
+
+    private fun buildNotification(
+        member: RavenOfficeMember, reaction: RavenReactionPacket, signal: String,
+        detail: String, manual: String?, quiet: Boolean, hauntMode: RavenHauntMode,
+    ): android.app.Notification {
         // Silence is a valid deterministic result. Never manufacture "X is watching" filler.
         val body = reaction.dialogue.trim()
         val notificationBody = body.ifBlank { "👁 resident · waiting for a phone moment worth commenting on" }
