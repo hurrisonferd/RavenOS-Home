@@ -36,6 +36,11 @@ object RavenDialogueBank {
                 window -> listOf("Same app, new paperwork.", "The window moved. I have forms for this.")
                 recurring -> listOf("This bit pays rent now.", "Recurring goblin acquired.")
                 payoff -> listOf("Okay, THAT earned the clipboard stamp.", "Finally. A useful state change.")
+                boundary -> emptyList() // Do not embellish a permission or capture boundary.
+                (marker.key == "MEDIA_ACTIVE" || (marker.key == "MEDIA_SESSION" &&
+                    marker.detail.split(\'|\').any { it.trim().equals("state:PLAYING", ignoreCase = true) })) &&
+                    "MEDIA_STOP" !in marker.tags -> listOf("Soundtrack department reporting in!", "Tiny clipboard, big soundtrack.", "The playlist has the floor.")
+                marker.key == "SCREEN_VISUAL" && "VISUAL_CHANGE" in marker.tags -> listOf("Pixels on the move!", "The screen has choreography.", "Visual plot twist. Clipboard ready.")
                 app -> listOf("New rectangle, same management problem.", "Foreground reassigned. Clipboard updated.")
                 else -> emptyList()
             }
