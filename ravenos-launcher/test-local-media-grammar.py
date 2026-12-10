@@ -13,7 +13,8 @@ if len(sys.argv) > 1:
     source = Path(sys.argv[1])
 s = source.read_text(encoding="utf-8")
 media = s[s.index("    data class Media("):s.index("    @Synchronized fun clearMediaContext()")]
-grammar = s[s.index("    private fun mediaReply"):s.index("    /** Deterministic intent grammar")]
+end = s.index("    /** Bounded dialogue acts") if "    /** Bounded dialogue acts" in s else s.index("    /** Deterministic intent grammar")
+grammar = s[s.index("    private fun mediaReply"):end]
 harness = "class MediaHarness {\n" + media + grammar + """
     fun ask(raw: String, media: Media?, now: Long) = mediaReply(canonicalIntent(raw), media, now)
 }
