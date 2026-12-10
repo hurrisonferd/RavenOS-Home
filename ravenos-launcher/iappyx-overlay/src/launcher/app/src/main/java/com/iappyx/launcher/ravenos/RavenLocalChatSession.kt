@@ -151,6 +151,30 @@ internal class RavenLocalChatSession(val owner: String) {
         }
     }
 
+    /** Bounded dialogue acts: recognize intent without granting app, ambient, or effect authority. */
+    private fun contextualReply(intent: String): String? {
+        fun matches(pattern: String) = Regex(pattern).matches(intent)
+        return when {
+            matches("i (?:meant to (?:pause|stop) (?:it|the (?:music|track))|intentionally (?:paused|stopped) (?:it|the (?:music|track))|(?:paused|stopped) (?:it|the (?:music|track)) (?:on purpose|deliberately))") ->
+                "Got it, that was intentional. I won't treat your pause or stop as a problem in this reply. ♡"
+            matches("i(?:'m| am) (?:enjoying|having fun with) (?:this|the) (?:game|music)|i like playing (?:this|the) game") ->
+                "Enjoy the game or music, Raven! No troubleshooting needed from that statement. ♡"
+            matches("(?:the|those) app (?:changes|switches) are (?:intentional|deliberate)|i(?:'m| am) switching apps on purpose|i meant to switch between apps") ->
+                "Got it, those switches are intentional. A transition count alone doesn't mean wasted effort."
+            matches("that(?: joke)? was (?:funny|hilarious)|i liked that (?:joke|bit)") ->
+                "Hehe, that one landed! ♡"
+            matches("(?:(?:can you )?help (?:me )?(?:with|troubleshoot)|how can i fix|what can i do about) (?:media |playback )?buffering") ->
+                "If buffering is unwanted, check the player's connection and whether a different item buffers too. I can't diagnose the cause from here."
+            matches("(?:(?:can you )?help me|how can i) (?:avoid copying the same (?:value|text) repeatedly|reduce repeated manual copying)|i keep copying the same (?:value|text) manually; help reduce that step") ->
+                "Identify the repeated input and destination first; a reusable template or supported share action might remove a step. I haven't changed any app."
+            matches("(?:please )?keep me company quietly|quiet company(?:, please)?|can we have some quiet company|let's stay quiet") ->
+                "Quiet company sounds good. Ambient quiet is a separate control; this reply hasn't changed it."
+            matches("(?:please )?(?:stop repeating|retire) that (?:joke|bit)(?: please)?|don't use that (?:joke|bit) again|can we retire that (?:joke|bit)") ->
+                "Understood, you want that bit retired. I can't bind this chat request to an ambient joke yet."
+            else -> null
+        }
+    }
+
     /** Deterministic intent grammar; unmatched input remains pending for existing provider or cancellation. */
     @Synchronized fun finishDeterministic(expected: Pending,
         window: RavenCommentaryContext.WindowOwner? = null,
@@ -167,7 +191,7 @@ internal class RavenLocalChatSession(val owner: String) {
                 else "The shared motion category is ${eyeMotion.name.lowercase(java.util.Locale.ROOT)}; that doesn't identify the scene."
             "what app am i in", "what app is open" -> if (window == null) "No recent window category was shared with this chat."
                 else "The last shared window category is ${window.name.lowercase(java.util.Locale.ROOT)}; I don't have the app name here."
-            else -> return null
+            else -> contextualReply(intent) ?: return null
         }
         return finish(expected, RavenIntelligenceResult(true, reply, "deterministic"), "deterministic")
     }
