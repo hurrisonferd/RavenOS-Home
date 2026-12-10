@@ -44,6 +44,7 @@ class RavenOfficeBarService : Service() {
     }
 
     override fun onDestroy() {
+        RavenMetaSceneOS.clearPostedBit()
         invalidateCommentary()
         commentary.close()
         RavenScreenMonitor.stop(this)
@@ -60,6 +61,7 @@ class RavenOfficeBarService : Service() {
         invalidateCommentary()
 
         if (action == ACTION_DISABLE) {
+            RavenMetaSceneOS.clearPostedBit()
             prefs.edit().putBoolean(KEY_ENABLED, false).putBoolean(KEY_EXPLICIT_DISABLED, true).apply()
             val stateAt = RavenOfficeStateStore.read(this)?.updatedAt ?: 0L
             RavenSurfaceIntegrity.mark(this, RavenSurfaceIntegrity.OFFICE_BAR, "INACTIVE", stateAt, "explicit_sleep")
@@ -157,6 +159,8 @@ class RavenOfficeBarService : Service() {
             RavenEvidenceBoard.record(this, packet)
             val notification = buildNotification(member, packet, signal, detail, manual, quiet, hauntMode)
             startForeground(NOTIFICATION_ID, notification)
+            RavenMetaSceneOS.notePostedBit(packet.markerId, packet.owner, packet.dialogueFamily,
+                packet.detail, packet.dialogue, android.os.SystemClock.elapsedRealtime())
             RavenGoblinBrain.settlePostedCast(this, packet, manual, quiet)
             RavenOfficeStateStore.read(this)?.let { snapshot ->
                 RavenSurfaceIntegrity.mark(this, RavenSurfaceIntegrity.OFFICE_BAR, "POSTED", snapshot.updatedAt, "foreground_notification")

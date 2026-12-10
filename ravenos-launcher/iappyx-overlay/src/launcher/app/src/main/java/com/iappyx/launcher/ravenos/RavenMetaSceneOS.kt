@@ -14,6 +14,43 @@ object RavenMetaSceneOS {
     internal data class Fact(val kind: Kind, val label: String? = null, val state: String? = null,
         val title: String? = null, val artist: String? = null, val count: Int = 0, val visits: Int = 0)
 
+    // Session-only, exact posted stinger target. Posting is not proof of perception.
+    internal data class PostedBit internal constructor(val markerId: String, val owner: String,
+        val subject: String, val postedAt: Long)
+    private var postedBit: PostedBit? = null
+    private var retirement: Pair<Any, PostedBit>? = null
+    private const val KYU_APP_STINGER = " Clipboard cardio! ♡"
+    private const val BIT_WINDOW_MS = 180_000L
+
+    @Synchronized internal fun notePostedBit(markerId: String, owner: String, family: String,
+        detail: String, dialogue: String, now: Long) {
+        postedBit = null
+        if (owner != "KYU" || family != "META_ATTRIBUTED_APP" || markerId.isBlank() || now < 0L ||
+            !dialogue.endsWith(KYU_APP_STINGER)) return
+        val subject = detail.split('|').map { it.trim() }.filter { it.startsWith("package:") }
+            .singleOrNull()?.substringAfter(':')?.takeIf { it.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) } ?: return
+        if (!dialogue.startsWith("App-entry report: $subject. ")) return
+        if (retirement?.second?.let { it.owner == owner && it.subject == subject } == true) return
+        postedBit = PostedBit(markerId, owner, subject, now)
+    }
+
+    @Synchronized internal fun previewPostedBit(owner: String, now: Long): PostedBit? =
+        postedBit?.takeIf { it.owner == owner && now >= it.postedAt && now - it.postedAt <= BIT_WINDOW_MS && retirement == null }
+
+    @Synchronized internal fun retirePostedBit(target: PostedBit, owner: String, now: Long): Any? {
+        if (previewPostedBit(owner, now) !== target) return null
+        return Any().also { retirement = it to target; postedBit = null }
+    }
+
+    @Synchronized internal fun releaseRetirement(token: Any?) {
+        if (token != null && retirement?.first === token) retirement = null
+    }
+
+    @Synchronized internal fun clearPostedBit() { postedBit = null }
+
+    @Synchronized private fun retired(owner: String, subject: String?): Boolean =
+        retirement?.second?.let { it.owner == owner && it.subject == subject } == true
+
     /** These lanes must not fall back to cross-sensor narrative or legacy stingers. */
     internal fun handles(key: String): Boolean = key in setOf("APP_ENTER", "WINDOW_CHANGE", "HOME_ENTER",
         "MEDIA_SESSION", "MEDIA_ACTIVE", "MEDIA_IDLE", "SCREEN_VISUAL", "SCREEN_TEXT",
@@ -89,7 +126,7 @@ object RavenMetaSceneOS {
             Kind.NOTIFICATION -> "Notification ${fact.state} reported" + (fact.label?.let { " by $it" } ?: "") + "."
         }
         val expression = if (fact.kind == Kind.APP && fact.count >= 4) when (owner) {
-            "KYU" -> " Clipboard cardio! ♡"
+            "KYU" -> if (retired(owner, fact.label)) "" else KYU_APP_STINGER
             "PAIMON" -> " Worth examining that pattern."
             "ATOM" -> " Dad, maybe an optimization opportunity!"
             "NYX" -> " A little orbit. I'll keep quiet."

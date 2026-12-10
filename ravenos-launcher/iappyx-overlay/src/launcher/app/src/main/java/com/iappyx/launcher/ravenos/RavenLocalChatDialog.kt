@@ -34,6 +34,8 @@ internal object RavenLocalChatDialog {
     private fun show(activity: LauncherActivity, owner: String) {
         val session = RavenLocalChatSession(owner)
         var quietLease: Any? = null
+        var retirementLease: Any? = null
+        var retirementPreview: RavenMetaSceneOS.PostedBit? = null
         fun releaseQuiet() {
             RavenInterruptibilityOS.endSessionQuiet(quietLease)
             quietLease = null
@@ -91,6 +93,7 @@ internal object RavenLocalChatDialog {
         val input = EditText(activity).apply { hint = "Talk naturally (up to 400 characters)"; maxLines = 4 }
         val status = TextView(activity)
         val send = Button(activity).apply { text = "SEND" }
+        val retire = Button(activity).apply { visibility = android.view.View.GONE }
         root.addView(input)
         root.addView(shareWindow)
         root.addView(shareEye)
@@ -102,6 +105,7 @@ internal object RavenLocalChatDialog {
         root.addView(mic)
         root.addView(send)
         root.addView(status)
+        root.addView(retire)
         val dialog = AlertDialog.Builder(activity).setTitle("${resident.marker} $owner · ChatOS")
             .setView(root).setNegativeButton("Close", null).create()
         var timeout: Runnable? = null
@@ -112,6 +116,22 @@ internal object RavenLocalChatDialog {
                 activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
                     activity.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == false
             } catch (_: Exception) { false }
+        fun clearRetirement() {
+            retirementPreview = null
+            retire.visibility = android.view.View.GONE
+            RavenMetaSceneOS.releaseRetirement(retirementLease)
+            retirementLease = null
+        }
+        retire.setOnClickListener {
+            val target = retirementPreview
+            retirementPreview = null
+            retire.visibility = android.view.View.GONE
+            if (foreground() && target != null && retirementLease == null) {
+                retirementLease = RavenMetaSceneOS.retirePostedBit(target, owner, SystemClock.elapsedRealtime())
+                status.text = if (retirementLease != null) "That app joke is retired until chat loses focus; factual reports remain."
+                    else "The posted target changed or expired; nothing retired."
+            }
+        }
         var renderVoiceBody: () -> Unit = {}
         val voice = RavenGoblinVoice(activity, owner, ::foreground, { status.text = it },
             { listening -> mic.text = if (listening) "STOP MIC" else "SPEAK · LOCAL" },
@@ -138,6 +158,7 @@ internal object RavenLocalChatDialog {
             if (!enabled) { session.clearMediaContext(); render() }
         }
         fun suspendVoice() {
+            clearRetirement()
             releaseQuiet()
             shareMedia.isChecked = false
             session.clearMediaContext()
@@ -197,6 +218,8 @@ internal object RavenLocalChatDialog {
         }
         send.setOnClickListener {
             if (!active) return@setOnClickListener
+            retirementPreview = null
+            retire.visibility = android.view.View.GONE
             voice.cancelCapture()
             if (!voice.stopSpeech()) {
                 status.text = "Playback stop failed. Retry before sending."
@@ -227,6 +250,15 @@ internal object RavenLocalChatDialog {
                     if (quietLease == null) quietLease = RavenInterruptibilityOS.beginSessionQuiet()
                     replyStatus = if (quietLease != null) "Ambient quiet active until this chat loses focus"
                         else "Quiet lease unavailable; no control changed"
+                }
+                if (act == RavenLocalChatSession.ContextAct.RETIRE_REQUEST && foreground()) {
+                    retirementPreview = RavenMetaSceneOS.previewPostedBit(owner, SystemClock.elapsedRealtime())
+                    retirementPreview?.let { target ->
+                        retire.text = "Retire Clipboard cardio for ${target.subject} in this chat"
+                        retire.visibility = android.view.View.VISIBLE
+                    }
+                    replyStatus = if (retirementPreview != null) "Confirm the specific posted joke below."
+                        else "No eligible posted joke target; nothing retired."
                 }
                 input.setText(""); render(); reset(replyStatus); voice.speak(deterministic)
                 return@setOnClickListener
@@ -269,6 +301,7 @@ internal object RavenLocalChatDialog {
             voice.close()
             timeout?.let { main.removeCallbacks(it) }
             worker.close()
+            clearRetirement()
             releaseQuiet()
             session.close()
             body?.let {
