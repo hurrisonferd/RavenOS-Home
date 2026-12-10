@@ -39,6 +39,36 @@ def copy(rel: str) -> None:
     print(f"RavenOS copy: {rel}")
 
 
+def patch_goblin_voice_manifest(text: str) -> str:
+    """Add only explicit microphone declaration and Android speech-service visibility."""
+    import xml.etree.ElementTree as ET
+    name = "{http://schemas.android.com/apk/res/android}name"
+    root = ET.fromstring(text)
+    if root.tag != "manifest" or len(root.findall("application")) != 1:
+        raise SystemExit("unexpected Goblin Voice manifest structure")
+    if not any(x.get(name) == "android.permission.RECORD_AUDIO" for x in root.findall("uses-permission")):
+        text, n = re.subn(r"(?m)^([ \t]*)<application\b", r'\1<uses-permission android:name="android.permission.RECORD_AUDIO" />' + "\n" + r"\1<application", text, count=1)
+        if n != 1:
+            raise SystemExit("missing application anchor for Goblin Voice")
+    actions = ("android.speech.RecognitionService", "android.intent.action.TTS_SERVICE")
+    declared = {x.get(name) for x in root.findall("queries/intent/action")}
+    missing = [a for a in actions if a not in declared]
+    if missing:
+        entries = "".join(f'        <intent><action android:name="{a}" /></intent>\n' for a in missing)
+        if root.find("queries") is not None:
+            text, n = re.subn(r"<queries\s*>", lambda m: m.group(0) + "\n" + entries, text, count=1)
+        else:
+            text, n = re.subn(r"(?m)^([ \t]*)<application\b", lambda m: "    <queries>\n" + entries + "    </queries>\n" + m.group(0), text, count=1)
+        if n != 1:
+            raise SystemExit("missing queries/application anchor for Goblin Voice")
+    updated = ET.fromstring(text)
+    if not all(a in {x.get(name) for x in updated.findall("queries/intent/action")} for a in actions):
+        raise SystemExit("Goblin Voice query validation failed")
+    if not any(x.get(name) == "android.permission.RECORD_AUDIO" for x in updated.findall("uses-permission")):
+        raise SystemExit("Goblin Voice permission validation failed")
+    return text
+
+
 def copy_reviewed_overlay_tree() -> None:
     files = sorted(path for path in OVERLAY.rglob("*") if path.is_file())
     if not files:
@@ -152,7 +182,7 @@ def main() -> None:
     )
     text = manifest.read_text(encoding="utf-8")
     text = text.replace('android:label="iappyxOS notification badges"', 'android:label="RavenOS notification awareness"')
-    manifest.write_text(text, encoding="utf-8")
+    manifest.write_text(patch_goblin_voice_manifest(text), encoding="utf-8")
     subprocess.check_call(["python3", str(RAVEN / "patch-raven-grid-login.py"), str(UPSTREAM)])
 
     share_helper = UPSTREAM / "src/launcher/app/src/main/java/com/iappyx/launcher/sharing/ShareHelper.kt"
