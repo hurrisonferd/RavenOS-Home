@@ -13,11 +13,24 @@ enum class RavenIntelligenceCapability {
     VISION,
 }
 
+enum class RavenChatRole { SYSTEM, USER, ASSISTANT }
+data class RavenChatMessage(val role: RavenChatRole, val text: String)
+
 data class RavenIntelligenceRequest(
     val capability: RavenIntelligenceCapability,
     val prompt: String,
     val context: Map<String, String> = emptyMap(),
-)
+    val messages: List<RavenChatMessage> = emptyList(),
+) {
+    /** Explicit conversation only: system, up to two complete exchanges, latest user. */
+    fun validChatMessages(): Boolean = messages.size in 2..6 && messages.size % 2 == 0 &&
+        messages[0].role == RavenChatRole.SYSTEM && messages.withIndex().all { (i, message) ->
+            val expected = when { i == 0 -> RavenChatRole.SYSTEM; i % 2 == 1 -> RavenChatRole.USER; else -> RavenChatRole.ASSISTANT }
+            val limit = when (expected) { RavenChatRole.SYSTEM -> 4096; RavenChatRole.USER -> 400; RavenChatRole.ASSISTANT -> 600 }
+            message.role == expected && message.text.isNotBlank() && message.text.length <= limit &&
+                message.text.none { it.isISOControl() && it != '\n' && it != '\t' }
+        }
+}
 
 data class RavenIntelligenceResult(
     val ok: Boolean,
