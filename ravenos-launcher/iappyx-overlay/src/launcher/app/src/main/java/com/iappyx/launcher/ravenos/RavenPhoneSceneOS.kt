@@ -74,9 +74,7 @@ object RavenPhoneSceneOS {
             it.key == "NOTIFICATION_POSTED" && now - it.at <= 2 * 60_000L
         }
         val eyeActive = RavenScreenWatchService.isActive(context)
-        val visual = recent.asReversed().firstOrNull {
-            it.key == "SCREEN_VISUAL" && it.detail.contains("state:changed") && RavenSceneFreshness.within(it.at, now, 120_000L)
-        }
+        val currentMotion = if (eyeActive && screen != "OFF") RavenScreenWatchService.latestMotion(context) else null
         return Scene(
             activeApp = focus,
             screen = screen,
@@ -89,7 +87,7 @@ object RavenPhoneSceneOS {
             notificationBurst = notifMarker?.let { field(it.detail, "burst")?.toIntOrNull() } ?: 0,
             notificationAlerting = notifMarker?.let { field(it.detail, "alerting") == "true" } ?: false,
             goblinEyeActive = eyeActive,
-            lastVisualMotion = visual?.takeIf { eyeActive && screen != "OFF" }?.let { field(it.detail, "motion")?.toIntOrNull() },
+            lastVisualMotion = currentMotion,
             recentKeys = recent.takeLast(7).map { it.key },
         )
     }
