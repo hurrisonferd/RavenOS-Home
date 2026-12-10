@@ -19,6 +19,7 @@ object RavenGoblinBrain {
         manualOwner: String?,
         quiet: Boolean,
         hauntMode: RavenHauntMode,
+        record: Boolean = true,
     ): Result {
         val marker = RavenMarkerBus.emit(context, signal, detail)
         val sense = RavenLocalSenseOS.resolve(marker)
@@ -84,7 +85,7 @@ object RavenGoblinBrain {
             effectAuthority = "NONE",
             updatedAt = now,
         )
-        RavenEvidenceBoard.record(context, packet)
+        if (record) RavenEvidenceBoard.record(context, packet)
         return Result(member, packet)
     }
 
