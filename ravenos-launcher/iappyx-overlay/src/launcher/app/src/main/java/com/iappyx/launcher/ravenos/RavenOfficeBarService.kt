@@ -162,6 +162,7 @@ class RavenOfficeBarService : Service() {
         // Disabled by default; keep the proven deterministic fallback without an extra wait.
         val provider = RavenCommentaryProvider.snapshot()
         if (provider == null || quiet || !reaction.interruptible ||
+            reaction.dialogueFamily.startsWith("META_ATTRIBUTED_") ||
             !reaction.sourceTrusted || signal.uppercase() !in setOf("MEDIA_SESSION", "MEDIA", "MUSIC", "HOME", "ROOM", "APP_LAUNCH")) {
             settle(reaction)
             return
