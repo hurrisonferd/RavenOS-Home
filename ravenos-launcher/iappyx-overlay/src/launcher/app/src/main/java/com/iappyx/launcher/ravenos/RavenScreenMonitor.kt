@@ -18,7 +18,10 @@ object RavenScreenMonitor {
         val r = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent?) {
                 when (intent?.action) {
-                    Intent.ACTION_SCREEN_OFF -> RavenOfficeBarService.signal(ctx, "NIGHT", "screen:off")
+                    Intent.ACTION_SCREEN_OFF -> {
+                        RavenCommentaryContext.windowObservation.clear()
+                        RavenOfficeBarService.signal(ctx, "NIGHT", "screen:off")
+                    }
                     Intent.ACTION_SCREEN_ON -> RavenOfficeBarService.signal(ctx, "DEVICE", "screen:on")
                     Intent.ACTION_USER_PRESENT -> RavenOfficeBarService.signal(ctx, "HOME", "user:present")
                 }
