@@ -177,6 +177,12 @@ Fresh local replay from retained exact source blobs: 104/104 Voice/Eye assertion
 
 GOLD b5adfacb4bbfedf9509902d841d0c8ef65f35bc1 remains protected. Continue with owner-held installed signer evidence and existing matching key custody; never derive a private key from a public certificate, generate a replacement key, or uninstall to force upgrade. No paid runner or Actions storage requested, no BasicDeploy, no merge or install.
 
+### Wave 18 interrupted checkpoint (2026-12-10)
+
+Resume base 83a8c8513eb2ad877dc1fa343980e6cdc1c9d619. Actual Qwen 1.5B host semantic run 48570338597 / job 149236324116 completed SUCCESS, nine of nine accepted/correct across KYU, PAIMON, NYX; initial BLOCKED, updated READY, misleading banner READY. Observed latency 725–3977 ms on Linux host. One-word labels do not establish persona fidelity, device inference, or comprehensive injection resistance. Earlier signer fixture 6/6 and upgrade fixture 9/9 passed in same run; strengthened fixture revision remains untested. Preserve 113/113 prior baseline; not replayed this wave.
+
+Two source-only commits completed and read back: 0ff982a98ea94f5c1c833a569ad5d8572ca35e66 adds bounded one-shot beginEyeInterpretation to existing ChatOS session; b5c2e4686367eff8c8a7bf1c547c440b2704803f connects explicit displayed OCR excerpt submission to existing loopback provider inside secure preview. No actual screen data submitted. User interrupted for open-source donor and research review before acceptance. HOLD native compilation, static checks, lifecycle/revocation, excerpt bounds, owner change, timeout, session cleanup and fixture replay; inspect source before any next build. No further code change or release requested at checkpoint. Current Wave 16 APK remains verified delivery; GOLD b5adfacb4bbfedf9509902d841d0c8ef65f35bc1 unchanged; installed signer and key custody HOLD. No new keys, install, private source exposure, or added spend. Resume by reviewing this exact candidate, not by repeating prior successful work.
+
 ## Existing inherited HOUSE features
 
 The branch inherits the green Faeryware HOUSE proof:
