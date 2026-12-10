@@ -31,16 +31,16 @@ internal object RavenLocalCommentary {
 /** Fixed loopback target, no proxy, redirects, cloud fallback or retry. No private payloads. */
 internal class RavenLoopbackChat(private val port: Int = 9931) {
     init { require(port in 1..65535) }
-    fun post(json: String): String? {
+    fun post(json: String, interactive: Boolean = false): String? {
         val payload = json.toByteArray(Charsets.UTF_8)
         if (payload.size !in 1..8192) return null
-        val deadline = System.nanoTime() + 2_500_000_000L
+        val deadline = System.nanoTime() + if (interactive) 11_000_000_000L else 2_500_000_000L
         val conn = URL("http://127.0.0.1:$port/v1/chat/completions")
             .openConnection(Proxy.NO_PROXY) as HttpURLConnection
         return try {
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 350
-            conn.readTimeout = 2000
+            conn.readTimeout = if (interactive) 10_000 else 2000
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.useCaches = false
