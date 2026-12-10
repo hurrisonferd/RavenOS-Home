@@ -43,7 +43,9 @@ class RavenScreenWatchService : Service() {
     private val main = Handler(android.os.Looper.getMainLooper())
     private var snapshotCallback: ((Bitmap?, String) -> Unit)? = null
     private var snapshotTimeout: Runnable? = null
-    private var contentVisible = false
+    @Volatile private var contentVisible = false
+    private data class Motion(val percent: Int, val elapsed: Long)
+    @Volatile private var currentMotion: Motion? = null
     private var screenReceiverRegistered = false
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -69,10 +71,11 @@ class RavenScreenWatchService : Service() {
     private var lastAnalyzeAt = 0L
     private var lastEmitAt = 0L
     private var ignoreFrames = 0
-    private var stopping = false
+    @Volatile private var stopping = false
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
+            currentMotion = null
             contentVisible = isVisible
             if (!isVisible) {
                 updateEyeStatus("Selected app hidden · capture paused")
@@ -87,6 +90,7 @@ class RavenScreenWatchService : Service() {
 
         override fun onCapturedContentResize(width: Int, height: Int) {
             if (!stopping && virtualDisplay != null && width > 0 && height > 0) {
+                currentMotion = null
                 cancelSnapshot("Screen size changed; ask again")
                 RavenGoblinVisionOverlay.clearScreenPreview(this@RavenScreenWatchService)
                 try {
@@ -328,6 +332,7 @@ class RavenScreenWatchService : Service() {
             high = maxOf(high, samples[i])
         }
         if (high < 8 || high - low < 3) {
+            currentMotion = null
             lastSample = null
             updateEyeStatus("Blank or uniform view · no readable pixels established")
             return
@@ -347,6 +352,8 @@ class RavenScreenWatchService : Service() {
                 if (d >= 26) changed++
             }
             val motion = changed * 100 / n.coerceAtLeast(1)
+            // Current capture truth is independent of the Office commentary governor.
+            currentMotion = Motion(motion, SystemClock.elapsedRealtime())
             val delta = (deltaSum / n.coerceAtLeast(1)).toInt()
             val hashDistance = java.lang.Long.bitCount(hash xor lastHash)
             val meaningful = motion >= 18 || delta >= 20 || hashDistance >= 22
@@ -444,6 +451,7 @@ class RavenScreenWatchService : Service() {
         stopping = true
         val wasActive = projection != null || active
         active = false
+        currentMotion = null
         eyeStatus = "Eye stopped"
         contentVisible = false
         cancelSnapshot("Goblin Eye stopped")
@@ -493,6 +501,15 @@ class RavenScreenWatchService : Service() {
         const val EXTRA_RESULT_DATA = "result_data"
 
         fun isActive(context: Context): Boolean = active && instance != null
+
+        /** No persisted marker or previous projection can supply current motion. */
+        fun latestMotion(context: Context): Int? {
+            val service = instance ?: return null
+            if (!active || service.stopping || !service.contentVisible || !service.unlocked()) return null
+            val sample = service.currentMotion ?: return null
+            val now = SystemClock.elapsedRealtime()
+            return sample.percent.takeIf { it in 0..100 && now >= sample.elapsed && now - sample.elapsed <= 10_000L }
+        }
         fun status(context: Context): String = if (isActive(context)) eyeStatus else "Eye stopped"
 
         // UI callers use the main looper. No grant, image or active state survives process death.
