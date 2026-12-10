@@ -173,9 +173,9 @@ internal class RavenLocalChatSession(val owner: String) {
             matches("(?:(?:can you )?help me|how can i) (?:avoid copying the same (?:value|text) repeatedly|reduce repeated manual copying)|i keep copying the same (?:value|text) manually; help reduce that step") ->
                 ContextAct.ADVISE_WORKFLOW to "Identify the repeated input and destination first; a reusable template or supported share action might remove a step. I haven't changed any app."
             matches("(?:please )?keep me company quietly|quiet company(?:, please)?|can we have some quiet company|let's stay quiet") ->
-                ContextAct.QUIET_REQUEST to "Quiet company sounds good. Ambient quiet is a separate control; this reply hasn't changed it."
+                ContextAct.QUIET_REQUEST to "Quiet company sounds good. Check the local status for whether temporary ambient quiet is active."
             matches("(?:please )?(?:stop repeating|retire) that (?:joke|bit)(?: please)?|don't use that (?:joke|bit) again|can we retire that (?:joke|bit)") ->
-                ContextAct.RETIRE_REQUEST to "Understood, you want that bit retired. I can't bind this chat request to an ambient joke yet."
+                ContextAct.RETIRE_REQUEST to "Understood, you want that bit retired. Confirm a specific posted joke if the local preview is available."
             else -> null
         }
     }

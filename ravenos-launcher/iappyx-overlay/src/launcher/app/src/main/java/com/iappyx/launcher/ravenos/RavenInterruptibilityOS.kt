@@ -68,15 +68,27 @@ object RavenInterruptibilityOS {
         val milestone = complex.occurrence in setOf(2, 3, 5, 8, 13, 21, 34)
         if (!milestone && novelty == lastNovelty && now - lastNoveltyAt < noveltyWindow) return false
 
-        prefs.edit()
-            .putLong("last_spoken", now)
-            .putString("last_novelty", novelty)
-            .putLong("last_novelty_at", now)
-            .apply()
         return true
     }
 
-    fun clear(context: Context) {
+    // Called only by the existing presentation owner after a nonempty notification post.
+    // This is posting evidence, not a perceived/audible-delivery receipt.
+    private var lastPostedMarker: String? = null
+    @Synchronized internal fun settlePosted(context: Context, marker: RavenMarkerBus.Marker,
+        generation: Long, postedAt: Long): Boolean {
+        if (!canPostAmbient(generation) || marker.id.isBlank() || marker.id == lastPostedMarker ||
+            marker.at < 0L || postedAt < marker.at || postedAt - marker.at > 10_000L) return false
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (postedAt < prefs.getLong("last_spoken", 0L)) return false
+        prefs.edit().putLong("last_spoken", postedAt)
+            .putString("last_novelty", noveltySignature(marker))
+            .putLong("last_novelty_at", postedAt).apply()
+        lastPostedMarker = marker.id
+        return true
+    }
+
+    @Synchronized fun clear(context: Context) {
+        lastPostedMarker = null
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 

@@ -159,6 +159,11 @@ class RavenOfficeBarService : Service() {
             RavenEvidenceBoard.record(this, packet)
             val notification = buildNotification(member, packet, signal, detail, manual, quiet, hauntMode)
             startForeground(NOTIFICATION_ID, notification)
+            if (packet.occurrence > 0 && packet.interruptible && packet.dialogue.isNotBlank()) {
+                RavenMarkerBus.recent(this, 96).singleOrNull { it.id == packet.markerId }?.let { marker ->
+                    RavenInterruptibilityOS.settlePosted(this, marker, quietGeneration, System.currentTimeMillis())
+                }
+            }
             RavenMetaSceneOS.notePostedBit(packet.markerId, packet.owner, packet.dialogueFamily,
                 packet.detail, packet.dialogue, android.os.SystemClock.elapsedRealtime())
             RavenGoblinBrain.settlePostedCast(this, packet, manual, quiet)
