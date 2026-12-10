@@ -19,7 +19,7 @@ object RavenComplexEventOS {
 
     @Synchronized
     fun analyze(context: Context, marker: RavenMarkerBus.Marker): Result =
-        analyzeRecent(RavenMarkerBus.recent(context.applicationContext, MAX_MARKERS), marker, System.currentTimeMillis())
+        RavenMarkerBus.admit(context, marker, System.currentTimeMillis())
 
     /** The ring is a bounded report, not authenticated evidence. Zero occurrence means silence. */
     @Synchronized

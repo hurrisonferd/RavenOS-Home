@@ -29,6 +29,7 @@ object RavenMarkerBus {
             .put("tags", JSONArray(tags.toList()))
     }
 
+    /** Stage a report; it becomes history only after ComplexEventOS admits it. */
     @Synchronized
     fun emit(context: Context, rawKey: String, detail: String, source: String = "ANDROID"): Marker {
         val key = normalizeKey(rawKey, detail)
@@ -43,26 +44,31 @@ object RavenMarkerBus {
             salience = salience(key, tags),
             tags = tags,
         )
+        return marker
+    }
+
+    /** Single-ring admission transaction. Old unadmitted rows cannot influence new cognition. */
+    @Synchronized
+    internal fun admit(context: Context, marker: Marker, now: Long): RavenComplexEventOS.Result {
+        val history = recent(context, MAX_MARKERS)
+        val result = RavenComplexEventOS.analyzeRecent(history + marker, marker, now)
+        if (result.occurrence <= 0) return result
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val ring = readArray(prefs.getString(KEY_RING, null))
-        ring.put(marker.toJson())
-        while (ring.length() > MAX_MARKERS) {
-            val next = JSONArray()
-            for (i in 1 until ring.length()) next.put(ring.opt(i))
-            prefs.edit().putString(KEY_RING, next.toString()).apply()
-            return marker
+        val ring = JSONArray()
+        for (event in (history + marker).takeLast(MAX_MARKERS)) {
+            ring.put(event.toJson().put("admitted", true))
         }
         prefs.edit().putString(KEY_RING, ring.toString()).apply()
-        return marker
+        return result
     }
 
     fun recent(context: Context, limit: Int = 24): List<Marker> {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val ring = readArray(prefs.getString(KEY_RING, null))
         val out = ArrayList<Marker>()
-        val start = (ring.length() - limit.coerceAtLeast(1)).coerceAtLeast(0)
-        for (i in start until ring.length()) {
+        for (i in 0 until ring.length()) {
             val obj = ring.optJSONObject(i) ?: continue
+            if (!obj.optBoolean("admitted", false)) continue
             val tags = linkedSetOf<String>()
             val arr = obj.optJSONArray("tags")
             if (arr != null) for (j in 0 until arr.length()) arr.optString(j).takeIf { it.isNotBlank() }?.let(tags::add)
@@ -76,7 +82,7 @@ object RavenMarkerBus {
                 tags = tags,
             )
         }
-        return out
+        return out.takeLast(limit.coerceIn(1, MAX_MARKERS))
     }
 
     fun clear(context: Context) {
