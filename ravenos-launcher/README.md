@@ -99,6 +99,14 @@ The prior live-carrier session gate at RavenOS-Home commit `6a93b05074d3d21f26b7
 
 Host suite: 117 checks (27 scene, 17 worker, 22 provider, 28 local commentary, 23 chat session), executed with Android stubs only for scene tests. Android dialog, JSON codec, actual model behavior, full MemberOS hydration, independent foreground ledger, animated embodiment and real carrier exchange remain HOLD. The local text pilot does not dispatch Raven commands; expressive action interpretation must use the existing command owner and separately verified scope.
 
+### Wave 10: source-bound resident embodiment
+
+The six resident role packets now contain every required MemberOS role field (role, core question, attention, action signature, stopping rule, voice, anti-flattening), projected from the pinned canonical dossier and existing prosody basins. This is not full historical memory, identity promotion, or an independently accepted portable Ego heritage capsule. The heritage review index is explicitly candidate-only; private continuity stays OFF and editorial examples are not personal recall.
+
+The existing Kyu SVG in Faeryware Desktop's `src/swarm/body.js` at Jarvis-Private `cf096f2c0306e750946ace4c6d8347e754970cba` (blob `60cb480af650437a9c00c4605952a8849a00a31a`) is ported unchanged into an inert local HTML asset. No new portrait, recolored substitute or new body owner. Other five visual bodies remain HOLD. The local chat dialog renders Kyu in an offline WebView with JavaScript, network, file and content access disabled. Native finite view animation follows the existing conversation session pose: PERCH, COMPOSING, SIGNAL (accepted reply), CLOSED. Failed/cancelled requests return to perch; stale replies cannot settle; closing destroys the view. No arbitrary timer chatter, media capture, effect dispatch or new permission.
+
+Acceptance: all 149 host checks passed (27 scene, 17 worker, 22 provider, 28 local commentary, 55 chat session), including the 135 prior checks. Exact tested Kotlin blobs and fixture readback required. The exact local HTML asset blob `5d7755614fde7a16042d53cf073eb35e0bcc0363` matched repository bytes; extracted SVG rasterized offline with transparency, 220 x 250. Chromium file navigation blocked by host policy; Android WebView rendering/animation and real local model behavior remain untested. No Android SDK, Gradle or ADB available; candidate and GOLD parent push workflow queries returned no runs. No native build, signing, device install, full MemberOS memory hydration, or independent Windows swarm execution claimed. Preserve GOLD and zero spending.
+
 ## Existing inherited HOUSE features
 
 The branch inherits the green Faeryware HOUSE proof:
