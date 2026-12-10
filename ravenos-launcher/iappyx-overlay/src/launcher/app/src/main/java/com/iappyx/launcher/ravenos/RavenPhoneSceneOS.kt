@@ -107,15 +107,17 @@ internal object RavenSceneFreshness {
     // Marker observations are historical evidence, not an assertion about the OS foreground now.
     private val focusKeys = setOf("APP_ENTER", "WINDOW_CHANGE", "HOME_ENTER", "SYSTEM_DECK_OPENED",
         "SEARCH_OPENED", "APP_UNIVERSE_OPENED")
+    internal fun foregroundGap(key: String): Boolean = key == "FOREGROUND_UNAVAILABLE" || key == "USER_PRESENT"
+
     private fun off(marker: RavenMarkerBus.Marker): Boolean =
         marker.key in setOf("DEVICE", "NIGHT") &&
             marker.detail.split('|').any { it.equals("screen:off", ignoreCase = true) }
 
     fun focus(recent: List<RavenMarkerBus.Marker>, now: Long): RavenMarkerBus.Marker? {
         val latest = recent.asReversed().firstOrNull {
-            within(it.at, now, 30_000L) && (it.key in focusKeys || off(it))
+            within(it.at, now, 30_000L) && (it.key in focusKeys || foregroundGap(it.key) || off(it))
         }
-        return latest?.takeUnless(::off)
+        return latest?.takeUnless { off(it) || foregroundGap(it.key) }
     }
 
     /** Count observed distinct package transitions, not duplicate callbacks or initial entry.
@@ -125,7 +127,7 @@ internal object RavenSceneFreshness {
         var previous: String? = null
         var switches = 0
         for (marker in recent.filter { within(it.at, now, maxAge) }.distinctBy { it.id }) {
-            if (off(marker) || marker.key in focusKeys && marker.key !in setOf("APP_ENTER", "WINDOW_CHANGE")) {
+            if (foregroundGap(marker.key) || off(marker) || marker.key in focusKeys && marker.key !in setOf("APP_ENTER", "WINDOW_CHANGE")) {
                 previous = null
                 continue
             }

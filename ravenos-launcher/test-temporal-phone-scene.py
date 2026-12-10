@@ -56,6 +56,12 @@ fun main(){
  test("no events",scene().activeApp==null)
  test("notification not focus",scene(m("NOTIFICATION_POSTED","package:com.alpha")).activeApp==null)
  test("future excluded from switch",scene(a,app("com.beta",-1)).recentSwitches==0)
+ for (key in listOf("FOREGROUND_UNAVAILABLE", "USER_PRESENT")) {
+  val gap=m(key,"",1500)
+  test("$key invalidates focus",scene(a,gap).activeApp==null)
+  test("$key breaks transitions",scene(a,gap,b).recentSwitches==0)
+  test("$key new observation",scene(a,gap,b).activeApp=="beta")
+ }
  println("$n temporal scene checks passed")
  RavenMarkerBus.events=List(64){app(if(it%2==0) "com.alpha" else "com.beta", 64L-it)}
  repeat(1000){RavenPhoneSceneOS.snapshot(context,now)}

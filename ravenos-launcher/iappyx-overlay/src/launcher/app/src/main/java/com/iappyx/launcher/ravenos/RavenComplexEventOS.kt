@@ -47,6 +47,12 @@ object RavenComplexEventOS {
             var previous: String? = null
             var visits = 0
             for (event in recent) {
+                // An observation gap cannot establish a return across the gap.
+                if (RavenSceneFreshness.foregroundGap(event.key)) {
+                    visits = 0
+                    previous = null
+                    continue
+                }
                 if (event.key in setOf("HOME_ENTER", "SYSTEM_DECK_OPENED", "SEARCH_OPENED", "APP_UNIVERSE_OPENED") ||
                     event.key in setOf("DEVICE", "NIGHT") && event.detail.split('|').any { it.equals("screen:off", true) }) {
                     previous = null

@@ -73,6 +73,12 @@ fun main(){
  test("generic not return", "RETURN_LOOP" !in result(generic,generic.copy(id="other",at=now-500),g).tags)
  test("cross source not recurrence",result(generic.copy(source="other"),g).occurrence==1)
  test("bounded ring",result(*(List(70){m("NOTIFICATION_POSTED",age=70L-it)}+g).toTypedArray()).occurrence==64)
+ for (key in listOf("FOREGROUND_UNAVAILABLE", "USER_PRESENT")) {
+  val gap=m(key,age=500)
+  val after=result(a,b,c,d,gap,e)
+  test("$key resets observed visits",after.occurrence==1)
+  test("$key cannot earn return loop", "RETURN_LOOP" !in after.tags)
+ }
  println("$n recurrence checks passed")
  val events=List(64){m("NOTIFICATION_POSTED",age=64L-it)}
  repeat(1000){RavenComplexEventOS.clear(ctx);RavenComplexEventOS.analyzeRecent(events,events.last(),now)}

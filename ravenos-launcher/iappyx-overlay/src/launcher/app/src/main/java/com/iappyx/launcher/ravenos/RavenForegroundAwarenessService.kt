@@ -67,6 +67,6 @@ class RavenForegroundAwarenessService : AccessibilityService() {
 
     override fun onInterrupt() {
         RavenCommentaryContext.windowObservation.clear()
-        RavenOfficeBarService.signal(this, "HOME", "foreground-awareness:interrupted")
+        RavenOfficeBarService.signal(this, "FOREGROUND_UNAVAILABLE", "foreground-awareness:interrupted")
     }
 }

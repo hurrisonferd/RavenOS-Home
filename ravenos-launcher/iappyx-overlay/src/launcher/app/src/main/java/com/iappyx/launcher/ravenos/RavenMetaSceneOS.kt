@@ -17,7 +17,7 @@ object RavenMetaSceneOS {
     /** These lanes must not fall back to cross-sensor narrative or legacy stingers. */
     internal fun handles(key: String): Boolean = key in setOf("APP_ENTER", "WINDOW_CHANGE", "HOME_ENTER",
         "MEDIA_SESSION", "MEDIA_ACTIVE", "MEDIA_IDLE", "SCREEN_VISUAL", "SCREEN_TEXT",
-        "NOTIFICATION_POSTED", "NOTIFICATION_REMOVED")
+        "NOTIFICATION_POSTED", "NOTIFICATION_REMOVED", "FOREGROUND_UNAVAILABLE", "USER_PRESENT")
 
     fun compose(
         context: Context,
