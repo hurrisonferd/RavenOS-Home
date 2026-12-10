@@ -27,6 +27,10 @@ object RavenMetaSceneOS {
 
         if (callback.text.isNotBlank()) return Beat(callback.text, callback.family)
 
+        if (marker.key == "MEDIA_SESSION" && scene.mediaHot) {
+            namedMediaBeat(marker.detail, marker.tags, member.id)?.let { return it }
+        }
+
         val options = when {
             marker.key == "SCREEN_TEXT" && !text.isNullOrBlank() && !app.isNullOrBlank() -> listOf(
                 "$app is visibly showing “${focus(text)}”.",
@@ -77,6 +81,23 @@ object RavenMetaSceneOS {
         }
 
         return if (options.isEmpty()) Beat("", "") else Beat(pick(seed, options), "META_SCENE_FUSED")
+    }
+
+    internal fun namedMediaBeat(detail: String, tags: Set<String>, owner: String): Beat? {
+        if (owner != "KYU" || "BOUNDARY" in tags || "MEDIA_STOP" in tags) return null
+        if (detail.length > 520 || detail.any { it.isISOControl() }) return null
+        val fields = detail.split('|').mapNotNull { part ->
+            val i = part.indexOf(':')
+            if (i <= 0) null else part.substring(0, i).trim().lowercase(java.util.Locale.ROOT) to part.substring(i + 1).trim()
+        }
+        fun one(key: String): String? = fields.filter { it.first == key }.singleOrNull()?.second
+        if (one("state")?.uppercase(java.util.Locale.ROOT) != "PLAYING") return null
+        val title = one("title")?.takeIf { it.isNotBlank() && it.length <= 72 } ?: return null
+        if (fields.count { it.first == "artist" } > 1) return null
+        val artist = one("artist")?.takeIf { it.isNotBlank() && it.length <= 48 }
+        // Metadata describes the player's report, not audio recognition or a scene observation.
+        val item = if (artist == null) "“$title”" else "“$title” by “$artist”"
+        return Beat("Your player says $item is playing! ♡", "META_MEDIA_NAMED")
     }
 
     private fun focus(text: String): String {
