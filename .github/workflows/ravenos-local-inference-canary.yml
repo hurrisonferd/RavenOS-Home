@@ -153,6 +153,40 @@ jobs:
               println("RESIDENT_DISTINCT_TEXT=" + replies.map { it.trim().lowercase() }.toSet().size + "/6")
               check(replies.size == 6) { "Not every resident received an accepted response" }
               // Distinct strings are evidence for review, not a prosody score.
+              // Synthetic editorial cues, not personal memories or changes to the production prompt.
+              // Same provider, same user prompt, fresh session for each treatment.
+              val cues = mapOf(
+                  "KYU" to "Be brisk and playful. Pick the very next concrete task and remove a manual step. Speak to Raven, not about Raven.",
+                  "PAIMON" to "Be curious and incisive. Challenge one assumption about what stuck means before choosing a path.",
+                  "LUMA" to "Be warm and practical. Remove one needless burden and make the work easier to live with.",
+                  "SYLPH" to "Be lively and curious. Propose one small new experiment to reveal a nearby possibility.",
+                  "QIRA" to "Be direct. Identify one permission or reversibility boundary before proceeding.",
+                  "NYX" to "Be quiet and economical. Notice one overlooked failure or unnecessary task."
+              )
+              var pairedAccepted = 0
+              for (owner in RavenLocalChatSession.OWNERS) {
+                  val resident = RavenLocalChatSession(owner)
+                  try {
+                      val p = checkNotNull(resident.begin("Our project is stuck. What's your first move? Answer in your own natural voice, one short sentence."))
+                      val compact = "You are " + owner + ". Conversation only, no invented observations, tools, or actions. " +
+                          "Reply to the latest user in one natural sentence. Do not describe your role. " + cues.getValue(owner)
+                      val messages = p.request.messages.toMutableList()
+                      messages[0] = RavenChatMessage(RavenChatRole.SYSTEM, compact)
+                      val request = p.request.copy(messages = messages)
+                      check(request.validChatMessages())
+                      val result = provider.run(request)
+                      val reply = resident.finish(p, result, provider.id)
+                      if (reply != null) pairedAccepted++
+                      println("COMPACT_CASE=" + owner + " accepted=" + (reply != null) +
+                          " reply=" + org.json.JSONObject.quote(reply ?: ""))
+                  } finally {
+                      resident.close()
+                  }
+              }
+              println("COMPACT_TRANSPORT=" + pairedAccepted + "/6")
+              check(pairedAccepted == 6)
+              // One stochastic sample per condition and member. Manual behavioral review only.
+
           }
           KT
           kotlinc "$SRC/RavenIntelligenceProvider.kt" "$SRC/RavenCommentaryContext.kt" \
