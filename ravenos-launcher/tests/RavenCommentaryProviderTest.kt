@@ -32,5 +32,10 @@ fun main() {
     ok(!p.isCurrent(second))
     p.installLocal(null)
     ok(p.snapshot()==null)
+    ok(p.accept(req,proposal("KYU","[SILENCE]"))=="")
+    ok(p.accept(req,proposal("KYU","  [SILENCE]  "))=="")
+    ok(p.accept(req,proposal("ATOM","[SILENCE]"))==null)
+    ok(p.accept(req,proposal("KYU","[SILENCE] extra"))==null)
+    ok(p.accept(req,proposal("KYU","[silence]"))==null)
     println("COMMENTARY_PROVIDER: $n/$n PASS")
 }
