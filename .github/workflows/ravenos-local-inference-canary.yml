@@ -81,8 +81,8 @@ jobs:
           cd "$RUNNER_TEMP"
           curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 90 --max-filesize 100000000 -o llama.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b10649/llama-b10649-bin-ubuntu-x64.tar.gz
           echo '10c056f68bd941d8686b50b02176c3b24273e9d76812e6e361aceffedb8cf5f0  llama.tar.gz' | sha256sum -c -
-          curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 240 --max-filesize 550000000 -o instruct.gguf https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e/qwen2.5-0.5b-instruct-q4_k_m.gguf
-          echo '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  instruct.gguf' | sha256sum -c -
+          curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 240 --max-filesize 1200000000 -o instruct.gguf https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/dd26da440ef0330c47919d1ecae0966d24022222/qwen2.5-1.5b-instruct-q4_k_m.gguf
+          echo '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  instruct.gguf' | sha256sum -c -
           mkdir llama-instruct
           tar -xzf llama.tar.gz --no-same-owner --no-same-permissions -C llama-instruct
           curl --fail --location --proto '=https' --proto-redir '=https' --max-time 30 --max-filesize 200000 -o json.jar https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar
@@ -230,7 +230,7 @@ jobs:
             "$SRC/RavenCommentaryProvider.kt" "$SRC/RavenLocalCommentary.kt" \
             "$SRC/RavenLlamaLocalProvider.kt" "$SRC/RavenLocalChatSession.kt" \
             "$RUNNER_TEMP/InstructCanary.kt" -cp "$RUNNER_TEMP/json.jar" -include-runtime -d "$RUNNER_TEMP/instruct.jar"
-      - name: Execute actual launcher Kotlin chat path against Qwen
+      - name: Execute identical launcher benchmark against Qwen 1.5B
         shell: bash
         run: |
           set -euo pipefail
