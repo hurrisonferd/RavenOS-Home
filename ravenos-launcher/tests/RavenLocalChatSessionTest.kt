@@ -45,7 +45,7 @@ fun main() {
     ok(owners.map { context.resident(it)?.color }.toSet().size == 6)
     ok(context.resident("RAVEN") == null)
     ok(context.resident("NYX")?.marker == "💙🌙")
-    val ledger = context.WindowObservation()
+    val ledger = RavenCommentaryContext.WindowObservation()
     val launcher = RavenCommentaryContext.WindowOwner.LAUNCHER
     val external = RavenCommentaryContext.WindowOwner.OTHER_APP
     ok(ledger.current(0, true) == null)
