@@ -2,7 +2,7 @@ name: RavenOS Launcher Canary
 
 on:
   push:
-    branches: [ravenos-launcher, meta-goblin-0.9.1-live-screen-bridge]
+    branches: [ravenos-launcher, meta-goblin-0.9.1-live-screen-bridge, meta-goblin-digital-embodiment-wave1]
     paths:
       - 'ravenos-launcher/**'
       - 'faeryware/house/**'
@@ -20,6 +20,7 @@ permissions:
 jobs:
   launcher:
     runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.ref_name == 'meta-goblin-digital-embodiment-wave1' && 20 || 360 }}
     steps:
       - name: Checkout with pinned launcher chassis
         uses: actions/checkout@v4
@@ -34,6 +35,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: ${{ github.ref_name == 'meta-goblin-digital-embodiment-wave1' }}
 
       - name: Apply RavenOS Launcher overlay
         run: python3 ravenos-launcher/apply-ravenos-overlay.py
@@ -226,6 +229,7 @@ jobs:
           printf 'source=%s\n' "$GITHUB_SHA" >> RavenOS-Launcher-CANARY-ONLY.txt
 
       - name: Upload RavenOS Launcher canary APK
+        if: github.ref_name != 'meta-goblin-digital-embodiment-wave1'
         uses: actions/upload-artifact@v4
         with:
           name: RavenOS-Launcher-CANARY-NOT-UPGRADE-${{ github.sha }}
