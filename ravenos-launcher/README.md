@@ -119,6 +119,14 @@ MemberOS reconciliation: EGO-HERITAGE-REVIEW-CANDIDATE.v1.json at the same main 
 
 Host acceptance: 149 prior checks + 18 portrait-selection checks = 167 default host checks. Optional original pack verifies six positive hashes and six tamper rejections (179 total with pack). Executed additionally nine separate staging checks in a temporary workspace; original six assets staged locally. No native Android SDK, Gradle or ADB in this execution environment; Google/Gradle download hosts unresolved. Native build, APK, install, all six full-body sprites and live model behavior remain HOLD. Preserve GOLD and zero spending.
 
+### Wave 12: execution recovery stop rule
+
+Raven explicitly rejected further BasicDeploy retries. BasicDeploy is excluded from this campaign unless Raven explicitly reopens it. Historical successful lean Java builds and V16 class-replacement receipts do not establish a usable current full Kotlin/AGP build route. Do not retry the same infrastructure or substitute an old V16 binary for current GOLD. Do not change provider plans or incur spending.
+
+Alternate asset recovery at pinned Jarvis-Private cf096f2c0306e750946ace4c6d8347e754970cba: Android Assets/fae_portrait_atlas.webp.b64 (blob 723fcaa3e20bd6d20d5b37f4332e8d980eaa2e8d) returns a decoded 8,037 bytes against RIFF-declared 41,402 bytes; fetch_blob returns the same text length. The presence atlas drawable (blob db3963db738d489477f1943db4aa84164cef4304) returns 7,506 versus 27,880 declared bytes. This is an observed retrieval integrity mismatch, not proof of storage corruption. Neither is adopted. The Sylph presence strip (blob 3c582dc0f9e650445384987e133b6850546c5e93) returns 6,726 bytes matching its RIFF header; exact-byte source integrity, full decode, identity/pose acceptance and device rendering are not established by that check alone. None is the recovered Windows transparent full-body atlas.
+
+The existing original portrait ZIP was rehashed locally: all six entries match the pinned index. No binary GitHub transfer occurred. Existing 179 host checks plus nine staging checks remain the last executed baseline; not a new full replay. Native Android compile, actual model inference and device acceptance remain HOLD. Next execution attempt must have a newly verified compiler/dependency path, free runner entitlement or owner-authorized local execution substrate rather than another speculative retry. Preserve GOLD.
+
 ## Existing inherited HOUSE features
 
 The branch inherits the green Faeryware HOUSE proof:
