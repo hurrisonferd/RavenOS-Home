@@ -22,7 +22,7 @@ internal object RavenLocalChatDialog {
                 val owner = owners[index]
                 AlertDialog.Builder(activity)
                     .setTitle("Talk to $owner locally?")
-                    .setMessage("Typed text and the last two successful exchanges go to the loopback server at 127.0.0.1:9931. This endpoint is not authenticated; only use a server you trust. No screen, microphone, private memory or commands. Closing clears the launcher session, but the server may log input.")
+                    .setMessage("Typed text and the last two successful exchanges go to the loopback server at 127.0.0.1:9931. A separate unchecked option can share the last observed launcher/other-app window category, never the package name. This endpoint is not authenticated; only use a server you trust. No screen, microphone, private memory or commands. Closing clears the launcher session, but the server may log input.")
                     .setPositiveButton("Open chat") { _, _ -> show(activity, owner) }
                     .setNegativeButton("Cancel", null).show()
             }
@@ -31,6 +31,7 @@ internal object RavenLocalChatDialog {
 
     private fun show(activity: LauncherActivity, owner: String) {
         val session = RavenLocalChatSession(owner)
+        val resident = checkNotNull(RavenCommentaryContext.resident(owner))
         val main = Handler(Looper.getMainLooper())
         val worker = RavenCommentaryWorker<RavenLocalChatSession.Pending, RavenIntelligenceResult>(
             Executor { task -> main.post(task) }, { SystemClock.elapsedRealtime() })
@@ -39,23 +40,37 @@ internal object RavenLocalChatDialog {
             val pad = (16 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad, pad, pad)
         }
-        val transcript = TextView(activity).apply { textSize = 16f; text = "Session only · $owner" }
-        val scroll = ScrollView(activity).apply { addView(transcript) }
+        val transcript = TextView(activity).apply { textSize = 16f; text = "Session only · ${resident.marker} $owner" }
+        val shareWindow = android.widget.CheckBox(activity).apply {
+            text = "Share recent window category (optional)"
+            isChecked = false
+        }
+        val scroll = ScrollView(activity).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.TRANSPARENT)
+                setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), resident.color.toInt())
+                cornerRadius = 12 * resources.displayMetrics.density
+            }
+            val pad = (12 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            addView(transcript)
+        }
         val height = (220 * activity.resources.displayMetrics.density).toInt()
         root.addView(scroll, LinearLayout.LayoutParams(-1, height))
         val input = EditText(activity).apply { hint = "Talk naturally (up to 400 characters)"; maxLines = 4 }
         val status = TextView(activity)
         val send = Button(activity).apply { text = "SEND" }
         root.addView(input)
+        root.addView(shareWindow)
         root.addView(send)
         root.addView(status)
-        val dialog = AlertDialog.Builder(activity).setTitle("ChatOS · $owner")
+        val dialog = AlertDialog.Builder(activity).setTitle("${resident.marker} $owner · ChatOS")
             .setView(root).setNegativeButton("Close", null).create()
         var timeout: Runnable? = null
         var active = true
         fun render() {
-            transcript.text = session.history().joinToString("\n\n") { "Raven: ${it.raw}\n$owner: ${it.reply}" }
-                .ifBlank { "Session only · $owner" }
+            transcript.text = session.history().joinToString("\n\n") { "Raven: ${it.raw}\n${resident.marker} $owner: ${it.reply}" }
+                .ifBlank { "Session only · ${resident.marker} $owner" }
         }
         fun reset(message: String) {
             timeout?.let { main.removeCallbacks(it) }
@@ -66,7 +81,13 @@ internal object RavenLocalChatDialog {
         }
         send.setOnClickListener {
             if (!active) return@setOnClickListener
-            val pending = session.begin(input.text.toString())
+            val interactive = if (shareWindow.isChecked) try {
+                activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive
+            } catch (_: Exception) { null } else null
+            val window = if (shareWindow.isChecked)
+                RavenCommentaryContext.windowObservation.current(SystemClock.elapsedRealtime(), interactive)
+            else null
+            val pending = session.begin(input.text.toString(), window)
             if (pending == null) {
                 status.text = "Enter 1–400 characters; only one message at a time."
                 return@setOnClickListener
