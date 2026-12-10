@@ -19,7 +19,7 @@ internal object RavenLocalCommentary {
         if (!local.isAvailable() || RavenIntelligenceCapability.CHAT !in local.capabilities) return null
         val prompt = "Write one brief, natural resident comment (at most 196 characters). " +
             "Use only the observed event type and coarse sensor facts at request time; no claims of seeing screen content, reading text, memories or actions. " +
-            "Do not add a speaker label, command, or explanation. Silence is acceptable.\n" +
+            "Respond naturally as the selected resident; do not narrate your machinery or invent authority. Do not add a speaker label, command, or explanation. If no worthwhile comment, return exactly [SILENCE].\n" +
             "Resident: ${request.owner.take(64)}\nEvent type: ${request.event.take(64)}\n" +
             "Role: ${request.lane.take(64)}\nCoarse sensor facts: ${request.scene.describe()}\nStyle notes: ${request.notes.take(4).joinToString(" | ") { it.take(160) }}"
         val response = local.run(RavenIntelligenceRequest(RavenIntelligenceCapability.CHAT, prompt))
