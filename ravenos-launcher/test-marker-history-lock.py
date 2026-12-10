@@ -77,6 +77,47 @@ fun main(){
  t("same timestamp distinct event",RavenMarkerBus.admit(ctx,m("new"),now).occurrence>0)
  RavenMarkerBus.clear(ctx);t("clear empty",RavenMarkerBus.recent(ctx,96).isEmpty())
  println("$n locking/history assertions and 70 append checks passed")
+ // Use the existing synchronized owners with actual concurrent JVM callers.
+ RavenComplexEventOS.clear(ctx)
+ val epoch=System.currentTimeMillis()
+ val pool=java.util.concurrent.Executors.newFixedThreadPool(6)
+ val gate=java.util.concurrent.CountDownLatch(1)
+ val admitted=java.util.concurrent.atomic.AtomicInteger()
+ val snapshots=java.util.concurrent.atomic.AtomicInteger()
+ val clears=java.util.concurrent.atomic.AtomicInteger()
+ val jobs=(0..3).map { worker -> pool.submit {
+  gate.await()
+  repeat(100){ i ->
+   val event=m("stress-$worker-$i",epoch)
+   check(RavenComplexEventOS.analyze(ctx,event).occurrence>0)
+   admitted.incrementAndGet()
+  }
+ }} + listOf(pool.submit {
+  gate.await()
+  repeat(100){
+   val rows=RavenMarkerBus.recent(ctx,96)
+   check(rows.size<=96 && rows.map{it.id}.distinct().size==rows.size)
+   check(rows.zipWithNext().all{(a,b)->a.at<=b.at})
+   snapshots.incrementAndGet()
+  }
+ }, pool.submit {
+  gate.await()
+  repeat(40){RavenMarkerBus.clear(ctx);clears.incrementAndGet()}
+ })
+ val start=System.nanoTime();gate.countDown()
+ try {jobs.forEach{it.get(10,java.util.concurrent.TimeUnit.SECONDS)}} finally {pool.shutdownNow()}
+ check(admitted.get()==400 && snapshots.get()==100 && clears.get()==40)
+ println("Concurrent fixture: ${admitted.get()} admissions, ${snapshots.get()} snapshots, ${clears.get()} clears; wall ms=${(System.nanoTime()-start)/1000000.0}")
+ // Synthetic rollback: do not promote older observations into a future history.
+ RavenMarkerBus.clear(ctx);RavenComplexEventOS.clear(ctx)
+ val future=m("future-epoch",epoch+60000)
+ check(RavenMarkerBus.admit(ctx,future,epoch+60000).occurrence>0)
+ check(RavenMarkerBus.admit(ctx,m("rollback",epoch),epoch).occurrence==0)
+ check(RavenMarkerBus.recent(ctx,96)==listOf(future))
+ check(RavenMarkerBus.admit(ctx,m("caught-up",epoch+60000),epoch+60000).occurrence>0)
+ RavenMarkerBus.clear(ctx);RavenComplexEventOS.clear(ctx)
+ check(RavenMarkerBus.admit(ctx,m("explicit-reset",epoch),epoch).occurrence==1)
+ println("5 clock rollback/catch-up/explicit-clear assertions passed")
 }
 """
 with tempfile.TemporaryDirectory(prefix="raven-history-lock-") as tmp:
