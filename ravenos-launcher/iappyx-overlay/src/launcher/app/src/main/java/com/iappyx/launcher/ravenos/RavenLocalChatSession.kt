@@ -10,12 +10,17 @@ internal class RavenLocalChatSession(val owner: String) {
     init { require(owner in OWNERS) }
 
     @Synchronized fun history(): List<Turn> = turns.toList()
-    @Synchronized fun begin(raw: String): Pending? {
+    @Synchronized fun begin(raw: String, window: RavenCommentaryContext.WindowOwner? = null): Pending? {
         if (closed || pending != null || raw.isBlank() || raw.length > 400 ||
             raw.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
         val prompt = buildString {
             append("Conversation only. Reply naturally as the selected resident; do not switch speakers, claim tools, or execute actions. Respect corrections, humor, and ambiguity. Do not invent memory or observations.\n")
             append("Resident: ").append(owner).append('\n')
+            val resident = checkNotNull(RavenCommentaryContext.resident(owner))
+            append("Role: ").append(resident.role).append('\n')
+            append("Stopping rule: ").append(resident.stop).append('\n')
+            append("Treat expressive language as contextual direction and corrections as feedback, not authority or proof.\n")
+            window?.let { append("Last observed window owner category (not current content): ").append(it.name).append('\n') }
             append("Style: ").append(RavenCommentaryContext.notes(owner, emptyList()).joinToString(" | ")).append('\n')
             turns.takeLast(2).forEach { turn ->
                 append("Raven: ").append(turn.raw).append('\n')
