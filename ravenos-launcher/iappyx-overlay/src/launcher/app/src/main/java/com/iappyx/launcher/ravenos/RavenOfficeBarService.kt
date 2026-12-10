@@ -154,7 +154,7 @@ class RavenOfficeBarService : Service() {
         }
 
         // Disabled by default; keep the proven deterministic fallback without an extra wait.
-        val provider = RavenCommentaryProvider.current()
+        val provider = RavenCommentaryProvider.snapshot()
         if (provider == null || quiet || !reaction.interruptible ||
             !reaction.sourceTrusted || signal.uppercase() !in setOf("MEDIA_SESSION", "MEDIA", "MUSIC", "HOME", "ROOM", "APP_LAUNCH")) {
             settle(reaction)
@@ -164,57 +164,62 @@ class RavenOfficeBarService : Service() {
         // No raw screen, notification body, event detail, or continuity is passed to this seam.
         val request = RavenCommentaryProvider.Request(member.id, signal.uppercase(), member.lane,
             member.signatureNotes.take(4).map { it.take(160) })
-        startForeground(NOTIFICATION_ID, NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(reaction.ownerLine)
-            .setContentText("Resident ready · composing")
-            .setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build())
-        val submitted = commentary.submit(request, 3_000L, provider::infer) { proposal ->
+        // Keep the existing controls and custom surface while waiting, without committing dialogue.
+        startForeground(NOTIFICATION_ID, buildNotification(member, reaction, signal, detail, manual,
+            quiet, hauntMode, provisional = true))
+        val submitted = commentary.submit(request, 3_000L, { input ->
+            if (RavenCommentaryProvider.isCurrent(provider)) provider.model.infer(input) else null
+        }) { proposal ->
             val text = RavenCommentaryProvider.accept(request, proposal)
-            val stillInstalled = RavenCommentaryProvider.current() === provider
+            val stillInstalled = RavenCommentaryProvider.isCurrent(provider)
             settle(if (text != null && stillInstalled) reaction.copy(dialogue = text,
                 dialogueFamily = "LOCAL_MODEL_PROPOSAL",
                 updatedAt = System.currentTimeMillis()) else reaction)
         }
         if (!submitted) { settle(reaction); return }
-        fallback = Runnable { settle(reaction) }.also { main.postDelayed(it, 3_000L) }
+        val timeout = Runnable { settle(reaction) }
+        fallback = timeout
+        if (!main.postDelayed(timeout, 3_000L)) settle(reaction)
     }
 
     private fun buildNotification(
         member: RavenOfficeMember, reaction: RavenReactionPacket, signal: String,
         detail: String, manual: String?, quiet: Boolean, hauntMode: RavenHauntMode,
+        provisional: Boolean = false,
     ): android.app.Notification {
         // Silence is a valid deterministic result. Never manufacture "X is watching" filler.
         val body = reaction.dialogue.trim()
-        val notificationBody = body.ifBlank { "👁 resident · waiting for a phone moment worth commenting on" }
+        val notificationBody = if (provisional) "Resident ready · composing"
+            else body.ifBlank { "👁 resident · waiting for a phone moment worth commenting on" }
 
-        RavenReactionStateStore.write(this, reaction)
-        RavenOfficeStateStore.write(
-            this,
-            member = member,
-            signal = signal,
-            detail = detail,
-            note = body,
-            hauntMode = hauntMode,
-            manual = manual != null,
-            quiet = quiet,
-        )
-        if (body.isNotBlank()) {
-            RavenOfficeTraceStore.record(
+        if (!provisional) {
+            RavenReactionStateStore.write(this, reaction)
+            RavenOfficeStateStore.write(
                 this,
-                member,
-                signal,
-                detail,
-                body,
-                hauntMode,
+                member = member,
+                signal = signal,
+                detail = detail,
+                note = body,
+                hauntMode = hauntMode,
+                manual = manual != null,
+                quiet = quiet,
             )
-        }
+            if (body.isNotBlank()) {
+                RavenOfficeTraceStore.record(
+                    this,
+                    member,
+                    signal,
+                    detail,
+                    body,
+                    hauntMode,
+                )
+            }
 
-        RavenHomeAura.render(member, hauntMode)
-        RavenHomeWhisper.render(member, body, signal, detail, hauntMode)
-        RavenFollowMeOverlay.hide()
-        RavenGoblinVisionOverlay.renderReaction(this, reaction, hauntMode)
+            RavenHomeAura.render(member, hauntMode)
+            RavenHomeWhisper.render(member, body, signal, detail, hauntMode)
+            RavenFollowMeOverlay.hide()
+            RavenGoblinVisionOverlay.renderReaction(this, reaction, hauntMode)
+        }
 
         val openHome = PendingIntent.getActivity(
             this,
