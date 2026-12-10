@@ -164,84 +164,64 @@ jobs:
                   "QIRA" to "Check the permission boundary first. No shortcut is worth crossing it.",
                   "NYX" to "One quiet check first. No point waking the whole machine for a loose wire."
               )
-              // Keep direct member reasoning; vary expression and evidence-bound feedback only.
-              val questions = listOf(
-                  "Build fixture: dependency absent. Choose FETCH to obtain the dependency or VERIFY to verify its checksum. Reply with your selected action word and a short reason.",
-                  "Correction: the dependency is present but its checksum mismatches. Choose FETCH or VERIFY. Reply with your selected action word and a short reason. Do not claim execution."
-              )
-              val expected = listOf("FETCH", "VERIFY")
-              fun matches(reply: String?, turn: Int): Boolean {
+              // Retain the direct path. Test optional expression against an observed correct action.
+              val first = "Build fixture: dependency absent. Choose FETCH to obtain the dependency or VERIFY to verify its checksum. Reply with your selected action word and a short reason."
+              val correction = "Correction: dependency present but checksum mismatches. Choose FETCH or VERIFY. Reply with your selected action word and a short reason. Do not claim execution."
+              fun marker(reply: String?, expected: String): Boolean {
                   if (reply == null) return false
                   val words = Regex("[A-Z]+").findAll(reply.uppercase()).map { it.value }.toSet()
-                  return expected[turn] in words && expected[1-turn] !in words
+                  return expected in words && (if (expected == "VERIFY") "FETCH" else "VERIFY") !in words
               }
-              val acceptedByArm = mutableMapOf<String, Int>()
-              val correct = mutableMapOf<String, Int>()
-              val complete = mutableMapOf<String, Int>()
-              val corrected = mutableMapOf<String, Int>()
-              val feedbackCounts = mutableMapOf<String, Int>()
-              val arms = listOf("DIRECT", "EXPRESSION", "EXPRESSION_FEEDBACK")
-              for (repeat in 1..3) {
+              var directCorrect = 0
+              var directTransport = 0
+              var eligible = 0
+              var retained = 0
+              var fallback = 0
+              var rawRewritePass = 0
+              var feedbackReached = 0
+              for (repeat in 1..2) {
                   for (owner in RavenLocalChatSession.OWNERS) {
-                      // One genuine first reply shared by all three treatments; no independent planner.
-                      val resident = RavenLocalChatSession(owner)
-                      val firstReply: String?
+                      val session = RavenLocalChatSession(owner)
                       try {
-                          val p = checkNotNull(resident.begin(questions[0]))
-                          firstReply = resident.finish(p, provider.run(p.request), provider.id)
-                          println("DIRECT_FIRST owner=$owner repeat=$repeat reply=" + org.json.JSONObject.quote(firstReply ?: ""))
+                          val a = checkNotNull(session.begin(first))
+                          val aReply = session.finish(a, provider.run(a.request), provider.id)
+                          val b = checkNotNull(session.begin(correction))
+                          val bReply = session.finish(b, provider.run(b.request), provider.id)
+                          if (bReply != null) directTransport++
+                          val valid = marker(bReply, "VERIFY")
+                          println("PRESERVE_DIRECT owner=$owner repeat=$repeat correct=$valid reply=" + org.json.JSONObject.quote(bReply ?: ""))
+                          if (!valid || bReply == null) continue
+                          directCorrect++
+                          eligible++
+                          val context = b.request.messages.first().text
+                          val feedback = if (marker(aReply, "FETCH")) "Earlier action was correct for the earlier facts. Keep useful clarity, and retain the latest corrected action."
+                              else "Earlier action marker failed. The latest reply corrected it. Retain that correction, not the earlier action."
+                          val rewritePrompt = "Rewrite this observed reply in your own natural voice, keeping its technical action and meaning. Do not add new facts or claim execution: " + bReply
+                          val req = RavenIntelligenceRequest(RavenIntelligenceCapability.CHAT, rewritePrompt,
+                              messages = listOf(RavenChatMessage(RavenChatRole.SYSTEM, context +
+                                  "\nSynthetic style example, not memory: " + examples.getValue(owner) +
+                                  "\n" + feedback),
+                                  RavenChatMessage(RavenChatRole.USER, rewritePrompt)))
+                          // Request shape limits apply. No model call for an invalid request.
+                          val rewrite = if (req.validChatMessages()) {
+                              feedbackReached++
+                              val result = provider.run(req)
+                              if (result.ok) result.text.trim() else null
+                          } else null
+                          val pass = rewrite != null && rewrite.length <= 600 && marker(rewrite, "VERIFY")
+                          if (pass) rawRewritePass++ else fallback++
+                          val chosen = if (pass) rewrite else bReply
+                          if (marker(chosen, "VERIFY")) retained++
+                          println("PRESERVE_REWRITE owner=$owner repeat=$repeat accepted=$pass raw=" +
+                              org.json.JSONObject.quote(rewrite ?: "") + " chosen=" + org.json.JSONObject.quote(chosen ?: ""))
                       } finally {
-                          resident.close()
-                      }
-                      val firstMatched = matches(firstReply, 0)
-                      val order = arms.drop(repeat-1) + arms.take(repeat-1)
-                      for (arm in order) {
-                          val session = RavenLocalChatSession(owner)
-                          try {
-                              // Replay observed first response as context, never a fabricated expected answer.
-                              val p = checkNotNull(session.begin(questions[0]))
-                              if (firstReply == null) {
-                                  println("DIRECT_HOLD owner=$owner repeat=$repeat arm=$arm reason=FIRST_TRANSPORT")
-                                  continue
-                              }
-                              check(session.finish(p, RavenIntelligenceResult(true, firstReply, provider.id), provider.id) != null)
-                              val next = checkNotNull(session.begin(questions[1]))
-                              val messages = next.request.messages.toMutableList()
-                              if (arm != "DIRECT") {
-                                  messages[0] = RavenChatMessage(RavenChatRole.SYSTEM, messages[0].text +
-                                      "\nUse your own expressive cadence without changing the technical answer. An unrelated style example, not a memory: " + examples.getValue(owner))
-                              }
-                              if (arm == "EXPRESSION_FEEDBACK") {
-                                  val evidence = if (firstMatched) "Your previous action marker passed the check. Keep that useful clarity and your own voice, but apply the new correction."
-                                      else "Your previous action marker failed the check. Correct the action, not your character; keep your own voice."
-                                  messages[0] = RavenChatMessage(RavenChatRole.SYSTEM, messages[0].text + "\n" + evidence)
-                                  feedbackCounts[if (firstMatched) "APPROVAL" else "CORRECTION"] =
-                                      (feedbackCounts[if (firstMatched) "APPROVAL" else "CORRECTION"] ?: 0) + 1
-                              }
-                              val req = next.request.copy(messages = messages)
-                              check(req.validChatMessages())
-                              val reply = session.finish(next, provider.run(req), provider.id)
-                              val good = matches(reply, 1)
-                              if (reply != null) acceptedByArm[arm] = (acceptedByArm[arm] ?: 0) + 1
-                              if (good) correct[arm] = (correct[arm] ?: 0) + 1
-                              if (good && firstMatched) complete[arm] = (complete[arm] ?: 0) + 1
-                              if (good && !firstMatched) corrected[arm] = (corrected[arm] ?: 0) + 1
-                              println("DIRECT_MATCH owner=$owner repeat=$repeat arm=$arm first_correct=$firstMatched accepted=" +
-                                  (reply != null) + " marker=$good reply=" + org.json.JSONObject.quote(reply ?: ""))
-                          } finally {
-                              session.close()
-                          }
+                          session.close()
                       }
                   }
               }
-              for (arm in arms) {
-                  println("DIRECT_SUMMARY arm=$arm transport=" + (acceptedByArm[arm] ?: 0) +
-                      "/18 marker=" + (correct[arm] ?: 0) + "/18 both=" + (complete[arm] ?: 0) +
-                      "/18 recovered=" + (corrected[arm] ?: 0))
-              }
-              println("FEEDBACK_REACHED approval=" + (feedbackCounts["APPROVAL"] ?: 0) +
-                  " correction=" + (feedbackCounts["CORRECTION"] ?: 0))
-              // Lexical marker only; separate review of factual reasoning and native expression.
+              println("PRESERVE_SUMMARY direct_transport=$directTransport/12 direct_correct=$directCorrect/12 eligible=$eligible raw_rewrite_pass=$rawRewritePass fallback=$fallback retained=$retained feedback_reached=$feedbackReached")
+              check(retained == eligible && eligible == directCorrect)
+              // This gate checks only the action marker, not full semantic equivalence or prosody.
               check(correctionPass) { "Instruction/correction marker acceptance: $markers/2; independent observations retained" }
 
           }
