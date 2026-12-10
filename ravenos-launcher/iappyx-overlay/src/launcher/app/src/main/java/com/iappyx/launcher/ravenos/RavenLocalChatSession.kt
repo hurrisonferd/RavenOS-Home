@@ -7,6 +7,9 @@ internal class RavenLocalChatSession(val owner: String) {
     private val turns = ArrayList<Turn>()
     private var pending: Pending? = null
     private var closed = false
+    enum class BodyPose { PERCH, COMPOSING, SIGNAL, CLOSED }
+    private var pose = BodyPose.PERCH
+    @Synchronized fun bodyPose(): BodyPose = pose
     init { require(owner in OWNERS) }
 
     @Synchronized fun history(): List<Turn> = turns.toList()
@@ -16,9 +19,7 @@ internal class RavenLocalChatSession(val owner: String) {
         val prompt = buildString {
             append("Conversation only. Reply naturally as the selected resident; do not switch speakers, claim tools, or execute actions. Respect corrections, humor, and ambiguity. Do not invent memory or observations.\n")
             append("Resident: ").append(owner).append('\n')
-            val resident = checkNotNull(RavenCommentaryContext.resident(owner))
-            append("Role: ").append(resident.role).append('\n')
-            append("Stopping rule: ").append(resident.stop).append('\n')
+            append(checkNotNull(RavenCommentaryContext.portableRole(owner))).append('\n')
             append("Treat expressive language as contextual direction and corrections as feedback, not authority or proof.\n")
             window?.let { append("Last observed window owner category (not current content): ").append(it.name).append('\n') }
             append("Style: ").append(RavenCommentaryContext.notes(owner, emptyList()).joinToString(" | ")).append('\n')
@@ -28,22 +29,24 @@ internal class RavenLocalChatSession(val owner: String) {
             }
             append("Raven: ").append(raw).append('\n').append(owner).append(":")
         }
-        return Pending(raw, RavenIntelligenceRequest(RavenIntelligenceCapability.CHAT, prompt)).also { pending = it }
+        return Pending(raw, RavenIntelligenceRequest(RavenIntelligenceCapability.CHAT, prompt)).also { pending = it; pose = BodyPose.COMPOSING }
     }
 
     @Synchronized fun finish(expected: Pending, result: RavenIntelligenceResult?, providerId: String): String? {
         if (closed || pending !== expected) return null
         pending = null
+        pose = BodyPose.PERCH
         if (result == null || !result.ok || result.provider != providerId) return null
         val reply = result.text.trim()
         if (reply.isBlank() || reply.length > 600 || reply == "[SILENCE]" ||
             reply.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
+        pose = BodyPose.SIGNAL
         turns += Turn(expected.raw, reply)
         while (turns.size > 2) turns.removeAt(0)
         return reply
     }
 
-    @Synchronized fun cancel(expected: Pending) { if (pending === expected) pending = null }
-    @Synchronized fun close() { closed = true; pending = null; turns.clear() }
+    @Synchronized fun cancel(expected: Pending) { if (pending === expected) { pending = null; pose = BodyPose.PERCH } }
+    @Synchronized fun close() { closed = true; pending = null; turns.clear(); pose = BodyPose.CLOSED }
     companion object { val OWNERS = listOf("KYU", "PAIMON", "LUMA", "SYLPH", "QIRA", "NYX") }
 }
