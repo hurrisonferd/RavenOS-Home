@@ -106,8 +106,10 @@ internal class RavenLocalChatSession(val owner: String) {
     }
 
     private fun mediaReply(intent: String, media: Media?, now: Long): String? {
-        val direct = intent in setOf("what song is playing", "what are we watching", "what is playing", "what's playing")
-        val artist = intent in setOf("who is that by", "no, i meant the artist", "who is the artist")
+        val direct = intent in setOf("what song is playing", "what are we watching", "what is playing", "what's playing", "current media artist", "current media singer", "current video")
+        val artist = intent in setOf("who is that by", "no, i meant the artist", "who is the artist", "current media artist")
+        val singer = intent == "current media singer"
+        val video = intent == "current video"
         val position = intent in setOf("how far into it are we", "what is the playback position", "no, i meant the position")
         if (!direct && !artist && !position) { mediaSubject = null; return null }
         val current = media?.takeIf { it.current(now) }
@@ -122,6 +124,9 @@ internal class RavenLocalChatSession(val owner: String) {
         }
         mediaSubject = current.identity()
         mediaSubjectAt = now
+        if (singer) return "I can't identify the actual singer from player metadata." +
+            (current.artist?.let { " The player lists “$it” as the artist. ♡" } ?: "")
+        if (video) return "Your player reports “${current.title}” is playing, but that doesn't establish whether it's a video or what we're seeing. ♡"
         if (artist) return current.artist?.let { "The player lists “$it” for “${current.title}”. ♡" }
             ?: "The player hasn't supplied an artist for this item."
         if (position) return current.position(now)?.let { "The player's estimated position in “${current.title}” is ${it / 60_000}:${(it / 1000 % 60).toString().padStart(2, '0')}. ♡" }
@@ -136,7 +141,10 @@ internal class RavenLocalChatSession(val owner: String) {
             .replace(Regex(" +"), " ").trimEnd('?', '!', '.').trim()
         text = text.removePrefix("hey kyu, ").removePrefix("kyu, ").removeSuffix(", kyu").trim()
         return when {
-            Regex("(?:what(?:'s| is) (?:this|that) (?:song|track|banger)(?: called)?|what (?:song|track) is this|what(?:'s| is) (?:currently )?playing|what are we listening to|what are we watching)").matches(text) -> "what's playing"
+            Regex("(?:who(?:'s| is) singing|who is the singer of (?:this|the current) (?:song|track))").matches(text) -> "current media singer"
+            Regex("(?:who(?:'s| is) the artist of (?:this|the current) (?:song|track)|who performs the current (?:song|track))").matches(text) -> "current media artist"
+            Regex("(?:what are we watching|what(?:'s| is) this video|what video is playing)").matches(text) -> "current video"
+            Regex("(?:what(?:'s| is) (?:this|that) (?:song|track|banger)(?: called)?|what (?:song|track) is this|what(?:'s| is) (?:currently )?playing|what are we listening to|what (?:song|track) are we listening to|what(?:'s| is) the name of this (?:song|track))").matches(text) -> "what's playing"
             Regex("(?:who(?:'s| is) (?:this|that) by|who(?:'s| is) the artist|(?:no,? )?i meant the artist|who made this (?:song|track))").matches(text) -> "who is that by"
             Regex("(?:how far (?:into it|along) are we|what(?:'s| is) the (?:playback )?position|(?:no,? )?i meant the position|where are we in (?:this|the) (?:song|track|video))").matches(text) -> "what is the playback position"
             else -> text
