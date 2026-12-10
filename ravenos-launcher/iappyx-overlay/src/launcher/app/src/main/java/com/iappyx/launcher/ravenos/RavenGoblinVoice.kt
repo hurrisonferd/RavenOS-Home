@@ -12,6 +12,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
 /** Foreground, one-shot local voice adapter for the existing ChatOS dialog.
@@ -23,14 +24,17 @@ internal class RavenGoblinVoice(
     private val owner: String,
     private val foreground: () -> Boolean,
     private val status: (String) -> Unit,
-    private val captureChanged: (Boolean) -> Unit
+    private val captureChanged: (Boolean) -> Unit,
+    private val phaseChanged: () -> Unit
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val gate = RavenVoiceTurnGate()
     private var recognizer: SpeechRecognizer? = null
     private var expiry: Runnable? = null
     private var tts: TextToSpeech? = null
+    private var playbackExpiry: Runnable? = null
     private var ready = false
+    fun phase() = gate.phase()
     private var closed = false
     val listening: Boolean get() = recognizer != null
     private fun permitted(): Boolean = activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
@@ -39,7 +43,7 @@ internal class RavenGoblinVoice(
     fun listen(idle: Boolean, onDraft: (String) -> Unit) {
         if (closed || !foreground() || !idle) return
         if (listening) { cancelCapture(); status("Microphone stopped."); return }
-        stopSpeech()
+        if (!stopSpeech()) { status("Could not stop playback; microphone held."); return }
         if (Build.VERSION.SDK_INT < 31) { status("On-device speech recognition requires Android 12+."); return }
         if (!try { SpeechRecognizer.isOnDeviceRecognitionAvailable(activity) } catch (_: Exception) { false }) {
             status("No on-device recognizer available. Text remains available."); return
@@ -53,7 +57,11 @@ internal class RavenGoblinVoice(
             val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
             recognizer = engine
             engine.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) = Unit
+                override fun onReadyForSpeech(params: Bundle?) {
+                    if (recognizer !== engine) return
+                    if (!foreground() || !permitted()) { cancelCapture(); return }
+                    if (gate.markListening(ticket, foreground(), permitted())) phaseChanged()
+                }
                 override fun onBeginningOfSpeech() = Unit
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -101,6 +109,7 @@ internal class RavenGoblinVoice(
         try { engine?.cancel() } catch (_: Exception) {}
         try { engine?.destroy() } catch (_: Exception) {}
         captureChanged(false)
+        phaseChanged()
     }
     fun cancelCapture() { gate.cancel(); releaseRecognizer() }
 
@@ -123,6 +132,34 @@ internal class RavenGoblinVoice(
                                     "notInstalled" !in it.features.orEmpty()
                             }.sortedBy { it.name }.firstOrNull()
                             local != null && engine.setVoice(local) == TextToSpeech.SUCCESS
+                        } catch (_: Exception) { false }
+                    }
+                    if (ready) {
+                        ready = try {
+                            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                                override fun onStart(utteranceId: String) {
+                                    main.post {
+                                        val ticket = utteranceId.toLongOrNull() ?: return@post
+                                        if (tts !== engine || !gate.isPlayback(ticket)) return@post
+                                        if (!foreground()) { stopSpeech(); return@post }
+                                        if (gate.markSpeaking(ticket, true)) phaseChanged()
+                                    }
+                                }
+                                override fun onDone(utteranceId: String) = terminal(utteranceId)
+                                @Deprecated("Android compatibility callback")
+                                override fun onError(utteranceId: String) = terminal(utteranceId)
+                                override fun onError(utteranceId: String, errorCode: Int) = terminal(utteranceId)
+                                override fun onStop(utteranceId: String, interrupted: Boolean) = terminal(utteranceId)
+                                private fun terminal(id: String) {
+                                    main.post {
+                                        val ticket = id.toLongOrNull() ?: return@post
+                                        if (tts === engine && gate.finishPlayback(ticket)) {
+                                            clearPlaybackExpiry()
+                                            phaseChanged()
+                                        }
+                                    }
+                                }
+                            }) == TextToSpeech.SUCCESS
                         } catch (_: Exception) { false }
                     }
                     if (!ready) {
@@ -151,12 +188,35 @@ internal class RavenGoblinVoice(
             }
             if (engine.setPitch(profile.first) != TextToSpeech.SUCCESS ||
                 engine.setSpeechRate(profile.second) != TextToSpeech.SUCCESS) return
-            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, java.util.UUID.randomUUID().toString()) != TextToSpeech.SUCCESS)
+            val ticket = gate.queuePlayback(text, foreground()) ?: return
+            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, ticket.toString()) != TextToSpeech.SUCCESS) {
+                stopSpeech()
                 status("Offline voice could not speak. Reply retained in text.")
-        } catch (_: Exception) { status("Offline voice unavailable. Reply retained in text.") }
+                return
+            }
+            val limit = Runnable {
+                if (gate.isPlayback(ticket)) { stopSpeech(); status("Playback timed out.") }
+            }
+            playbackExpiry = limit
+            if (!main.postDelayed(limit, 60_000L)) limit.run()
+        } catch (_: Exception) {
+            stopSpeech()
+            status("Offline voice unavailable. Reply retained in text.")
+        }
     }
 
-    fun stopSpeech() { try { tts?.stop() } catch (_: Exception) {} }
+    private fun clearPlaybackExpiry() {
+        playbackExpiry?.let { main.removeCallbacks(it) }
+        playbackExpiry = null
+    }
+    fun stopSpeech(): Boolean {
+        gate.stopPlayback()
+        clearPlaybackExpiry()
+        val stopped = try { tts?.stop()?.let { it == TextToSpeech.SUCCESS } ?: true }
+            catch (_: Exception) { false }
+        phaseChanged()
+        return stopped
+    }
     fun pause() { gate.pause(); releaseRecognizer(); stopSpeech() }
     fun close() {
         closed = true
