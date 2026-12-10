@@ -76,6 +76,19 @@ Common RavenOS surface types and explicit capability vocabulary now exist for fu
 
 Provider-neutral contract exists with `NONE` and `MANUAL` implementations. The launcher remains functional with no API key or cloud provider.
 
+## ChatOS + Raven natural-language integration
+
+Source authority: Jarvis-Private main `cf096f2c0306e750946ace4c6d8347e754970cba`, BIOS/NATURAL-LANGUAGE-COGNITIVE-FABRIC.v1.md and Apps/ChatOS/Protocols/CHATOS-HOT-PATH-AWARENESS.v1.json (under RavenOS). This is a downstream launcher integration constraint, not a new language or identity owner.
+
+- Preserve the human utterance and the machine interpretation separately. Commands are optional compression, not a requirement for natural conversation.
+- ChatOS owns the current conversational slice; MemberOS and owner-native sources own identity and prosody. Sensor observations are evidence, not Raven utterances or action authority.
+- Resolve social dialogue, corrections, continuation and authorized effects separately. Unknown or ambiguous intent stays unresolved; generated commentary never becomes a command.
+- Reuse the existing command router for verified actions, with existing consent/receipt boundaries. No model-originated execution. Keep topic change separate from member change.
+- Ambient speech is optional: an exact `[SILENCE]` proposal settles as empty dialogue; invalid/unavailable proposals retain fallback. The existing reaction packet remains the presentation owner. Density and presentation do not change evidence or authority.
+- Before expanding context, require a native conversation ingress that preserves raw input and scoped recent turns; bound resident switches, corrections, topic transitions, and effect routing. Private continuity remains off. Do not substitute a screen observation for a user instruction.
+
+The ambient silence distinction has host-provider tests; the Android integration, full two-way NLP loop and newer unlocated theory details are not yet accepted. GOLD is not replaced.
+
 ## Existing inherited HOUSE features
 
 The branch inherits the green Faeryware HOUSE proof:
