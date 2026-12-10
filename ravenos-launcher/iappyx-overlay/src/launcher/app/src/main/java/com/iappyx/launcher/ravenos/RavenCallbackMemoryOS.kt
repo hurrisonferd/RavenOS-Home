@@ -12,9 +12,6 @@ import android.content.Context
 object RavenCallbackMemoryOS {
     data class Callback(val text: String, val family: String)
 
-    private val counts = linkedMapOf<String, Int>()
-    private const val MAX_KEYS = 96
-
     @Synchronized
     fun observe(
         context: Context,
@@ -31,59 +28,15 @@ object RavenCallbackMemoryOS {
             val app = pkg.substringAfterLast('.').take(48)
             return Callback("$app again: $visits reported visits in the recent marker window.", "CALLBACK_APP_RETURN")
         }
-        // Player metadata alone cannot establish uninterrupted playback across foreground changes.
-        val key = "${marker.source}|${marker.key}|${identity(marker)}"
-        val count = bump(counts, key)
-
-        if (count in setOf(3, 5, 8, 13, 21) && complex.occurrence >= count) {
-            val noun = when {
-                marker.key.startsWith("NOTIFICATION") -> "ping pattern"
-                marker.key == "WINDOW_CHANGE" -> "window move"
-                marker.key == "SCREEN_VISUAL" -> "visual move"
-                marker.key == "SCREEN_TEXT" -> "visible-text beat"
-                marker.key.startsWith("MEDIA") -> "media move"
-                marker.key == "APP_ENTER" -> "foreground move"
-                else -> "bit"
-            }
-            return Callback(
-                text = when (count) {
-                    3 -> "Third $noun. Callback privileges unlocked."
-                    5 -> "Fifth $noun. This joke has receipts now."
-                    8 -> "Eight $noun sightings. The goblin has started a spreadsheet."
-                    13 -> "Thirteen $noun sightings. Management has been informed; management is unfortunately us."
-                    else -> "Twenty-one $noun sightings. Local mythology confirmed."
-                },
-                family = "CALLBACK_RECURRENCE",
-            )
+        // Recomposition must not create evidence. Use the admitted bounded count only.
+        val count = complex.occurrence
+        if (count in setOf(3, 5, 8, 13, 21)) {
+            return Callback("$count related reports in the recent marker window.", "CALLBACK_RECURRENCE")
         }
-
         return Callback("", "")
     }
 
+    // Compatibility with existing session reset callers; no independent counter remains.
     @Synchronized
-    fun clear() {
-        counts.clear()
-    }
-
-    private fun identity(marker: RavenMarkerBus.Marker): String {
-        val detail = marker.detail
-        fun field(name: String): String? = Regex("(?:^|\\|)${Regex.escape(name)}:([^|]*)")
-            .find(detail)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
-        return field("package")
-            ?: field("title")
-            ?: field("state")
-            ?: field("app")
-            ?: detail.substringBefore('|').take(64)
-    }
-
-    private fun bump(map: LinkedHashMap<String, Int>, key: String): Int {
-        val next = (map[key] ?: 0) + 1
-        map.remove(key)
-        map[key] = next
-        while (map.size > MAX_KEYS) {
-            val oldest = map.entries.firstOrNull()?.key ?: break
-            map.remove(oldest)
-        }
-        return next
-    }
+    fun clear() = Unit
 }
