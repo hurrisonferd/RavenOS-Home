@@ -13,6 +13,15 @@ import androidx.core.content.ContextCompat
 /** Explicit/revocable Android special-access entry points for high-awareness RavenOS modes. */
 object RavenPermissionDeck {
     const val REQUEST_POST_NOTIFICATIONS = 0x5241
+    const val REQUEST_GOBLIN_VOICE_MIC = 0x5242
+
+    /** Called only from an explicit Goblin Voice tap; never auto-start on grant. */
+    fun ensureGoblinVoiceMicrophone(activity: Activity): Boolean {
+        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return true
+        ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_GOBLIN_VOICE_MIC)
+        return false
+    }
 
     fun ensureOfficeBarNotifications(activity: Activity): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
