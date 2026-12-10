@@ -52,6 +52,46 @@ data class RavenAwarenessSnapshot(
         append(" · BATTERY=").append(flag(batteryOptimizationExempt))
     }
 
+    /** Read-only capability inventory. A grant or implementation is never proof of a fresh observation. */
+    data class Lane(val name: String, val availability: String, val consent: String,
+        val execution: String, val freshness: String, val evidence: String)
+
+    fun omniInventory(): List<Lane> {
+        fun setting(enabled: Boolean) = if (enabled) "System setting enabled" else "System setting off"
+        fun lane(name: String, availability: String, consent: String = "Not assessed",
+            execution: String = "Not assessed", evidence: String = "None in readiness snapshot") =
+            Lane(name, availability, consent, execution, "Not assessed", evidence)
+        return listOf(
+            lane("Visual", "Goblin Eye capture pilot", "Per-session Android consent",
+                if (goblinEyeActive) "Service reports active" else "Service reports inactive", "Service state only"),
+            lane("Semantic UI", "Not implemented; foreground service cannot retrieve window content", "Not requested"),
+            lane("Foreground apps", "Package/window transitions", setting(foregroundAwareness), evidence = "Settings flag only"),
+            lane("Background apps", "Accessible usage events only; no process inspection", "Usage access not assessed"),
+            lane("Temporal", "Existing marker and episode history", "Scoped source permissions"),
+            lane("Notifications", "Source metadata only", setting(notificationAwareness), evidence = "Listener setting only"),
+            lane("Music", "Current player metadata pilot", setting(notificationAwareness) + "; chat opt-in required",
+                evidence = "No player observation in this snapshot"),
+            lane("Video", "Player metadata and optional Eye", "Separate session permissions"),
+            lane("Games", "Scene/marker categories; recognition not established", "Separate session permissions"),
+            lane("Speech", "On-device recognition pilot", "Mic permission and explicit activation not assessed"),
+            lane("Acoustic", "Media PCM and local DSP integration held", "Not requested"),
+            lane("Device", "Partial power and readiness state", evidence = "Battery optimization exemption setting only"),
+            lane("Connectivity", "Network state candidate"),
+            lane("Physical sensors", "Candidate; no continuous sensing"),
+            lane("Local knowledge", "Private music pack candidate; native binding held", "Explicit local import required"),
+            lane("Schedule", "Candidate; no calendar collection", "Not requested"),
+            lane("Conversation", "Deterministic session pilot", "Explicit chat"),
+            lane("Metacognition", "Readiness and evidence boundaries", evidence = "Readiness flags only"),
+            lane("Embodiment", "Existing resident presentation; rhythmic native port held", setting(followMeEnabled),
+                evidence = "Follow-Me preference only"),
+            lane("Location", "Not implemented; not needed for ordinary companionship", "Not requested"),
+        )
+    }
+
+    fun omniAwarenessText(): String = omniInventory().joinToString("\n\n") { lane ->
+        "${lane.name}\nAvailable: ${lane.availability}\nAccess: ${lane.consent}\nActive: ${lane.execution}\nFreshness: ${lane.freshness}\nEvidence: ${lane.evidence}"
+    }
+
     private fun flag(value: Boolean) = if (value) "ON" else "OFF"
 }
 
