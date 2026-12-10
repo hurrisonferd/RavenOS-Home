@@ -126,7 +126,7 @@ internal object RavenLocalChatDialog {
             input.isEnabled = false
             status.text = "Waiting for local model…"
             renderBody()
-            val submitted = worker.submit(pending, 3_500L, { turn ->
+            val submitted = worker.submit(pending, RavenLocalChatSession.REPLY_BUDGET_MS, { turn ->
                 RavenLlamaLocalProvider.run(turn.request)
             }) { response ->
                 if (!active) return@submit
@@ -144,7 +144,7 @@ internal object RavenLocalChatDialog {
                     reset("Local reply timed out. Your input is still here.")
                 }
                 timeout = expire
-                if (!main.postDelayed(expire, 3_500L)) expire.run()
+                if (!main.postDelayed(expire, RavenLocalChatSession.REPLY_BUDGET_MS)) expire.run()
             }
         }
         dialog.setOnDismissListener {
