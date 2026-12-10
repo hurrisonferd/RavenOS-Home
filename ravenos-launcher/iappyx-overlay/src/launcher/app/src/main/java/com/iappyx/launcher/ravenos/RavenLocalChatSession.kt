@@ -180,11 +180,62 @@ internal class RavenLocalChatSession(val owner: String) {
         }
     }
 
+    // Built-in public synthetic GameOS reference pilot. No external data, access or private identity.
+    private enum class ReferenceRelation { CONSUMES, REDUCES, RECOVERS_WHEN_IDLE }
+    private data class ReferenceFact(val scope: String, val subject: String,
+        val relation: ReferenceRelation, val objectTerm: String) {
+        fun attributed(): String {
+            val predicate = when (relation) {
+                ReferenceRelation.CONSUMES -> "consumes $objectTerm"
+                ReferenceRelation.REDUCES -> "reduces $objectTerm"
+                ReferenceRelation.RECOVERS_WHEN_IDLE -> "recovers while $objectTerm is idle"
+            }
+            return "[fixture:$scope:$subject] $subject $predicate."
+        }
+    }
+
+    private fun referenceReply(raw: String): String? {
+        if (owner !in setOf("KYU", "PAIMON", "NYX") || raw.any {
+                it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return null
+        val text = raw.lowercase(java.util.Locale.ROOT).trim().trimEnd('?', '.', '!').trim()
+        val leading = Regex("in (arena|racer) reference, (?:what does ([a-z]{1,32}) do|explain ([a-z]{1,32}))").matchEntire(text)
+        val trailing = Regex("what is ([a-z]{1,32}) in the (arena|racer) reference").matchEntire(text)
+        val scope = leading?.groupValues?.get(1) ?: trailing?.groupValues?.get(2) ?: return null
+        val term = leading?.let { it.groupValues[2].ifEmpty { it.groupValues[3] } }
+            ?: trailing?.groupValues?.get(1) ?: return null
+        val concept = when (term) { "dash" -> "boost"; "shield" -> "guard"; "power" -> "energy"; else -> term }
+        // Domain, stable subject and relation are separate; only this embedded synthetic pack is admitted.
+        val rows = listOf(
+            ReferenceFact("arena", "boost", ReferenceRelation.CONSUMES, "energy"),
+            ReferenceFact("arena", "energy", ReferenceRelation.RECOVERS_WHEN_IDLE, "boost"),
+            ReferenceFact("arena", "guard", ReferenceRelation.REDUCES, "impact"),
+            ReferenceFact("racer", "boost", ReferenceRelation.CONSUMES, "charge"),
+        ).filter { it.scope == scope && (it.subject == concept || it.objectTerm == concept) }
+        if (rows.isEmpty()) return "No eligible synthetic reference for that term. Current game state is unknown."
+        val linked = rows.any { a -> a.relation == ReferenceRelation.CONSUMES && rows.any { b ->
+            b.relation == ReferenceRelation.RECOVERS_WHEN_IDLE && b.subject == a.objectTerm && b.objectTerm == a.subject
+        } }
+        val contribution = if (!linked) "" else when (owner) {
+            "KYU" -> " Compare the cost and recovery interval before changing your approach."
+            "PAIMON" -> " The reference does not specify a recovery rate."
+            "NYX" -> " If your current approach works, no change is implied."
+            else -> ""
+        }
+        return "Synthetic $scope reference: " + rows.joinToString(" ") { it.attributed() } +
+            " Current game state is unknown." + contribution
+    }
+
     /** Deterministic intent grammar; unmatched input remains pending for existing provider or cancellation. */
     @Synchronized fun finishDeterministic(expected: Pending,
         window: RavenCommentaryContext.WindowOwner? = null,
         eyeMotion: RavenCommentaryContext.Motion? = null, media: Media? = null, now: Long = 0L): String? {
-        if (closed || eyeOnly || pending !== expected || owner != "KYU") return null
+        if (closed || eyeOnly || pending !== expected) return null
+        referenceReply(expected.raw)?.let {
+            mediaSubject = null
+            mediaSubjectAt = null
+            return finish(expected, RavenIntelligenceResult(true, it, "deterministic"), "deterministic", localOnly = true)
+        }
+        if (owner != "KYU") return null
         val intent = canonicalIntent(expected.raw)
         mediaReply(intent, media, now)?.let {
             return finish(expected, RavenIntelligenceResult(true, it, "deterministic"), "deterministic", localOnly = true)
