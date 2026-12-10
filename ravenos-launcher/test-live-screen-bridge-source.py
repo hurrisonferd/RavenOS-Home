@@ -40,3 +40,54 @@ assert canary.index("certificate mismatch") < canary.index('adb install -r')
 assert canary.index("INSPECT_ONLY: no installation performed") < canary.index('adb install -r')
 assert canary.index("installed APK backup differs") < canary.index('adb install -r')
 print("SCREENSHOT_AND_INSTALL_SAFETY_STATIC_PASS; real Galaxy screenshots and signer comparison pending")
+
+
+# Goblin Voice local-only adapter boundaries and manifest transformation.
+import ast
+import re
+import xml.etree.ElementTree as ET
+voice = (r / "RavenGoblinVoice.kt").read_text()
+dialog = (r / "RavenLocalChatDialog.kt").read_text()
+session = (r / "RavenLocalChatSession.kt").read_text()
+assert "createOnDeviceSpeechRecognizer(activity)" in voice
+assert "createSpeechRecognizer(" not in voice
+assert "isNetworkConnectionRequired" in voice
+assert "SpeechRecognizer.RESULTS_RECOGNITION" in voice
+assert "gate.accept(ticket, raw, foreground(), permitted())" in voice
+assert "engine?.destroy()" in voice and "12_000L" in voice
+assert "voice.close()" in dialog and "voice.pause()" in dialog
+assert "Review speech draft, then Send. Nothing sent yet." in dialog
+assert "RavenScreenWatchService.latestMotion(activity)" in dialog
+assert "eyeMotion: RavenCommentaryContext.Motion? = null" in session
+assert "Last fresh Goblin Eye motion category (not image or content): " in session
+manifest_source = (base / "apply-ravenos-overlay.py").read_text()
+node = next(n for n in ast.parse(manifest_source).body
+            if isinstance(n, ast.FunctionDef) and n.name == "patch_goblin_voice_manifest")
+ns = {"re": re}
+exec(compile(ast.Module(body=[node], type_ignores=[]), "<manifest-function>", "exec"), ns)
+patch_voice = ns["patch_goblin_voice_manifest"]
+start = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
+end = '    <application android:label="preserve" />\n</manifest>'
+name = "{http://schemas.android.com/apk/res/android}name"
+a, b, mic = "android.speech.RecognitionService", "android.intent.action.TTS_SERVICE", "android.permission.RECORD_AUDIO"
+fixtures = [start + end,
+            start + '    <queries><package android:name="other" /></queries>\n' + end,
+            start + f'    <uses-permission android:name="{mic}" />\n    <queries><intent><action android:name="{a}" /></intent></queries>\n' + end]
+for i, fixture in enumerate(fixtures):
+    out = patch_voice(fixture)
+    root = ET.fromstring(out)
+    assert [e.get(name) for e in root.findall("uses-permission")].count(mic) == 1
+    assert [e.get(name) for e in root.findall("queries/intent/action")].count(a) == 1
+    assert [e.get(name) for e in root.findall("queries/intent/action")].count(b) == 1
+    assert root.find("application").get("{http://schemas.android.com/apk/res/android}label") == "preserve"
+    assert patch_voice(out) == out
+    if i == 1:
+        assert root.find("queries/package").get(name) == "other"
+for invalid in [start + "</manifest>", start + "    <queries />\n" + end]:
+    try:
+        patch_voice(invalid)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("unsupported manifest accepted")
+print("GOBLIN_VOICE_STATIC_AND_MANIFEST_BOUNDARIES_PASS; Android speech and audio behavior untested")
