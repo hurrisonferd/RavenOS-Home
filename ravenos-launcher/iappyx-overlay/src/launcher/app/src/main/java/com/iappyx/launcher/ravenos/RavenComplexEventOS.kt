@@ -5,6 +5,10 @@ import android.content.Context
 /** Bounded recurrence/sequence/convergence detector for launcher-local markers. */
 object RavenComplexEventOS {
     private const val PREFS = "ravenos_complex_event_v1"
+    private const val MAX_MARKERS = 64
+    private const val RECURRENCE_MS = 60_000L
+    private const val ADMISSION_MS = 5_000L
+    private val consumed = linkedSetOf<String>()
 
     data class Result(
         val occurrence: Int,
@@ -13,17 +17,50 @@ object RavenComplexEventOS {
         val signature: String,
     )
 
-    fun analyze(context: Context, marker: RavenMarkerBus.Marker): Result {
-        val app = context.applicationContext
-        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val signature = signature(marker)
-        val countKey = "count_${stableHash(signature)}"
-        val occurrence = prefs.getInt(countKey, 0) + 1
-        prefs.edit().putInt(countKey, occurrence).apply()
+    @Synchronized
+    fun analyze(context: Context, marker: RavenMarkerBus.Marker): Result =
+        analyzeRecent(RavenMarkerBus.recent(context.applicationContext, MAX_MARKERS), marker, System.currentTimeMillis())
 
-        val now = marker.at
-        val recent = RavenMarkerBus.recent(app, 32)
-        val switches = recent.count { it.key == "APP_ENTER" && now - it.at <= 15_000L }
+    /** The ring is a bounded report, not authenticated evidence. Zero occurrence means silence. */
+    @Synchronized
+    internal fun analyzeRecent(ring: List<RavenMarkerBus.Marker>, marker: RavenMarkerBus.Marker, now: Long): Result {
+        val signature = signature(marker)
+        val rejected = Result(0, emptySet(), 0, signature)
+        val tail = ring.takeLast(MAX_MARKERS)
+        if (marker.id.isBlank() || !RavenSceneFreshness.within(marker.at, now, ADMISSION_MS) ||
+            tail.lastOrNull() != marker || tail.count { it.id == marker.id } != 1 || marker.id in consumed) return rejected
+        consumed.add(marker.id)
+        while (consumed.size > MAX_MARKERS) consumed.remove(consumed.first())
+        val recent = tail.filter { it.id.isNotBlank() && RavenSceneFreshness.within(it.at, marker.at, RECURRENCE_MS) }
+            .distinctBy { it.id }
+        // A wall-clock rollback or malformed ordering cannot support a temporal sequence.
+        if (recent.zipWithNext().any { (a, b) -> a.at > b.at }) return rejected
+        val lastScreen = recent.asReversed().firstNotNullOfOrNull { event ->
+            if (event.key !in setOf("DEVICE", "NIGHT")) null else event.detail.split('|')
+                .singleOrNull { it.equals("screen:off", true) || it.equals("screen:on", true) }
+        }
+        val screenOff = lastScreen.equals("screen:off", true)
+        val switches = if (screenOff) 0 else RavenSceneFreshness.appSwitches(recent, marker.at, 15_000L)
+        val subject = subject(marker)
+        val occurrence = if (marker.key == "APP_ENTER") {
+            if (subject == null || screenOff) return rejected
+            var previous: String? = null
+            var visits = 0
+            for (event in recent) {
+                if (event.key in setOf("HOME_ENTER", "SYSTEM_DECK_OPENED", "SEARCH_OPENED", "APP_UNIVERSE_OPENED") ||
+                    event.key in setOf("DEVICE", "NIGHT") && event.detail.split('|').any { it.equals("screen:off", true) }) {
+                    previous = null
+                    continue
+                }
+                if (event.key !in setOf("APP_ENTER", "WINDOW_CHANGE")) continue
+                val pkg = subject(event)
+                if (event == marker && previous == pkg) return rejected
+                if (event.key == "APP_ENTER" && pkg == subject && previous != pkg && event.source == marker.source) visits++
+                previous = pkg
+            }
+            visits
+        } else recent.count { signature(it) == signature }
+        if (occurrence == 0) return rejected
         val tags = linkedSetOf<String>()
         if (occurrence >= 2) tags += "RECURRING"
         if (occurrence >= 3) tags += "RUNNING_BIT"
@@ -33,30 +70,28 @@ object RavenComplexEventOS {
         if (occurrence >= 21) tags += "LOCAL_MYTHOLOGY"
         if (occurrence >= 34) tags += "HISTORIC_LANDMARK"
         if (switches >= 4) tags += "APP_SWITCH_BURST"
-
-        val sameRecent = recent.dropLast(1).takeLast(8).count { signature(it) == signature }
-        if (sameRecent >= 2) tags += "RETURN_LOOP"
-        if ("SUCCESS" in marker.tags && ("RECURRING" in tags || "RETURN_LOOP" in tags)) tags += "PAYOFF"
-        if ("RECOVERY" in marker.tags && recent.any { "ERROR" in it.tags || "ATTENTION" in it.tags }) tags += "RECOVERY_ARC"
+        if (marker.key == "APP_ENTER" && occurrence >= 3) tags += "RETURN_LOOP"
+        // Recovery is a related sequence, never proof that one event caused another.
+        if (subject != null && "RECOVERY" in marker.tags && recent.any {
+                it.id != marker.id && it.at < marker.at && it.source == marker.source && subject(it) == subject &&
+                    "ERROR" in it.tags && "RECOVERY" !in it.tags
+            }) tags += "RECOVERY_ARC"
+        if ("SUCCESS" in marker.tags && occurrence >= 2) tags += "PAYOFF"
         return Result(occurrence, tags, switches, signature)
     }
 
+    @Synchronized
     fun clear(context: Context) {
+        consumed.clear()
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 
-    private fun signature(marker: RavenMarkerBus.Marker): String {
-        val pkg = Regex("package:([^|\\s]+)").find(marker.detail)?.groupValues?.getOrNull(1).orEmpty()
-        val coarse = if (pkg.isNotBlank()) pkg else marker.detail.substringBefore('|').take(80)
-        return "${marker.key}|$coarse"
-    }
+    private fun subject(marker: RavenMarkerBus.Marker): String? = marker.detail.split('|')
+        .filter { it.startsWith("package:") }.singleOrNull()?.substringAfter(':')
+        ?.takeIf { it.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) }
 
-    private fun stableHash(text: String): String {
-        var hash = 0x811C9DC5.toInt()
-        for (c in text) {
-            hash = hash xor c.code
-            hash *= 16777619
-        }
-        return (hash and Int.MAX_VALUE).toString(16)
+    private fun signature(marker: RavenMarkerBus.Marker): String {
+        val coarse = subject(marker) ?: marker.detail.substringBefore('|').take(80)
+        return "${marker.source}|${marker.key}|$coarse"
     }
 }
