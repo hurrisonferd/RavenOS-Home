@@ -51,6 +51,8 @@ object RavenGoblinVisionOverlay {
     private var stopView: Button? = null
     private var previewView: ImageView? = null
     private var previewStatus: TextView? = null
+    private var previewReadView: Button? = null
+    private var waitingRead = false
     private var cancelView: Button? = null
     private var previewBitmap: Bitmap? = null
     private var previewMessage: String = ""
@@ -93,6 +95,8 @@ object RavenGoblinVisionOverlay {
         expiry?.let(handler::removeCallbacks)
         expiry = null
         waitingPreview = false
+        waitingRead = false
+        previewStatus?.text = ""
         previewView?.setImageDrawable(null)
         previewBitmap?.recycle()
         previewBitmap = null
@@ -122,6 +126,7 @@ object RavenGoblinVisionOverlay {
         stopView = null
         previewView = null
         previewStatus = null
+        previewReadView = null
         cancelView = null
         lp = null
         wm = null
@@ -165,6 +170,34 @@ object RavenGoblinVisionOverlay {
             handler.postDelayed(expires, 30_000L)
         }
     }
+    /** Explicit OCR of the existing secure snapshot only. No model or Office dispatch. */
+    private fun readScreenPreview(context: Context) {
+        val bitmap = previewBitmap ?: return
+        if (waitingRead || waitingPreview || mode != Mode.COMMENT ||
+            !RavenGoblinReadOS.isEnabled(context) || !RavenScreenWatchService.canReadPreview() ||
+            !setPreviewSecure(true)) return
+        val generation = previewGeneration
+        waitingRead = true
+        previewMessage = "Reading this snapshot locally… Nothing sent."
+        renderCurrent(context)
+        if (!waitingRead || previewBitmap !== bitmap) return
+        RavenGoblinReadOS.readPreview(context, bitmap) { raw ->
+            handler.post {
+                if (generation != previewGeneration || previewBitmap !== bitmap || !waitingRead) return@post
+                waitingRead = false
+                if (root == null || mode != Mode.COMMENT || !RavenGoblinReadOS.isEnabled(context) ||
+                    !RavenScreenWatchService.canReadPreview() || !setPreviewSecure(true)) {
+                    clearScreenPreview(context)
+                    return@post
+                }
+                val text = raw.filter { !it.isISOControl() || it == '\n' || it == '\t' }.take(600).trim()
+                previewMessage = if (text.isBlank()) "No readable text found in this snapshot. Nothing sent."
+                    else "Local OCR · unverified extracted text · nothing sent:\n$text"
+                renderCurrent(context)
+            }
+        }
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private var collapseRunnable: Runnable? = null
     private var pendingRunnable: Runnable? = null
@@ -383,6 +416,11 @@ object RavenGoblinVisionOverlay {
             visibility = if (comment && previewMessage.isNotBlank()) View.VISIBLE else View.GONE
             text = previewMessage
         }
+        previewReadView?.apply {
+            visibility = if (comment && previewBitmap != null && RavenGoblinReadOS.isEnabled(context) &&
+                RavenScreenWatchService.canReadPreview()) View.VISIBLE else View.GONE
+            isEnabled = !waitingRead
+        }
         cancelView?.visibility = if (comment && (waitingPreview || previewBitmap != null || previewMessage.isNotBlank())) View.VISIBLE else View.GONE
 
         lp?.let { params ->
@@ -542,6 +580,11 @@ object RavenGoblinVisionOverlay {
         previewStatus = TextView(context).apply {
             textSize = 12f
             setTextColor(0xFFF8F8FC.toInt())
+        }.also(box::addView)
+        previewReadView = Button(context).apply {
+            text = "Read preview locally"
+            isAllCaps = false
+            setOnClickListener { readScreenPreview(context) }
         }.also(box::addView)
         cancelView = Button(context).apply {
             text = "Discard preview"
