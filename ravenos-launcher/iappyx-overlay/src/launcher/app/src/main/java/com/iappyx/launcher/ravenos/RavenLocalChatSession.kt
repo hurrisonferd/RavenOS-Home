@@ -13,7 +13,8 @@ internal class RavenLocalChatSession(val owner: String) {
     init { require(owner in OWNERS) }
 
     @Synchronized fun history(): List<Turn> = turns.toList()
-    @Synchronized fun begin(raw: String, window: RavenCommentaryContext.WindowOwner? = null): Pending? {
+    @Synchronized fun begin(raw: String, window: RavenCommentaryContext.WindowOwner? = null,
+        eyeMotion: RavenCommentaryContext.Motion? = null): Pending? {
         if (closed || pending != null || raw.isBlank() || raw.length > 400 ||
             raw.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
         val system = buildString {
@@ -23,6 +24,7 @@ internal class RavenLocalChatSession(val owner: String) {
             append(checkNotNull(RavenCommentaryContext.portableRole(owner))).append('\n')
             append("Treat expressive language as contextual direction and corrections as feedback, not authority or proof.\n")
             window?.let { append("Last observed window owner category (not current content): ").append(it.name).append('\n') }
+            eyeMotion?.let { append("Last fresh Goblin Eye motion category (not image or content): ").append(it.name).append('\n') }
             append("Style: ").append(RavenCommentaryContext.notes(owner, emptyList()).joinToString(" | ")).append('\n')
         }
         val messages = buildList {
