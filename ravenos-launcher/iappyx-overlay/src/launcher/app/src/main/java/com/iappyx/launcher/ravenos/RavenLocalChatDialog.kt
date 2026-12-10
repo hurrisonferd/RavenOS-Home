@@ -57,7 +57,9 @@ internal object RavenLocalChatDialog {
         }
         // Exact existing Faeryware Kyu sticker, not a recolored proxy for other members.
         // Static local markup only. No JavaScript, file/content access, network, or bridge.
-        val body = if (owner == "KYU") makeKyuBody(activity) else null
+        val body: android.view.View? = if (owner == "KYU") makeKyuBody(activity)
+            ?: RavenResidentPortraitView.make(activity, owner)
+        else RavenResidentPortraitView.make(activity, owner)
         val density = activity.resources.displayMetrics.density
         body?.let { root.addView(it, LinearLayout.LayoutParams(-1, (100 * density).toInt())) }
         val height = ((if (body == null) 220 else 160) * density).toInt()
@@ -153,8 +155,10 @@ internal object RavenLocalChatDialog {
             body?.let {
                 it.animate().cancel()
                 root.removeView(it)
-                it.stopLoading()
-                it.destroy()
+                when (it) {
+                    is android.webkit.WebView -> { it.stopLoading(); it.destroy() }
+                    is android.widget.ImageView -> it.setImageDrawable(null)
+                }
             }
             input.setText("")
             transcript.text = ""
