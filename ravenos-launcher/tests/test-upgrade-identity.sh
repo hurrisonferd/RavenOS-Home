@@ -71,13 +71,13 @@ installed_trial() {
   local rc=0
   bash "$CANARY" "$@" >"$WORK/result" 2>&1 || rc=$?
   [[ "$rc" == "$expected" ]] || { cat "$WORK/result"; exit 1; }
-  ! grep -E '(^| )(install|uninstall|clear|push)( |$)' "$MOCK_LOG"
+  if grep -E '(^| )(install|uninstall|clear|push)( |$)' "$MOCK_LOG"; then echo 'FAIL: unexpected mock operation or receipt' >&2; exit 1; fi
   if [[ "$expected" == 0 ]]; then
     grep -Fq 'INSTALLED_ONLY: no install, signing, or launcher data mutation performed' "$WORK/result"
     grep -Fq 'installed APK SHA-256:' "$WORK/result"
-    ! grep -Fq 'candidate certificate' "$WORK/result"
+    if grep -Fq 'candidate certificate' "$WORK/result"; then echo 'FAIL: unexpected mock operation or receipt' >&2; exit 1; fi
   else
-    ! grep -Fq 'INSTALLED_ONLY:' "$WORK/result"
+    if grep -Fq 'INSTALLED_ONLY:' "$WORK/result"; then echo 'FAIL: unexpected mock operation or receipt' >&2; exit 1; fi
   fi
   N=$((N+1))
 }
