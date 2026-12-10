@@ -2,7 +2,7 @@ package com.iappyx.launcher.ravenos
 
 /** ChatOS hot slice for one explicitly chosen resident. No durable memory or effect dispatch. */
 internal class RavenLocalChatSession(val owner: String) {
-    data class Turn(val raw: String, val reply: String)
+    data class Turn(val raw: String, val reply: String, val localOnly: Boolean = false)
     class Pending internal constructor(val raw: String, val request: RavenIntelligenceRequest)
     private val turns = ArrayList<Turn>()
     private var pending: Pending? = null
@@ -30,7 +30,7 @@ internal class RavenLocalChatSession(val owner: String) {
         }
         val messages = buildList {
             add(RavenChatMessage(RavenChatRole.SYSTEM, system))
-            turns.takeLast(2).forEach { turn ->
+            turns.takeLast(2).filterNot { it.localOnly }.forEach { turn ->
                 add(RavenChatMessage(RavenChatRole.USER, turn.raw))
                 add(RavenChatMessage(RavenChatRole.ASSISTANT, turn.reply))
             }
@@ -38,7 +38,7 @@ internal class RavenLocalChatSession(val owner: String) {
         }
         val prompt = buildString {
             append(system)
-            turns.takeLast(2).forEach { turn ->
+            turns.takeLast(2).filterNot { it.localOnly }.forEach { turn ->
                 append("Raven: ").append(turn.raw).append('\n')
                 append(owner).append(": ").append(turn.reply).append('\n')
             }
@@ -59,7 +59,7 @@ internal class RavenLocalChatSession(val owner: String) {
         return begin(raw)?.also { eyeOnly = true }
     }
 
-    @Synchronized fun finish(expected: Pending, result: RavenIntelligenceResult?, providerId: String): String? {
+    @Synchronized fun finish(expected: Pending, result: RavenIntelligenceResult?, providerId: String, localOnly: Boolean = false): String? {
         if (closed || pending !== expected) return null
         pending = null
         pose = BodyPose.PERCH
@@ -69,18 +69,71 @@ internal class RavenLocalChatSession(val owner: String) {
             reply.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
         pose = BodyPose.SIGNAL
         if (!eyeOnly) {
-            turns += Turn(expected.raw, reply)
+            turns += Turn(expected.raw, reply, localOnly)
             while (turns.size > 2) turns.removeAt(0)
         }
         return reply
     }
 
+    /** Explicit ephemeral media context. Player reports are not acoustic identity or scene proof. */
+    data class Media(
+        val title: String, val artist: String?, val player: String, val mediaId: String?,
+        val observedAt: Long, val positionMs: Long, val positionAt: Long,
+        val speed: Float, val durationMs: Long?, val playing: Boolean,
+    ) {
+        fun current(now: Long): Boolean = playing && observedAt >= 0 && now >= observedAt &&
+            now - observedAt <= 5_000L && clean(title, 96) && clean(player, 160) &&
+            (artist == null || clean(artist, 80)) && (mediaId == null || clean(mediaId, 256))
+        fun identity(): List<String>? = mediaId?.let { listOf(player, it, title, artist.orEmpty(), durationMs.toString()) }
+        fun position(now: Long): Long? {
+            if (!current(now) || positionMs < 0 || positionAt <= 0 || positionAt > observedAt ||
+                now - positionAt > 30_000L || !speed.isFinite() || speed !in 0.25f..4f ||
+                durationMs == null || durationMs <= 0 || positionMs >= durationMs) return null
+            val estimate = positionMs.toDouble() + (now - positionAt) * speed.toDouble()
+            return estimate.takeIf { it >= 0 && it < durationMs }?.toLong()
+        }
+        companion object {
+            fun clean(s: String, max: Int) = s.isNotBlank() && s.length <= max &&
+                s.none { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
+        }
+    }
+    private var mediaSubject: List<String>? = null
+    @Synchronized fun clearMediaContext() {
+        mediaSubject = null
+        turns.removeAll { it.localOnly }
+    }
+
+    private fun mediaReply(intent: String, media: Media?, now: Long): String? {
+        val direct = intent in setOf("what song is playing", "what are we watching", "what is playing", "what's playing")
+        val artist = intent in setOf("who is that by", "no, i meant the artist", "who is the artist")
+        val position = intent in setOf("how far into it are we", "what is the playback position", "no, i meant the position")
+        if (!direct && !artist && !position) { mediaSubject = null; return null }
+        val current = media?.takeIf { it.current(now) }
+        if (current == null) {
+            mediaSubject = null
+            return "I don't have a verified media identity in this chat yet. ♡"
+        }
+        if (!direct && (current.identity() == null || current.identity() != mediaSubject)) {
+            mediaSubject = null
+            return "I can't safely connect that follow-up to the earlier item. Ask me what's playing first. ♡"
+        }
+        mediaSubject = current.identity()
+        if (artist) return current.artist?.let { "The player lists “$it” for “${current.title}”. ♡" }
+            ?: "The player hasn't supplied an artist for this item."
+        if (position) return current.position(now)?.let { "The player's estimated position in “${current.title}” is ${it / 60_000}:${(it / 1000 % 60).toString().padStart(2, '0')}. ♡" }
+            ?: "The player hasn't supplied a fresh, usable playback position."
+        return "Your player reports “${current.title}”" + (current.artist?.let { " by “$it”" } ?: "") + " is playing! ♡"
+    }
+
     /** Small exact-intent offline route. Unknown text stays pending for the existing provider or cancellation. */
     @Synchronized fun finishDeterministic(expected: Pending,
         window: RavenCommentaryContext.WindowOwner? = null,
-        eyeMotion: RavenCommentaryContext.Motion? = null): String? {
+        eyeMotion: RavenCommentaryContext.Motion? = null, media: Media? = null, now: Long = 0L): String? {
         if (closed || eyeOnly || pending !== expected || owner != "KYU") return null
         val intent = expected.raw.trim().lowercase(java.util.Locale.ROOT).trimEnd('?', '!', '.').trim()
+        mediaReply(intent, media, now)?.let {
+            return finish(expected, RavenIntelligenceResult(true, it, "deterministic"), "deterministic", localOnly = true)
+        }
         val reply = when (intent) {
             "hi", "hello", "hey kyu", "hi kyu", "hello kyu" -> "Hiii, Raven! Kyu here. ♡"
             "who are you" -> "Kyu, your little clipboard fairy! This is our local chat session. ♡"
@@ -88,14 +141,13 @@ internal class RavenLocalChatSession(val owner: String) {
                 else "The shared motion category is ${eyeMotion.name.lowercase(java.util.Locale.ROOT)}; that doesn't identify the scene."
             "what app am i in", "what app is open" -> if (window == null) "No recent window category was shared with this chat."
                 else "The last shared window category is ${window.name.lowercase(java.util.Locale.ROOT)}; I don't have the app name here."
-            "what song is playing", "what are we watching" -> "I don't have a verified media identity in this chat yet. ♡"
             else -> return null
         }
         return finish(expected, RavenIntelligenceResult(true, reply, "deterministic"), "deterministic")
     }
 
     @Synchronized fun cancel(expected: Pending) { if (pending === expected) { pending = null; pose = BodyPose.PERCH } }
-    @Synchronized fun close() { closed = true; pending = null; turns.clear(); pose = BodyPose.CLOSED }
+    @Synchronized fun close() { closed = true; pending = null; mediaSubject = null; turns.clear(); pose = BodyPose.CLOSED }
     companion object {
         const val EYE_EXCERPT_LIMIT = 240
         const val REPLY_BUDGET_MS = 12_000L
