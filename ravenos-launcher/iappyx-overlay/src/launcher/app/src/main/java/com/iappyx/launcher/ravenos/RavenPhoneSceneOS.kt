@@ -35,13 +35,10 @@ object RavenPhoneSceneOS {
     }
 
     fun snapshot(context: Context, now: Long = System.currentTimeMillis()): Scene {
-        val recent = RavenMarkerBus.recent(context, 64).filter { it.at >= 0L && it.at <= now }
-        val focusMarker = recent.asReversed().firstOrNull {
-            it.key == "APP_ENTER" || it.key == "HOME_ENTER" || it.key == "SYSTEM_DECK_OPENED" ||
-                it.key == "SEARCH_OPENED" || it.key == "APP_UNIVERSE_OPENED"
-        }
+        val recent = RavenMarkerBus.recent(context, 64).filter { it.at >= 0L && it.at <= now }.distinctBy { it.id }
+        val focusMarker = RavenSceneFreshness.focus(recent, now)
         val focus = when (focusMarker?.key) {
-            "APP_ENTER" -> appLabel(focusMarker)
+            "APP_ENTER", "WINDOW_CHANGE" -> appLabel(focusMarker)
             "HOME_ENTER" -> "RavenOS Home"
             "SYSTEM_DECK_OPENED" -> "System Deck"
             "SEARCH_OPENED" -> "Search"
@@ -68,7 +65,7 @@ object RavenPhoneSceneOS {
         }
         val activeSession = session?.takeIf { mediaSource == "SESSION" && mediaHot }
 
-        val switches = recent.count { it.key == "APP_ENTER" && now - it.at <= 30_000L }
+        val switches = if (screen == "OFF") 0 else RavenSceneFreshness.appSwitches(recent, now, 30_000L)
         val events = recent.count { now - it.at <= 60_000L }
         val notifMarker = recent.asReversed().firstOrNull {
             it.key == "NOTIFICATION_POSTED" && now - it.at <= 2 * 60_000L
@@ -76,7 +73,7 @@ object RavenPhoneSceneOS {
         val eyeActive = RavenScreenWatchService.isActive(context)
         val currentMotion = if (eyeActive && screen != "OFF") RavenScreenWatchService.latestMotion(context) else null
         return Scene(
-            activeApp = focus,
+            activeApp = focus.takeUnless { screen == "OFF" },
             screen = screen,
             mediaHot = mediaHot,
             mediaTitle = activeSession?.let { field(it.detail, "title") },
@@ -106,6 +103,40 @@ object RavenPhoneSceneOS {
 internal object RavenSceneFreshness {
     fun within(at: Long, now: Long, maxAge: Long): Boolean =
         at >= 0L && now >= at && now - at <= maxAge
+
+    // Marker observations are historical evidence, not an assertion about the OS foreground now.
+    private val focusKeys = setOf("APP_ENTER", "WINDOW_CHANGE", "HOME_ENTER", "SYSTEM_DECK_OPENED",
+        "SEARCH_OPENED", "APP_UNIVERSE_OPENED")
+    private fun off(marker: RavenMarkerBus.Marker): Boolean =
+        marker.key in setOf("DEVICE", "NIGHT") &&
+            marker.detail.split('|').any { it.equals("screen:off", ignoreCase = true) }
+
+    fun focus(recent: List<RavenMarkerBus.Marker>, now: Long): RavenMarkerBus.Marker? {
+        val latest = recent.asReversed().firstOrNull {
+            within(it.at, now, 30_000L) && (it.key in focusKeys || off(it))
+        }
+        return latest?.takeUnless(::off)
+    }
+
+    /** Count observed distinct package transitions, not duplicate callbacks or initial entry.
+     * A launcher visit, missing package, or screen-off breaks the observed sequence.
+     */
+    fun appSwitches(recent: List<RavenMarkerBus.Marker>, now: Long, maxAge: Long): Int {
+        var previous: String? = null
+        var switches = 0
+        for (marker in recent.filter { within(it.at, now, maxAge) }.distinctBy { it.id }) {
+            if (off(marker) || marker.key in focusKeys && marker.key !in setOf("APP_ENTER", "WINDOW_CHANGE")) {
+                previous = null
+                continue
+            }
+            if (marker.key != "APP_ENTER" && marker.key != "WINDOW_CHANGE") continue
+            val pkg = marker.detail.split('|').filter { it.startsWith("package:") }.singleOrNull()
+                ?.substringAfter(':')?.takeIf { it.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) }
+            if (previous != null && pkg != null && previous != pkg) switches++
+            previous = pkg
+        }
+        return switches
+    }
 
     fun media(sessionAt: Long?, simpleAt: Long?, now: Long): String {
         val session = sessionAt?.takeIf { within(it, now, 600_000L) }
