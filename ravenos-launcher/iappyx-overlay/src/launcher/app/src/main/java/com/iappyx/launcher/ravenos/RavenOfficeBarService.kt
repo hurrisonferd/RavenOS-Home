@@ -180,7 +180,8 @@ class RavenOfficeBarService : Service() {
             val text = RavenCommentaryProvider.accept(request, proposal)
             val stillInstalled = RavenCommentaryProvider.isCurrent(provider)
             settle(if (text != null && stillInstalled) reaction.copy(dialogue = text,
-                dialogueFamily = "LOCAL_MODEL_PROPOSAL",
+                authorNote = if (text.isEmpty()) "" else reaction.authorNote,
+                dialogueFamily = if (text.isEmpty()) "LOCAL_MODEL_SILENCE" else "LOCAL_MODEL_PROPOSAL",
                 updatedAt = System.currentTimeMillis()) else reaction)
         }
         if (!submitted) { settle(reaction); return }
