@@ -135,6 +135,24 @@ jobs:
                   session.close()
                   check(session.history().isEmpty())
               }
+              val replies = mutableListOf<String>()
+              for (owner in RavenLocalChatSession.OWNERS) {
+                  val resident = RavenLocalChatSession(owner)
+                  try {
+                      val p = checkNotNull(resident.begin("Our project is stuck. What's your first move? Answer in your own natural voice, one short sentence."))
+                      val result = provider.run(p.request)
+                      val reply = resident.finish(p, result, provider.id)
+                      println("RESIDENT_CASE=" + owner + " accepted=" + (reply != null) +
+                          " reply=" + org.json.JSONObject.quote(reply ?: ""))
+                      if (reply != null) replies += reply
+                  } finally {
+                      resident.close()
+                  }
+              }
+              println("RESIDENT_TRANSPORT=" + replies.size + "/6")
+              println("RESIDENT_DISTINCT_TEXT=" + replies.map { it.trim().lowercase() }.toSet().size + "/6")
+              check(replies.size == 6) { "Not every resident received an accepted response" }
+              // Distinct strings are evidence for review, not a prosody score.
           }
           KT
           kotlinc "$SRC/RavenIntelligenceProvider.kt" "$SRC/RavenCommentaryContext.kt" \
@@ -166,4 +184,28 @@ jobs:
           PY
           java -cp "$RUNNER_TEMP/instruct.jar:$RUNNER_TEMP/json.jar" com.iappyx.launcher.ravenos.InstructCanaryKt
       - name: Bound claim
-        run: echo "Actual shared Kotlin source on Linux JVM with host org.json; no Android runtime, private memory, device timing or behavioral acceptance."
+        run: echo "Actual shared Kotlin source on Linux JVM with host org.json; review six synthetic resident replies separately. No Android runtime, private memory or device timing acceptance."
+  android-runtime:
+    if: github.ref_name == 'meta-goblin-digital-embodiment-wave1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify Android arm64 upstream distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 90 --max-filesize 150000000 -o android.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b10649/llama-b10649-bin-android-arm64.tar.gz
+          echo '5b652ede4a0eec4bdbe96bb6b1e8e200fcf602169f163838dedb54b06dbdc346  android.tar.gz' | sha256sum -c -
+          mkdir android-runtime
+          tar -xzf android.tar.gz --no-same-owner --no-same-permissions -C android-runtime
+          SERVER="$(find android-runtime -type f -name llama-server -print -quit)"
+          test -n "$SERVER"
+          test -x "$SERVER"
+          readelf -h "$SERVER" | tee elf-header.txt
+          grep -E 'Machine:.*AArch64' elf-header.txt
+          readelf -l "$SERVER" | grep 'Requesting program interpreter'
+          readelf -d "$SERVER" | grep NEEDED || true
+          printf 'ANDROID_RUNTIME_ELF_VERIFIED=%s\n' "$SERVER"
+      - name: Bound claim
+        run: echo "Android ARM64 binary provenance and ELF inspection only. No device execution or installation."
