@@ -18,10 +18,10 @@ internal object RavenLocalCommentary {
     private fun infer(local: RavenLocalIntelligence, request: RavenCommentaryProvider.Request): RavenCommentaryProvider.Proposal? {
         if (!local.isAvailable() || RavenIntelligenceCapability.CHAT !in local.capabilities) return null
         val prompt = "Write one brief, natural resident comment (at most 196 characters). " +
-            "Use only the observed event type; no claims of seeing a screen, reading content, memories or actions. " +
+            "Use only the observed event type and coarse sensor facts at request time; no claims of seeing screen content, reading text, memories or actions. " +
             "Do not add a speaker label, command, or explanation. Silence is acceptable.\n" +
             "Resident: ${request.owner.take(64)}\nEvent type: ${request.event.take(64)}\n" +
-            "Role: ${request.lane.take(64)}\nStyle notes: ${request.notes.take(4).joinToString(" | ") { it.take(160) }}"
+            "Role: ${request.lane.take(64)}\nCoarse sensor facts: ${request.scene.describe()}\nStyle notes: ${request.notes.take(4).joinToString(" | ") { it.take(160) }}"
         val response = local.run(RavenIntelligenceRequest(RavenIntelligenceCapability.CHAT, prompt))
         if (!response.ok || response.provider != local.id) return null
         return RavenCommentaryProvider.Proposal(request.owner, response.text)
