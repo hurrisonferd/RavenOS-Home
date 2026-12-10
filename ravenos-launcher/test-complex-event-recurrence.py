@@ -25,6 +25,7 @@ object RavenMarkerBus {
  data class Marker(val id:String,val key:String,val detail:String,val source:String,val at:Long,val salience:Int=0,val tags:Set<String> = emptySet())
  var events:List<Marker> = emptyList()
  fun recent(context:Context,limit:Int):List<Marker> = events.takeLast(limit)
+ fun admit(context:Context,marker:Marker,now:Long):RavenComplexEventOS.Result = error("Fixture tests analyzeRecent directly; real admission tested separately")
 }
 object RavenScreenWatchService {
  fun isActive(context:Context)=false
