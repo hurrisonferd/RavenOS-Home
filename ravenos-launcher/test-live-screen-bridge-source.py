@@ -94,7 +94,7 @@ print("GOBLIN_VOICE_STATIC_AND_MANIFEST_BOUNDARIES_PASS; Android speech and audi
 
 
 # Explicit local OCR stays within the existing secure, expiring preview.
-read = overlay.split("private fun readScreenPreview(context: Context)", 1)[1].split("private val handler", 1)[0]
+read = overlay.split("private fun readScreenPreview(context: Context)", 1)[1].split("private fun clearInterpretation()", 1)[0]
 clear = overlay.split("private fun clearPreview()", 1)[1].split("private fun detachPreviewWindow", 1)[0]
 assert "RavenGoblinReadOS.readPreview(context, bitmap)" in read
 assert overlay.count("RavenGoblinReadOS.readPreview(") == 1
@@ -109,3 +109,16 @@ assert clear.index('previewStatus?.text = ""') < clear.index("setPreviewSecure(f
 assert "waitingRead = false" in clear
 assert "return active && !service.stopping && service.contentVisible && service.unlocked()" in service
 print("EYE_EXPLICIT_OCR_STATIC_PASS; device OCR and semantic inference untested")
+
+# Wave 18: explicit interpretation and resident isolation are separate from OCR.
+interpret = overlay.split("private fun interpretScreenPreview(context: Context)", 1)[1].split("private val handler", 1)[0]
+remember = overlay.split("private fun remember(", 1)[1].split("private fun renderCurrent(", 1)[0]
+assert "RavenLlamaLocalProvider.run(turn.request)" in interpret
+assert "lastMember?.id != owner" in interpret
+assert "generation != previewGeneration || previewBitmap !== bitmap" in interpret
+assert "previewExcerpt = null" in interpret
+assert "setOnClickListener { interpretScreenPreview(context) }" in overlay
+assert "lastMember?.id != member.id" in remember
+assert remember.index("clearPreview()") < remember.index("lastMember = member")
+assert "clearInterpretation()" in clear and "previewExcerpt = null" in clear
+print("EYE_INTERPRETATION_STATIC_SCOPE_PASS; native lifecycle and loopback trust remain separate")
