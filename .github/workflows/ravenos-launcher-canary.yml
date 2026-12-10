@@ -25,13 +25,15 @@ permissions:
 
 jobs:
   launcher:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/meta-goblin-digital-embodiment-wave1' && contains(github.event.head_commit.message, '[draft APK delivery]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.ref_name == 'meta-goblin-digital-embodiment-wave1' && 20 || 360 }}
-    steps:
+    steps: &launcher_steps
       - name: Checkout with pinned launcher chassis
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          persist-credentials: false
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -235,7 +237,7 @@ jobs:
           printf 'source=%s\n' "$GITHUB_SHA" >> RavenOS-Launcher-CANARY-ONLY.txt
 
       - name: Upload RavenOS Launcher canary APK
-        if: github.ref_name != 'meta-goblin-digital-embodiment-wave1' || (github.event_name == 'workflow_dispatch' && inputs.retain_candidate_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retain disposable APK]'))
+        if: ${{ github.job != 'draft_delivery' && (github.ref_name != 'meta-goblin-digital-embodiment-wave1' || (github.event_name == 'workflow_dispatch' && inputs.retain_candidate_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retain disposable APK]'))) }}
         uses: actions/upload-artifact@v4
         with:
           name: RavenOS-Launcher-CANARY-NOT-UPGRADE-${{ github.sha }}
@@ -247,3 +249,38 @@ jobs:
             RavenOS-Launcher-signing.txt
             RavenOS-Launcher-CANARY-ONLY.txt
             ravenos-launcher/device-canary.sh
+
+      - name: Retain disposable APK in unpublished release draft
+        if: github.job == 'draft_delivery'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/meta-goblin-digital-embodiment-wave1 ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_REPOSITORY" == hurrisonferd/RavenOS-Home ]]
+          sha256sum -c RavenOS-Launcher-debug.sha256
+          tag="goblin-canary-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "HOLD: release coordinate already exists; no overwrite"; exit 1
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "Goblin canary · DO NOT PUBLISH OR INSTALL AS UPGRADE" \
+            --notes "Disposable debug-signed canary from $GITHUB_SHA. Maintainer retrieval only. Not GOLD; no signing continuity or device acceptance. Keep draft unpublished." \
+            RavenOS-Launcher-debug.apk RavenOS-Launcher-debug.sha256 RavenOS-Launcher-badging.txt \
+            RavenOS-Launcher-signing.txt RavenOS-Launcher-CANARY-ONLY.txt
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish,url,assets > "$RUNNER_TEMP/goblin-draft.json"
+          jq -e --arg head "$GITHUB_SHA" '.isDraft == true and .targetCommitish == $head and (.assets | length) == 5' "$RUNNER_TEMP/goblin-draft.json" >/dev/null
+          mkdir "$RUNNER_TEMP/goblin-readback"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern RavenOS-Launcher-debug.apk --dir "$RUNNER_TEMP/goblin-readback"
+          cmp RavenOS-Launcher-debug.apk "$RUNNER_TEMP/goblin-readback/RavenOS-Launcher-debug.apk"
+          jq -r '"DRAFT_APK_READBACK_PASS " + .url' "$RUNNER_TEMP/goblin-draft.json"
+
+  draft_delivery:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/meta-goblin-digital-embodiment-wave1' && contains(github.event.head_commit.message, '[draft APK delivery]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps: *launcher_steps
