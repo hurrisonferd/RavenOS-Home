@@ -7,13 +7,12 @@ import android.content.Context
  *
  * This is deliberately small and local: it remembers recurring app/source/track patterns only long
  * enough to earn callbacks. It does not persist a transcript or arbitrary screen text.
+ * App-return claims use the existing bounded ComplexEventOS evidence, not an independent counter.
  */
 object RavenCallbackMemoryOS {
     data class Callback(val text: String, val family: String)
 
     private val counts = linkedMapOf<String, Int>()
-    private val trackCuts = linkedMapOf<String, Int>()
-    private val appReturns = linkedMapOf<String, Int>()
     private const val MAX_KEYS = 96
 
     @Synchronized
@@ -22,43 +21,19 @@ object RavenCallbackMemoryOS {
         marker: RavenMarkerBus.Marker,
         complex: RavenComplexEventOS.Result,
     ): Callback {
-        val scene = RavenPhoneSceneOS.snapshot(context, marker.at)
-        val identity = identity(marker)
-        val key = "${marker.key}|$identity"
-        val count = bump(counts, key)
-
-        if ((marker.key == "APP_ENTER" || marker.key == "HOME_ENTER") && scene.mediaHot && !scene.mediaTitle.isNullOrBlank()) {
-            val track = scene.mediaTitle.take(56)
-            val cuts = bump(trackCuts, track.lowercase())
-            if (cuts in setOf(3, 5, 8, 13)) {
-                return Callback(
-                    text = when (cuts) {
-                        3 -> "“$track” has survived three foreground changes already."
-                        5 -> "“$track” has survived five scene cuts. It lives here now."
-                        8 -> "Eight foreground changes later, “$track” is apparently load-bearing."
-                        else -> "“$track” survived $cuts foreground changes. Soundtrack tenure achieved."
-                    },
-                    family = "CALLBACK_TRACK_SURVIVAL",
-                )
-            }
-        }
-
+        if (complex.occurrence <= 0 || "BOUNDARY" in marker.tags) return Callback("", "")
         if (marker.key == "APP_ENTER") {
-            val app = scene.activeApp?.take(48)
-            if (!app.isNullOrBlank()) {
-                val returns = bump(appReturns, app.lowercase())
-                if (returns in setOf(3, 5, 8)) {
-                    return Callback(
-                        text = when (returns) {
-                            3 -> "$app again. Third visit this session."
-                            5 -> "$app visit #5. We may as well leave a toothbrush."
-                            else -> "$app has taken foreground $returns times this session. It has seniority now."
-                        },
-                        family = "CALLBACK_APP_RETURN",
-                    )
-                }
-            }
+            val visits = complex.occurrence
+            if ("RETURN_LOOP" !in complex.tags || visits !in setOf(3, 5, 8)) return Callback("", "")
+            val pkg = marker.detail.split('|').filter { it.startsWith("package:") }.singleOrNull()
+                ?.substringAfter(':')?.takeIf { it.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) }
+                ?: return Callback("", "")
+            val app = pkg.substringAfterLast('.').take(48)
+            return Callback("$app again: $visits reported visits in the recent marker window.", "CALLBACK_APP_RETURN")
         }
+        // Player metadata alone cannot establish uninterrupted playback across foreground changes.
+        val key = "${marker.source}|${marker.key}|${identity(marker)}"
+        val count = bump(counts, key)
 
         if (count in setOf(3, 5, 8, 13, 21) && complex.occurrence >= count) {
             val noun = when {
@@ -88,8 +63,6 @@ object RavenCallbackMemoryOS {
     @Synchronized
     fun clear() {
         counts.clear()
-        trackCuts.clear()
-        appReturns.clear()
     }
 
     private fun identity(marker: RavenMarkerBus.Marker): String {
