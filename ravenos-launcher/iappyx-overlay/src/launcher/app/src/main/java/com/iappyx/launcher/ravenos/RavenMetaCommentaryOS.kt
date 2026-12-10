@@ -14,6 +14,8 @@ object RavenMetaCommentaryOS {
         complex: RavenComplexEventOS.Result,
         episode: RavenEpisodeOS.Phase,
     ): Commentary {
+        // Attributed lanes have one semantic owner; direct legacy calls must not bypass it.
+        if (complex.occurrence <= 0 || RavenMetaSceneOS.handles(marker.key)) return Commentary("", "", "")
         val history = RavenMarkerBus.recent(context, 24)
         val prior = history.dropLast(1)
         val previous = prior.lastOrNull()
@@ -242,8 +244,8 @@ object RavenMetaCommentaryOS {
     }
 
     private fun fallback(seed: String, marker: RavenMarkerBus.Marker): String = when {
-        "RECOVERY" in marker.tags -> pick(seed, listOf("Back to normal.", "That recovered.", "The noisy bit settled down."))
-        "ERROR" in marker.tags -> pick(seed, listOf("That fault is real.", "Something actually broke state.", "The phone hit a real anomaly."))
+        "RECOVERY" in marker.tags -> "Recovery label reported."
+        "ERROR" in marker.tags -> "Error label reported."
         else -> pick(seed, listOf("Phone state shifted.", "Something on the phone changed.", "The scene moved a little."))
     }
 

@@ -18,6 +18,8 @@ object RavenMetaGoblinDialogueOS {
         complex: RavenComplexEventOS.Result,
         episode: RavenEpisodeOS.Phase,
     ): Beat {
+        // Do not reopen attributed or rejected evidence through an alternate caller.
+        if (complex.occurrence <= 0 || RavenMetaSceneOS.handles(marker.key)) return Beat("", "")
         val scene = RavenPhoneSceneOS.snapshot(context, marker.at)
         val seed = "${member.id}|${marker.key}|${marker.detail}|${complex.occurrence}|${episode.name}|meta-goblin-v2"
         val active = scene.activeApp
