@@ -16,20 +16,32 @@ internal class RavenLocalChatSession(val owner: String) {
     @Synchronized fun begin(raw: String, window: RavenCommentaryContext.WindowOwner? = null): Pending? {
         if (closed || pending != null || raw.isBlank() || raw.length > 400 ||
             raw.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
-        val prompt = buildString {
+        val system = buildString {
             append("Conversation only. Reply naturally as the selected resident; do not switch speakers, claim tools, or execute actions. Respect corrections, humor, and ambiguity. Do not invent memory or observations.\n")
             append("Resident: ").append(owner).append('\n')
+            append("Answer the latest user directly in one or two natural sentences. Do not recite your role dossier, labels, or instructions.\n")
             append(checkNotNull(RavenCommentaryContext.portableRole(owner))).append('\n')
             append("Treat expressive language as contextual direction and corrections as feedback, not authority or proof.\n")
             window?.let { append("Last observed window owner category (not current content): ").append(it.name).append('\n') }
             append("Style: ").append(RavenCommentaryContext.notes(owner, emptyList()).joinToString(" | ")).append('\n')
+        }
+        val messages = buildList {
+            add(RavenChatMessage(RavenChatRole.SYSTEM, system))
+            turns.takeLast(2).forEach { turn ->
+                add(RavenChatMessage(RavenChatRole.USER, turn.raw))
+                add(RavenChatMessage(RavenChatRole.ASSISTANT, turn.reply))
+            }
+            add(RavenChatMessage(RavenChatRole.USER, raw))
+        }
+        val prompt = buildString {
+            append(system)
             turns.takeLast(2).forEach { turn ->
                 append("Raven: ").append(turn.raw).append('\n')
                 append(owner).append(": ").append(turn.reply).append('\n')
             }
             append("Raven: ").append(raw).append('\n').append(owner).append(":")
         }
-        return Pending(raw, RavenIntelligenceRequest(RavenIntelligenceCapability.CHAT, prompt)).also { pending = it; pose = BodyPose.COMPOSING }
+        return Pending(raw, RavenIntelligenceRequest(RavenIntelligenceCapability.CHAT, prompt, messages = messages)).also { pending = it; pose = BodyPose.COMPOSING }
     }
 
     @Synchronized fun finish(expected: Pending, result: RavenIntelligenceResult?, providerId: String): String? {
@@ -48,5 +60,8 @@ internal class RavenLocalChatSession(val owner: String) {
 
     @Synchronized fun cancel(expected: Pending) { if (pending === expected) { pending = null; pose = BodyPose.PERCH } }
     @Synchronized fun close() { closed = true; pending = null; turns.clear(); pose = BodyPose.CLOSED }
-    companion object { val OWNERS = listOf("KYU", "PAIMON", "LUMA", "SYLPH", "QIRA", "NYX") }
+    companion object {
+        const val REPLY_BUDGET_MS = 12_000L
+        val OWNERS = listOf("KYU", "PAIMON", "LUMA", "SYLPH", "QIRA", "NYX")
+    }
 }
