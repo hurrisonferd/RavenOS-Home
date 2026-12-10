@@ -10,6 +10,15 @@ import android.content.Context
 object RavenMetaSceneOS {
     data class Beat(val text: String, val family: String)
 
+    internal enum class Kind { APP, WINDOW, HOME, MEDIA, MEDIA_FLAG, MOTION, EYE_STATE, OCR_STATUS, NOTIFICATION }
+    internal data class Fact(val kind: Kind, val label: String? = null, val state: String? = null,
+        val title: String? = null, val artist: String? = null, val count: Int = 0, val visits: Int = 0)
+
+    /** These lanes must not fall back to cross-sensor narrative or legacy stingers. */
+    internal fun handles(key: String): Boolean = key in setOf("APP_ENTER", "WINDOW_CHANGE", "HOME_ENTER",
+        "MEDIA_SESSION", "MEDIA_ACTIVE", "MEDIA_IDLE", "SCREEN_VISUAL", "SCREEN_TEXT",
+        "NOTIFICATION_POSTED", "NOTIFICATION_REMOVED")
+
     fun compose(
         context: Context,
         member: RavenOfficeMember,
@@ -17,70 +26,76 @@ object RavenMetaSceneOS {
         complex: RavenComplexEventOS.Result,
         callback: RavenCallbackMemoryOS.Callback,
     ): Beat {
-        val scene = RavenPhoneSceneOS.snapshot(context, marker.at)
-        val reading = RavenGoblinReadOS.latest(context, marker.at)
-        val app = scene.activeApp?.take(48)
-        val track = scene.mediaTitle?.take(48)
-        val text = field(marker.detail, "text")?.take(150)
-            ?: reading?.takeIf { kotlin.math.abs(marker.at - it.capturedAt) <= 6_000L }?.text?.take(150)
-        val seed = "${member.id}|${marker.key}|${marker.detail}|${complex.occurrence}|scene-v1"
+        if (complex.occurrence <= 0) return Beat("", "")
+        if (!handles(marker.key)) return Beat(callback.text, callback.family)
+        val fact = observe(marker, complex) ?: return Beat("", "")
+        return realize(fact, member.id)
+    }
 
-        if (callback.text.isNotBlank()) return Beat(callback.text, callback.family)
-
-        if (marker.key == "MEDIA_SESSION" && scene.mediaHot) {
-            namedMediaBeat(marker.detail, marker.tags, member.id)?.let { return it }
+    /** Only current marker fields and admitted bounded counts are used. No scene joins or OCR reads. */
+    internal fun observe(marker: RavenMarkerBus.Marker, complex: RavenComplexEventOS.Result): Fact? {
+        if (complex.occurrence <= 0 || "BOUNDARY" in marker.tags || marker.detail.length > 520) return null
+        if (marker.detail.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return null
+        fun field(key: String): String? = marker.detail.split('|').map { it.trim() }
+            .filter { it.substringBefore(':').equals(key, true) && ':' in it }.singleOrNull()
+            ?.substringAfter(':')?.trim()?.takeIf { it.isNotBlank() }
+        fun pkg(): String? = field("package")?.takeIf { it.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) }
+        return when (marker.key) {
+            "APP_ENTER" -> pkg()?.let { Fact(Kind.APP, label = it, count = complex.recentSwitches.coerceIn(0, 63),
+                visits = if ("RETURN_LOOP" in complex.tags && complex.occurrence in 3..64) complex.occurrence else 0) }
+            "WINDOW_CHANGE" -> Fact(Kind.WINDOW, label = pkg())
+            "HOME_ENTER" -> Fact(Kind.HOME)
+            "MEDIA_SESSION" -> {
+                val state = field("state")?.uppercase(java.util.Locale.ROOT)
+                if (state !in setOf("PLAYING", "PAUSED", "BUFFERING", "CONNECTING", "STOPPED", "NONE", "SKIP_NEXT", "SKIP_PREVIOUS")) null
+                else if (state == "PLAYING" && "MEDIA_STOP" in marker.tags) null
+                else Fact(Kind.MEDIA, state = state, title = field("title")?.takeIf { it.length <= 72 },
+                    artist = field("artist")?.takeIf { it.length <= 48 })
+            }
+            "MEDIA_ACTIVE", "MEDIA_IDLE" -> Fact(Kind.MEDIA_FLAG, state = if (marker.key == "MEDIA_ACTIVE") "active" else "idle")
+            "SCREEN_VISUAL" -> {
+                val state = field("state")
+                val motion = field("motion")?.toIntOrNull()?.takeIf { it in 0..100 }
+                when {
+                    state == "armed" -> Fact(Kind.EYE_STATE, state = "armed")
+                    state?.startsWith("stopped") == true -> Fact(Kind.EYE_STATE, state = "stopped")
+                    motion != null -> Fact(Kind.MOTION, count = motion)
+                    else -> null
+                }
+            }
+            "SCREEN_TEXT" -> if (field("state") == "ocr_unavailable") Fact(Kind.OCR_STATUS, state = "unavailable") else null
+            "NOTIFICATION_POSTED", "NOTIFICATION_REMOVED" -> Fact(Kind.NOTIFICATION, label = pkg(),
+                state = if (marker.key == "NOTIFICATION_POSTED") "posted" else "removed")
+            else -> null
         }
+    }
 
-        val options = when {
-            marker.key == "SCREEN_TEXT" && !text.isNullOrBlank() && !app.isNullOrBlank() -> listOf(
-                "$app is visibly showing “${focus(text)}”.",
-                "Goblin Read caught “${focus(text)}” on $app.",
-                "$app put “${focus(text)}” right on the glass.",
-                "The screen actually says “${focus(text)}” inside $app.",
-            )
-
-            marker.key == "SCREEN_TEXT" && !text.isNullOrBlank() -> listOf(
-                "Goblin Read caught “${focus(text)}”.",
-                "Visible text says “${focus(text)}”.",
-                "The glass currently says “${focus(text)}”.",
-            )
-
-            marker.key == "SCREEN_TEXT" && marker.detail.contains("suppressed_sensitive", true) -> listOf(
-                "Goblin Read hit a sensitive-looking surface and shut its mouth.",
-                "Text vision saw credential-shaped territory and politely looked away.",
-                "Sensitive-looking text detected. Goblin Read redacted itself.",
-            )
-
-            marker.key == "SCREEN_TEXT" && marker.detail.contains("ocr_unavailable", true) -> listOf(
-                "Goblin Read couldn't get a text pass on that frame.",
-                "Pixels arrived; text recognition did not.",
-            )
-
-            marker.key == "SCREEN_VISUAL" && !app.isNullOrBlank() && scene.mediaHot && !track.isNullOrBlank() && (field(marker.detail, "motion")?.toIntOrNull() ?: 0) >= 45 -> listOf(
-                "$app visually hard-cut while “$track” kept scoring the scene.",
-                "Big pixel change in $app; “$track” survived untouched.",
-                "$app changed what it was showing. “$track” refused to leave the soundtrack department.",
-            )
-
-            marker.key == "APP_ENTER" && scene.notificationBurst >= 3 && scene.mediaHot && !track.isNullOrBlank() && !app.isNullOrBlank() -> listOf(
-                "$app took foreground under “$track” while ${scene.notificationBurst} pings rattled the tray.",
-                "$app has the screen, “$track” has audio, and the notification tray has apparently unionized.",
-            )
-
-            marker.key == "WINDOW_CHANGE" && !app.isNullOrBlank() && !text.isNullOrBlank() -> listOf(
-                "$app changed internal screens; the visible text now includes “${focus(text)}”.",
-                "Same app, new room: “${focus(text)}” is on the glass now.",
-            )
-
-            scene.recentSwitches >= 6 && scene.mediaHot && !track.isNullOrBlank() && !app.isNullOrBlank() -> listOf(
-                "$app is foreground after ${scene.recentSwitches} recent switches. “$track” somehow survived all of it.",
-                "Six-plus context cuts, one soundtrack: “$track” is carrying this entire phone session.",
-            )
-
-            else -> emptyList()
+    /** Preserve the same attributed factual sentence across member expression. */
+    internal fun realize(fact: Fact, owner: String): Beat {
+        val base = when (fact.kind) {
+            Kind.APP -> buildString {
+                append("App-entry report: ").append(fact.label).append('.')
+                if (fact.count > 0) append(" ${fact.count} reported transitions in 15 seconds.")
+                if (fact.visits > 0) append(" ${fact.visits} reported visits in the marker window.")
+            }
+            Kind.WINDOW -> "Window-change report" + (fact.label?.let { " for $it" } ?: "") + "."
+            Kind.HOME -> "Launcher-home entry reported."
+            Kind.MEDIA -> "Player reports ${fact.state?.lowercase(java.util.Locale.ROOT)}" +
+                (fact.title?.let { " for “$it”" + (fact.artist?.let { artist -> " (artist field: “$artist”)" } ?: "") } ?: "") + "."
+            Kind.MEDIA_FLAG -> "Media activity reported ${fact.state}."
+            Kind.MOTION -> "Goblin Eye reports ${fact.count}% sampled motion."
+            Kind.EYE_STATE -> "Goblin Eye reports ${fact.state}."
+            Kind.OCR_STATUS -> "Text recognition reported unavailable."
+            Kind.NOTIFICATION -> "Notification ${fact.state} reported" + (fact.label?.let { " by $it" } ?: "") + "."
         }
-
-        return if (options.isEmpty()) Beat("", "") else Beat(pick(seed, options), "META_SCENE_FUSED")
+        val expression = if (fact.kind == Kind.APP && fact.count >= 4) when (owner) {
+            "KYU" -> " Clipboard cardio! ♡"
+            "PAIMON" -> " Worth examining that pattern."
+            "ATOM" -> " Dad, maybe an optimization opportunity!"
+            "NYX" -> " A little orbit. I'll keep quiet."
+            else -> ""
+        } else ""
+        return Beat(base + expression, "META_ATTRIBUTED_${fact.kind.name}")
     }
 
     internal fun namedMediaBeat(detail: String, tags: Set<String>, owner: String): Beat? {
@@ -100,23 +115,4 @@ object RavenMetaSceneOS {
         return Beat("Your player says $item is playing! ♡", "META_MEDIA_NAMED")
     }
 
-    private fun focus(text: String): String {
-        val clean = text.replace(Regex("\\s+"), " ").trim()
-        val first = clean.split(" · ").firstOrNull { it.length >= 3 } ?: clean
-        return first.take(72).trim().trimEnd('.', ',', ':', ';')
-    }
-
-    private fun field(detail: String, name: String): String? =
-        Regex("(?:^|\\|)${Regex.escape(name)}:([^|]*)")
-            .find(detail)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
-
-    private fun pick(seed: String, options: List<String>): String {
-        if (options.size <= 1) return options.firstOrNull().orEmpty()
-        var hash = 0x811C9DC5.toInt()
-        for (c in seed) {
-            hash = hash xor c.code
-            hash *= 16777619
-        }
-        return options[(hash and Int.MAX_VALUE) % options.size]
-    }
 }
