@@ -53,6 +53,11 @@ object RavenGoblinVisionOverlay {
     private var previewStatus: TextView? = null
     private var previewReadView: Button? = null
     private var waitingRead = false
+    private var previewInterpretView: Button? = null
+    private var previewExcerpt: String? = null
+    private var interpretationWorker: RavenCommentaryWorker<RavenLocalChatSession.Pending, RavenIntelligenceResult>? = null
+    private var interpretationSession: RavenLocalChatSession? = null
+    private var interpretationTimeout: Runnable? = null
     private var cancelView: Button? = null
     private var previewBitmap: Bitmap? = null
     private var previewMessage: String = ""
@@ -96,6 +101,8 @@ object RavenGoblinVisionOverlay {
         expiry = null
         waitingPreview = false
         waitingRead = false
+        clearInterpretation()
+        previewExcerpt = null
         previewStatus?.text = ""
         previewView?.setImageDrawable(null)
         previewBitmap?.recycle()
@@ -127,6 +134,7 @@ object RavenGoblinVisionOverlay {
         previewView = null
         previewStatus = null
         previewReadView = null
+        previewInterpretView = null
         cancelView = null
         lp = null
         wm = null
@@ -176,6 +184,8 @@ object RavenGoblinVisionOverlay {
         if (waitingRead || waitingPreview || mode != Mode.COMMENT ||
             !RavenGoblinReadOS.isEnabled(context) || !RavenScreenWatchService.canReadPreview() ||
             !setPreviewSecure(true)) return
+        clearInterpretation()
+        previewExcerpt = null
         val generation = previewGeneration
         waitingRead = true
         previewMessage = "Reading this snapshot locally… Nothing sent."
@@ -191,10 +201,76 @@ object RavenGoblinVisionOverlay {
                     return@post
                 }
                 val text = raw.filter { !it.isISOControl() || it == '\n' || it == '\t' }.take(600).trim()
+                previewExcerpt = text.take(RavenLocalChatSession.EYE_EXCERPT_LIMIT).takeIf { it.isNotBlank() }
                 previewMessage = if (text.isBlank()) "No readable text found in this snapshot. Nothing sent."
-                    else "Local OCR · unverified extracted text · nothing sent:\n$text"
+                    else "Local OCR · first ${RavenLocalChatSession.EYE_EXCERPT_LIMIT} characters eligible for explicit local interpretation · nothing sent:\n${previewExcerpt.orEmpty()}"+
+                        (if (text.length > RavenLocalChatSession.EYE_EXCERPT_LIMIT) "\n[additional text omitted]" else "")
                 renderCurrent(context)
             }
+        }
+    }
+
+    private fun clearInterpretation() {
+        interpretationTimeout?.let(handler::removeCallbacks)
+        interpretationTimeout = null
+        interpretationWorker?.close()
+        interpretationWorker = null
+        interpretationSession?.close()
+        interpretationSession = null
+    }
+
+    /** An explicit tap submits only the displayed excerpt to the same loopback chat provider.
+     * No Office dispatch, tools, shared history or automatic retry.
+     */
+    private fun interpretScreenPreview(context: Context) {
+        val excerpt = previewExcerpt ?: return
+        val bitmap = previewBitmap ?: return
+        val owner = lastMember?.id ?: return
+        if (owner !in RavenLocalChatSession.OWNERS || waitingRead || waitingPreview ||
+            interpretationWorker != null || mode != Mode.COMMENT ||
+            !RavenGoblinReadOS.isEnabled(context) || !RavenScreenWatchService.canReadPreview() ||
+            !setPreviewSecure(true)) return
+        val generation = previewGeneration
+        val session = RavenLocalChatSession(owner)
+        val pending = session.beginEyeInterpretation(excerpt) ?: run { session.close(); return }
+        val worker = RavenCommentaryWorker<RavenLocalChatSession.Pending, RavenIntelligenceResult>(
+            java.util.concurrent.Executor { handler.post(it) }, { android.os.SystemClock.elapsedRealtime() })
+        interpretationSession = session
+        interpretationWorker = worker
+        previewExcerpt = null // one explicit submission per displayed OCR result
+        previewMessage = "Interpreting selected text on loopback 127.0.0.1:9931 · $owner"
+        renderCurrent(context)
+        if (interpretationWorker !== worker || previewBitmap !== bitmap) return
+        val submitted = worker.submit(pending, RavenLocalChatSession.REPLY_BUDGET_MS, { turn ->
+            RavenLlamaLocalProvider.run(turn.request)
+        }) { result ->
+            if (interpretationWorker !== worker || generation != previewGeneration || previewBitmap !== bitmap) return@submit
+            if (root == null || mode != Mode.COMMENT || lastMember?.id != owner ||
+                !RavenGoblinReadOS.isEnabled(context) || !RavenScreenWatchService.canReadPreview() ||
+                !setPreviewSecure(true)) {
+                clearScreenPreview(context)
+                return@submit
+            }
+            val reply = session.finish(pending, result, RavenLlamaLocalProvider.id)
+            clearInterpretation()
+            previewMessage = if (reply == null) "Local interpretation unavailable."
+                else "$owner · model interpretation, not verified fact:\n$reply"
+            renderCurrent(context)
+        }
+        if (!submitted) {
+            clearInterpretation()
+            previewMessage = "Local interpretation unavailable."
+            renderCurrent(context)
+        } else {
+            val timeout = Runnable {
+                if (interpretationWorker === worker) {
+                    clearInterpretation()
+                    previewMessage = "Local interpretation timed out."
+                    renderCurrent(context)
+                }
+            }
+            interpretationTimeout = timeout
+            if (!handler.postDelayed(timeout, RavenLocalChatSession.REPLY_BUDGET_MS)) timeout.run()
         }
     }
 
@@ -419,7 +495,12 @@ object RavenGoblinVisionOverlay {
         previewReadView?.apply {
             visibility = if (comment && previewBitmap != null && RavenGoblinReadOS.isEnabled(context) &&
                 RavenScreenWatchService.canReadPreview()) View.VISIBLE else View.GONE
-            isEnabled = !waitingRead
+            isEnabled = !waitingRead && interpretationWorker == null
+        }
+        previewInterpretView?.apply {
+            visibility = if (comment && previewExcerpt != null && lastMember?.id in RavenLocalChatSession.OWNERS &&
+                RavenGoblinReadOS.isEnabled(context) && RavenScreenWatchService.canReadPreview()) View.VISIBLE else View.GONE
+            isEnabled = !waitingRead && interpretationWorker == null
         }
         cancelView?.visibility = if (comment && (waitingPreview || previewBitmap != null || previewMessage.isNotBlank())) View.VISIBLE else View.GONE
 
@@ -585,6 +666,11 @@ object RavenGoblinVisionOverlay {
             text = "Read preview locally"
             isAllCaps = false
             setOnClickListener { readScreenPreview(context) }
+        }.also(box::addView)
+        previewInterpretView = Button(context).apply {
+            text = "Send shown OCR to local server (may log text)"
+            isAllCaps = false
+            setOnClickListener { interpretScreenPreview(context) }
         }.also(box::addView)
         cancelView = Button(context).apply {
             text = "Discard preview"
