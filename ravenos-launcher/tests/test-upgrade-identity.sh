@@ -32,3 +32,61 @@ trial pass com.ravenos.launcher 00011
 trial fail com.ravenos.launcher 00010
 trial fail com.ravenos.launcher 12345678901
 printf 'UPGRADE_IDENTITY: %s/%s PASS\n' "$N" "$N"
+
+# Full installed-only entrypoint: all device and signing commands are synthetic.
+CANARY="$(dirname "$0")/../device-canary.sh"
+mkdir "$WORK/bin"
+export MOCK_LOG="$WORK/adb.log" MOCK_INSTALLED="$WORK/installed" MOCK_MODE=ok
+export APKSIGNER="$WORK/bin/apksigner" AAPT
+cat > "$WORK/bin/adb" <<'SH'
+#!/usr/bin/env bash
+set -eu
+printf '%s\n' "$*" >> "$MOCK_LOG"
+case "$*" in
+  get-state) if [[ "$MOCK_MODE" == disconnected ]]; then exit 1; fi; echo device ;;
+  get-serialno) echo synthetic-device ;;
+  'shell pm path com.ravenos.launcher')
+    echo package:/synthetic/base.apk
+    if [[ "$MOCK_MODE" == split ]]; then echo package:/synthetic/split.apk; fi ;;
+  'pull /synthetic/base.apk '*) cp "$MOCK_INSTALLED" "$3" ;;
+  *) echo 'Unexpected adb action' >&2; exit 97 ;;
+esac
+SH
+cat > "$APKSIGNER" <<'SH'
+#!/usr/bin/env bash
+set -eu
+[[ "$1 $2 $3" == 'verify --verbose --print-certs' && -s "$4" ]] || exit 1
+if [[ "$MOCK_MODE" != nocert ]]; then
+  printf 'V2 Signer: certificate SHA-256 digest: %064d\n' 1
+fi
+SH
+chmod +x "$WORK/bin/adb" "$APKSIGNER"
+export PATH="$WORK/bin:$PATH"
+N=0
+installed_trial() {
+  local expected=$1 mode=$2
+  shift 2
+  export MOCK_MODE="$mode"
+  : > "$MOCK_LOG"
+  local rc=0
+  bash "$CANARY" "$@" >"$WORK/result" 2>&1 || rc=$?
+  [[ "$rc" == "$expected" ]] || { cat "$WORK/result"; exit 1; }
+  ! grep -E '(^| )(install|uninstall|clear|push)( |$)' "$MOCK_LOG"
+  if [[ "$expected" == 0 ]]; then
+    grep -Fq 'INSTALLED_ONLY: no install, signing, or launcher data mutation performed' "$WORK/result"
+    grep -Fq 'installed APK SHA-256:' "$WORK/result"
+    ! grep -Fq 'candidate certificate' "$WORK/result"
+  else
+    ! grep -Fq 'INSTALLED_ONLY:' "$WORK/result"
+  fi
+  N=$((N+1))
+}
+installed_trial 0 ok --installed-only
+installed_trial 2 disconnected --installed-only
+installed_trial 2 split --installed-only
+installed_trial 2 nocert --installed-only
+installed_trial 2 ok --installed-only --install
+report com.other.app 10 > "$WORK/installed"
+installed_trial 2 ok --installed-only
+report com.ravenos.launcher 10 > "$WORK/installed"
+printf 'INSTALLED_ONLY_FIXTURE: %s/%s PASS\n' "$N" "$N"
