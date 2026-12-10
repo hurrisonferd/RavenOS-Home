@@ -2,7 +2,8 @@ package com.iappyx.launcher.ravenos
 
 /** Local provider seam. No installed provider means the existing deterministic path. */
 internal object RavenCommentaryProvider {
-    data class Request(val owner: String, val event: String, val lane: String, val notes: List<String>)
+    data class Request(val owner: String, val event: String, val lane: String, val notes: List<String>,
+        val scene: RavenCommentaryContext.Scene = RavenCommentaryContext.Scene())
     data class Proposal(val owner: String, val dialogue: String?)
     fun interface LocalModel { fun infer(request: Request): Proposal? }
 
