@@ -141,6 +141,16 @@ Execution recovery observations:
 
 Fresh host replay exited 0: 27 scene + 17 worker + 22 provider + 28 local commentary + 55 chat + 18 portraits + 12 original-byte/tamper checks = 179/179, using the original pack. Existing nine staging checks remain the previous executed baseline; current ZIP --check independently verified six originals. The Git binary patch application is a separate six-asset acceptance. Android compile, actual model inference, physical runtime and remote PNG staging remain HOLD. No spend, new signing key or GOLD modification.
 
+### Wave 14: Goblin Voice / Eye convergence and upgrade preflight (2026-12-10)
+
+Resume 5485a1bd91f00fddca044d3229ed1fb117146643; protected GOLD b5adfacb4bbfedf9509902d841d0c8ef65f35bc1. No merge, release, new signing key, provider call, microphone activation or device installation. Goblin Voice is a foreground local pilot inside the existing ChatOS dialog, not continuous duplex or ambient capture. Existing owner-bound role packets, Faeryware pose, and local provider are reused. Eye context is optional coarse motion only; no image content or automatic carry-forward. Six pitch/rate profiles are provisional, not independent canonical voice models.
+
+Fresh local Kotlin/JVM acceptance: 27/27 original gate assertions re-executed; expanded exact-source suite 74/74 (47 additional assertions including 42 six-resident path checks and five motion classifications). Verified source Git blobs: gate d50cb85f13558e024320afa2e5fa56435b364aaf, session c84b50390935165a8b50ffd15216d33814eb6a62, context fbd05be0402816dd20ba61d630a8a353a0053b0f, provider contract 72ef6b60dffda18af9adc18ef8040257e78d693b, expanded test ae80d3ec98365a4e1543ebba1ba457079bbf3ccb. Synthetic recognition/model output; no hardware or inference execution.
+
+Device canary now requires aapt package identity and strictly higher versionCode, denies split installs without a complete recovery path, and does not wait indefinitely for an attached device. Pure extracted upgrade helper passed 9/9 mocked badging cases; exact committed fixture b4ca01bb7676dbebfba8817d8f7bd4c6f91d2688. Full adb lifecycle untested. Existing certificate and exact backup gates retained. Host runner now includes the expanded voice fixture and upgrade fixture; full suite not rerun this wave.
+
+Historical workflow jobs inspected: 48464973786 native Kotlin compile, APK assembly, package and signing checks succeeded; artifact upload skipped and artifact list empty. 48464973886 and 48480743912 successful host inference jobs; latter Android ARM64 upstream distribution verified, not physical inference. Current host has Kotlin/JVM but no located Android SDK, Gradle, ADB, GGUF or llama-server. No new private-repo CI run requested: current free allowance not proven; skip-ci commits. Native current APK build, actual signer comparison, model behavior, screen semantics, playback, microphone lifecycle and Galaxy embodiment remain HOLD. Existing owner-authorized local inference pilot remains the candidate route. No BasicDeploy retries, no private continuity or extra spending initiated.
+
 ## Existing inherited HOUSE features
 
 The branch inherits the green Faeryware HOUSE proof:
