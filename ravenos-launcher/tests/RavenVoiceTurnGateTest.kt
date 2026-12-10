@@ -41,5 +41,32 @@ fun main() {
     g.close(); g.setSpeech(true)
     ok(!g.canSpeak("hi",true))
     ok(g.start(true,true,true)==null)
-    println("GOBLIN_VOICE_TURN_GATE: $n/$n PASS")
+    // Exercise the actual shared ChatOS session and coarse Eye projection, with synthetic audio results.
+    val gate = RavenVoiceTurnGate()
+    gate.setSpeech(true)
+    val context = RavenCommentaryContext
+    ok(context.fromSensors(false, null, 100).motion == null)
+    ok(context.fromSensors(true, null, 101).motion == null)
+    ok(context.fromSensors(true, null, 0).motion == RavenCommentaryContext.Motion.STILL)
+    ok(context.fromSensors(true, null, 17).motion == RavenCommentaryContext.Motion.LOW)
+    ok(context.fromSensors(true, null, 18).motion == RavenCommentaryContext.Motion.HIGH)
+    for (owner in RavenLocalChatSession.OWNERS) {
+        val session = RavenLocalChatSession(owner)
+        val ticket = checkNotNull(gate.start(true, true, true))
+        val draft = checkNotNull(gate.accept(ticket, "What changed?", true, true))
+        ok(session.history().isEmpty() && session.bodyPose() == RavenLocalChatSession.BodyPose.PERCH)
+        val turn = checkNotNull(session.begin(draft, eyeMotion = context.fromSensors(true, null, 18).motion))
+        ok(turn.request.validChatMessages() && turn.request.messages.last().text == draft)
+        ok(turn.request.messages.first().text.contains("Resident: $owner") &&
+            turn.request.messages.first().text.contains("Last fresh Goblin Eye motion category (not image or content): HIGH"))
+        ok(turn.request.context.isEmpty() && session.history().isEmpty())
+        val reply = checkNotNull(session.finish(turn, RavenIntelligenceResult(true, "A change in motion.", "fixture"), "fixture"))
+        ok(gate.canSpeak(reply, true) && session.bodyPose() == RavenLocalChatSession.BodyPose.SIGNAL)
+        val next = checkNotNull(session.begin("Continue"))
+        ok(!next.request.messages.first().text.contains("Last fresh Goblin Eye motion category"))
+        session.cancel(next)
+        session.close()
+        ok(session.history().isEmpty() && session.bodyPose() == RavenLocalChatSession.BodyPose.CLOSED)
+    }
+    println("GOBLIN_VOICE_AND_EYE: $n/$n PASS; synthetic recognition and model reply")
 }
