@@ -80,10 +80,8 @@ jobs:
           mkdir llama-instruct
           tar -xzf llama.tar.gz --no-same-owner --no-same-permissions -C llama-instruct
           curl --fail --location --proto '=https' --proto-redir '=https' --max-time 30 --max-filesize 200000 -o json.jar https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar
-          curl --fail --location --proto '=https' --proto-redir '=https' --max-time 30 --max-filesize 1024 -o json.sha256 https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar.sha256
-          JSON_HASH="$(tr -d '\r\n' < json.sha256)"
-          [[ "$JSON_HASH" =~ ^[0-9a-fA-F]{64}$ ]]
-          echo "$JSON_HASH  json.jar" | sha256sum -c -
+          # SHA-256 pinned in AOSP platform/tools/idea lib/MODULE.bazel at 7af791590659831aec3ced10c6a7369317f391dd.
+          echo '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  json.jar' | sha256sum -c -
       - name: Compile actual Kotlin provider and session against host JSON
         shell: bash
         run: |
