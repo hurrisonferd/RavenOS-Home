@@ -361,6 +361,11 @@ object RavenGoblinVisionOverlay {
         detail: String,
         hauntMode: RavenHauntMode,
     ) {
+        // A preview and its one-shot interpretation belong to the resident that opened it.
+        if (lastMember?.id != member.id && (waitingPreview || waitingRead || previewBitmap != null ||
+                previewMessage.isNotBlank() || previewExcerpt != null || interpretationWorker != null)) {
+            clearPreview()
+        }
         appContext = context.applicationContext
         lastMember = member
         lastOwnerLine = ownerLine
