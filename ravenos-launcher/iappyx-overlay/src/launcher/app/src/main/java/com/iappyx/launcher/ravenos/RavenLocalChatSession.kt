@@ -98,8 +98,10 @@ internal class RavenLocalChatSession(val owner: String) {
         }
     }
     private var mediaSubject: List<String>? = null
+    private var mediaSubjectAt: Long? = null
     @Synchronized fun clearMediaContext() {
         mediaSubject = null
+        mediaSubjectAt = null
         turns.removeAll { it.localOnly }
     }
 
@@ -113,11 +115,13 @@ internal class RavenLocalChatSession(val owner: String) {
             mediaSubject = null
             return "I don't have a verified media identity in this chat yet. ♡"
         }
-        if (!direct && (current.identity() == null || current.identity() != mediaSubject)) {
+        if (!direct && (current.identity() == null || current.identity() != mediaSubject ||
+            mediaSubjectAt?.let { now < it || now - it > 120_000L } != false)) {
             mediaSubject = null
             return "I can't safely connect that follow-up to the earlier item. Ask me what's playing first. ♡"
         }
         mediaSubject = current.identity()
+        mediaSubjectAt = now
         if (artist) return current.artist?.let { "The player lists “$it” for “${current.title}”. ♡" }
             ?: "The player hasn't supplied an artist for this item."
         if (position) return current.position(now)?.let { "The player's estimated position in “${current.title}” is ${it / 60_000}:${(it / 1000 % 60).toString().padStart(2, '0')}. ♡" }
@@ -125,12 +129,26 @@ internal class RavenLocalChatSession(val owner: String) {
         return "Your player reports “${current.title}”" + (current.artist?.let { " by “$it”" } ?: "") + " is playing! ♡"
     }
 
-    /** Small exact-intent offline route. Unknown text stays pending for the existing provider or cancellation. */
+    /** Bounded whole-utterance grammar. No substring triggers, fuzzy command execution or inferred observations. */
+    private fun canonicalIntent(raw: String): String {
+        if (raw.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return ""
+        var text = raw.lowercase(java.util.Locale.ROOT).replace('’', '\'').trim()
+            .replace(Regex(" +"), " ").trimEnd('?', '!', '.').trim()
+        text = text.removePrefix("hey kyu, ").removePrefix("kyu, ").removeSuffix(", kyu").trim()
+        return when {
+            Regex("(?:what(?:'s| is) (?:this|that) (?:song|track|banger)(?: called)?|what (?:song|track) is this|what(?:'s| is) (?:currently )?playing|what are we listening to|what are we watching)").matches(text) -> "what's playing"
+            Regex("(?:who(?:'s| is) (?:this|that) by|who(?:'s| is) the artist|(?:no,? )?i meant the artist|who made this (?:song|track))").matches(text) -> "who is that by"
+            Regex("(?:how far (?:into it|along) are we|what(?:'s| is) the (?:playback )?position|(?:no,? )?i meant the position|where are we in (?:this|the) (?:song|track|video))").matches(text) -> "what is the playback position"
+            else -> text
+        }
+    }
+
+    /** Deterministic intent grammar; unmatched input remains pending for existing provider or cancellation. */
     @Synchronized fun finishDeterministic(expected: Pending,
         window: RavenCommentaryContext.WindowOwner? = null,
         eyeMotion: RavenCommentaryContext.Motion? = null, media: Media? = null, now: Long = 0L): String? {
         if (closed || eyeOnly || pending !== expected || owner != "KYU") return null
-        val intent = expected.raw.trim().lowercase(java.util.Locale.ROOT).trimEnd('?', '!', '.').trim()
+        val intent = canonicalIntent(expected.raw)
         mediaReply(intent, media, now)?.let {
             return finish(expected, RavenIntelligenceResult(true, it, "deterministic"), "deterministic", localOnly = true)
         }
@@ -147,7 +165,7 @@ internal class RavenLocalChatSession(val owner: String) {
     }
 
     @Synchronized fun cancel(expected: Pending) { if (pending === expected) { pending = null; pose = BodyPose.PERCH } }
-    @Synchronized fun close() { closed = true; pending = null; mediaSubject = null; turns.clear(); pose = BodyPose.CLOSED }
+    @Synchronized fun close() { closed = true; pending = null; mediaSubject = null; mediaSubjectAt = null; turns.clear(); pose = BodyPose.CLOSED }
     companion object {
         const val EYE_EXCERPT_LIMIT = 240
         const val REPLY_BUDGET_MS = 12_000L
