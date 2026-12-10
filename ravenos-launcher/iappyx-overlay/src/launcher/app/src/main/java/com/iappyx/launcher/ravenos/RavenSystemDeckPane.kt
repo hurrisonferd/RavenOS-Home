@@ -163,6 +163,9 @@ class RavenSystemDeckPane(
 
         root.addView(section("MAX AWARENESS · EXPLICIT AND REVOCABLE"), top(28))
         root.addView(text("RavenOS can become aggressively context-aware without hiding what it can see. Each Android special-access lane is granted separately and can be revoked in Settings.", 13f, 0xFFD5D5DF.toInt(), false), top(8))
+        root.addView(button("INSPECT OMNI AWARENESS") {
+            RavenPermissionDeck.showOmniAwareness(activity)
+        }, top(10))
         root.addView(button("FOREGROUND APP AWARENESS") {
             RavenPermissionDeck.openForegroundAwareness(activity)
         }, top(10))
