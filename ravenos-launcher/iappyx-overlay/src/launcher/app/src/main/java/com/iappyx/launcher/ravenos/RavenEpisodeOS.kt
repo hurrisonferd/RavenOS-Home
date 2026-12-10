@@ -7,11 +7,12 @@ object RavenEpisodeOS {
     enum class Phase { COLD_OPEN, SETUP, RISING_ACTION, CHAOS_PEAK, PAYOFF, RECOVERY, TAG }
 
     fun phase(context: Context, marker: RavenMarkerBus.Marker, complex: RavenComplexEventOS.Result): Phase {
-        if ("PAYOFF" in complex.tags || "SUCCESS" in marker.tags) return Phase.PAYOFF
-        if ("RECOVERY_ARC" in complex.tags || "RECOVERY" in marker.tags) return Phase.RECOVERY
+        // Pace the admitted pattern, not the unfiltered global marker ring.
+        if (complex.occurrence <= 0) return Phase.COLD_OPEN
+        if ("PAYOFF" in complex.tags) return Phase.PAYOFF
+        if ("RECOVERY_ARC" in complex.tags) return Phase.RECOVERY
         if ("APP_SWITCH_BURST" in complex.tags) return Phase.CHAOS_PEAK
-        val now = marker.at
-        val count = RavenMarkerBus.recent(context, 48).count { now - it.at <= 10 * 60_000L }
+        val count = complex.occurrence
         return when {
             count <= 2 -> Phase.COLD_OPEN
             count <= 5 -> Phase.SETUP
