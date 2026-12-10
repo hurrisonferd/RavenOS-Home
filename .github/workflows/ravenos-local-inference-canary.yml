@@ -4,7 +4,8 @@ on:
     branches: [meta-goblin-digital-embodiment-wave1]
     paths: ['.github/workflows/ravenos-local-inference-canary.yml']
   workflow_dispatch:
-permissions: {}
+permissions:
+  contents: read
 jobs:
   cpu:
     if: github.ref_name == 'meta-goblin-digital-embodiment-wave1'
@@ -58,3 +59,102 @@ jobs:
           PY
       - name: Bound claim
         run: echo "Public synthetic completion only. Not Android inference, chat-template compatibility, resident behavior or device acceptance."
+  instruct:
+    if: github.ref_name == 'meta-goblin-digital-embodiment-wave1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout actual launcher sources
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch verified CPU runtime and instruct weights
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 90 --max-filesize 100000000 -o llama.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b10649/llama-b10649-bin-ubuntu-x64.tar.gz
+          echo '10c056f68bd941d8686b50b02176c3b24273e9d76812e6e361aceffedb8cf5f0  llama.tar.gz' | sha256sum -c -
+          curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 240 --max-filesize 550000000 -o instruct.gguf https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1fb35d11b5d1b28902876ce3cc9e882d0e/qwen2.5-0.5b-instruct-q4_k_m.gguf
+          echo '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  instruct.gguf' | sha256sum -c -
+          mkdir llama-instruct
+          tar -xzf llama.tar.gz --no-same-owner --no-same-permissions -C llama-instruct
+          curl --fail --location --proto '=https' --proto-redir '=https' --max-time 30 --max-filesize 200000 -o json.jar https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar
+          curl --fail --location --proto '=https' --proto-redir '=https' --max-time 30 --max-filesize 1024 -o json.sha256 https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar.sha256
+          JSON_HASH="$(tr -d '\r\n' < json.sha256)"
+          [[ "$JSON_HASH" =~ ^[0-9a-fA-F]{64}$ ]]
+          echo "$JSON_HASH  json.jar" | sha256sum -c -
+      - name: Compile actual Kotlin provider and session against host JSON
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v kotlinc
+          kotlinc -version
+          SRC="$GITHUB_WORKSPACE/ravenos-launcher/iappyx-overlay/src/launcher/app/src/main/java/com/iappyx/launcher/ravenos"
+          cat > "$RUNNER_TEMP/InstructCanary.kt" <<'KT'
+          package com.iappyx.launcher.ravenos
+
+          fun main() {
+              val provider = RavenLlamaLocalProvider
+              val session = RavenLocalChatSession("KYU")
+              val prompts = listOf(
+                  "Test only: reply with a short greeting and the word PEBBLE.",
+                  "Correction: use the word ORBIT instead, in a short greeting."
+              )
+              var accepted = 0
+              try {
+                  for ((index, raw) in prompts.withIndex()) {
+                      val p = checkNotNull(session.begin(raw))
+                      val start = System.nanoTime()
+                      val result = provider.run(p.request)
+                      val elapsed = (System.nanoTime() - start) / 1_000_000
+                      val reply = session.finish(p, result, provider.id)
+                      println("CHAT_CASE=" + (index + 1) + " elapsed_ms=" + elapsed +
+                          " provider_ok=" + result.ok + " accepted=" + (reply != null))
+                      if (reply != null) {
+                          accepted++
+                          println("MODEL_REPLY=" + org.json.JSONObject.quote(reply))
+                          println("REQUESTED_MARKER_PRESENT=" +
+                              reply.contains(if (index == 0) "PEBBLE" else "ORBIT", ignoreCase = true))
+                      }
+                  }
+                  check(accepted == 2 && session.history().size == 2) { "Actual session acceptance: $accepted/2" }
+                  check(session.history().map { it.raw } == prompts)
+                  check(session.bodyPose() == RavenLocalChatSession.BodyPose.SIGNAL)
+                  println("ACTUAL_KOTLIN_CHAT_PASS=2/2")
+              } finally {
+                  session.close()
+                  check(session.history().isEmpty())
+              }
+          }
+          KT
+          kotlinc "$SRC/RavenIntelligenceProvider.kt" "$SRC/RavenCommentaryContext.kt" \
+            "$SRC/RavenCommentaryProvider.kt" "$SRC/RavenLocalCommentary.kt" \
+            "$SRC/RavenLlamaLocalProvider.kt" "$SRC/RavenLocalChatSession.kt" \
+            "$RUNNER_TEMP/InstructCanary.kt" -cp "$RUNNER_TEMP/json.jar" -include-runtime -d "$RUNNER_TEMP/instruct.jar"
+      - name: Execute actual launcher Kotlin chat path against Qwen
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          SERVER="$(find llama-instruct -type f -name llama-server -print -quit)"
+          test -x "$SERVER"
+          export LD_LIBRARY_PATH="$(dirname "$(realpath "$SERVER")")"
+          "$SERVER" --host 127.0.0.1 --port 9931 -m "$RUNNER_TEMP/instruct.gguf" -c 4096 -t 4 -ngl 0 > "$RUNNER_TEMP/instruct.log" 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true; tail -n 80 "$RUNNER_TEMP/instruct.log"' EXIT
+          python3 - <<'PY'
+          import time, urllib.request
+          for _ in range(60):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:9931/health", timeout=1) as r:
+                      if r.status == 200:
+                          break
+              except (OSError, ValueError):
+                  time.sleep(1)
+          else:
+              raise SystemExit("Instruct server never became healthy")
+          PY
+          java -cp "$RUNNER_TEMP/instruct.jar:$RUNNER_TEMP/json.jar" com.iappyx.launcher.ravenos.InstructCanaryKt
+      - name: Bound claim
+        run: echo "Actual shared Kotlin source on Linux JVM with host org.json; no Android runtime, private memory, device timing or behavioral acceptance."
