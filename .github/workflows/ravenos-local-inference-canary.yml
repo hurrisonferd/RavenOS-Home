@@ -176,7 +176,7 @@ jobs:
                   val words = Regex("[A-Z]+").findAll(reply.uppercase()).map { it.value }.toSet()
                   return expected[turn] in words && expected[1-turn] !in words
               }
-              val accepted = mutableMapOf<String, Int>()
+              val acceptedByArm = mutableMapOf<String, Int>()
               val correct = mutableMapOf<String, Int>()
               val complete = mutableMapOf<String, Int>()
               var planPass = 0
@@ -225,7 +225,7 @@ jobs:
                                   val reply = resident.finish(p, result, provider.id)
                                   val good = matches(reply, turn)
                                   if (turn == 0) firstMatched = good
-                                  if (reply != null) accepted[arm] = (accepted[arm] ?: 0) + 1
+                                  if (reply != null) acceptedByArm[arm] = (acceptedByArm[arm] ?: 0) + 1
                                   if (good) { correct[arm] = (correct[arm] ?: 0) + 1; pair++ }
                                   println("SEPARATION_CASE owner=$owner arm=$arm repeat=$repeat turn=$turn accepted=" +
                                       (reply != null) + " action_marker=$good reply=" + org.json.JSONObject.quote(reply ?: ""))
@@ -239,7 +239,7 @@ jobs:
               }
               println("PLAN_VALID=$planPass/4")
               for (arm in listOf("BASE", "STAGED", "STAGED_FEEDBACK")) {
-                  println("SEPARATION_SUMMARY arm=$arm transport=" + (accepted[arm] ?: 0) +
+                  println("SEPARATION_SUMMARY arm=$arm transport=" + (acceptedByArm[arm] ?: 0) +
                       "/24 action_marker=" + (correct[arm] ?: 0) + "/24 both_turns=" + (complete[arm] ?: 0) + "/12")
               }
               // Marker matching is a lexical proxy, not a reasoning or personality score.
