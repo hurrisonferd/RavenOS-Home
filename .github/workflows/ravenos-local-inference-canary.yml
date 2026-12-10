@@ -2,7 +2,13 @@ name: RavenOS Local Inference Canary
 on:
   push:
     branches: [meta-goblin-digital-embodiment-wave1]
-    paths: ['.github/workflows/ravenos-local-inference-canary.yml']
+    paths:
+      - '.github/workflows/ravenos-local-inference-canary.yml'
+      - 'ravenos-launcher/iappyx-overlay/src/launcher/app/src/main/java/com/iappyx/launcher/ravenos/RavenIntelligenceProvider.kt'
+      - 'ravenos-launcher/iappyx-overlay/src/launcher/app/src/main/java/com/iappyx/launcher/ravenos/RavenLocalChatSession.kt'
+      - 'ravenos-launcher/iappyx-overlay/src/launcher/app/src/main/java/com/iappyx/launcher/ravenos/RavenLocalChatDialog.kt'
+      - 'ravenos-launcher/iappyx-overlay/src/launcher/app/src/main/java/com/iappyx/launcher/ravenos/RavenLlamaLocalProvider.kt'
+      - 'ravenos-launcher/iappyx-overlay/src/launcher/app/src/main/java/com/iappyx/launcher/ravenos/RavenLocalCommentary.kt'
   workflow_dispatch:
 permissions:
   contents: read
@@ -100,6 +106,7 @@ jobs:
                   "Correction: use the word ORBIT instead, in a short greeting."
               )
               var accepted = 0
+              var markers = 0
               try {
                   for ((index, raw) in prompts.withIndex()) {
                       val p = checkNotNull(session.begin(raw))
@@ -112,14 +119,18 @@ jobs:
                       if (reply != null) {
                           accepted++
                           println("MODEL_REPLY=" + org.json.JSONObject.quote(reply))
-                          println("REQUESTED_MARKER_PRESENT=" +
-                              reply.contains(if (index == 0) "PEBBLE" else "ORBIT", ignoreCase = true))
+                          val marker = reply.contains(if (index == 0) "PEBBLE" else "ORBIT", ignoreCase = true) &&
+                              (index == 0 || !reply.contains("PEBBLE", ignoreCase = true))
+                          if (marker) markers++
+                          println("REQUESTED_MARKER_PRESENT=" + marker)
                       }
                   }
                   check(accepted == 2 && session.history().size == 2) { "Actual session acceptance: $accepted/2" }
                   check(session.history().map { it.raw } == prompts)
                   check(session.bodyPose() == RavenLocalChatSession.BodyPose.SIGNAL)
                   println("ACTUAL_KOTLIN_CHAT_PASS=2/2")
+                  check(markers == 2) { "Instruction/correction marker acceptance: $markers/2" }
+                  println("ACTUAL_CORRECTION_PASS=2/2")
               } finally {
                   session.close()
                   check(session.history().isEmpty())
