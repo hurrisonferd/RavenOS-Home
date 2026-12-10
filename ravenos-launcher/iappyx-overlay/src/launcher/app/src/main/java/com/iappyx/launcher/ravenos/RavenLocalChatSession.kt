@@ -67,6 +67,7 @@ internal class RavenLocalChatSession(val owner: String) {
     @Synchronized fun finish(expected: Pending, result: RavenIntelligenceResult?, providerId: String, localOnly: Boolean = false): String? {
         if (closed || pending !== expected) return null
         pending = null
+        referenceSubject = null
         pose = BodyPose.PERCH
         if (result == null || !result.ok || result.provider != providerId) return null
         val reply = result.text.trim()
@@ -194,10 +195,34 @@ internal class RavenLocalChatSession(val owner: String) {
         }
     }
 
-    private fun referenceReply(raw: String): String? {
+    private data class ReferenceSubject(val scope: String, val concept: String)
+    private data class ReferenceAnswer(val text: String, val subject: ReferenceSubject? = null)
+    private var referenceSubject: ReferenceSubject? = null
+    private fun referenceRows(scope: String, concept: String): List<ReferenceFact> = listOf(
+        ReferenceFact("arena", "boost", ReferenceRelation.CONSUMES, "energy"),
+        ReferenceFact("arena", "energy", ReferenceRelation.RECOVERS_WHEN_IDLE, "boost"),
+        ReferenceFact("arena", "guard", ReferenceRelation.REDUCES, "impact"),
+        ReferenceFact("racer", "boost", ReferenceRelation.CONSUMES, "charge"),
+    ).filter { it.scope == scope && (it.subject == concept || it.objectTerm == concept) }
+
+    private fun referenceReply(raw: String): ReferenceAnswer? {
         if (owner !in setOf("KYU", "PAIMON", "NYX") || raw.any {
                 it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return null
         val text = raw.lowercase(java.util.Locale.ROOT).trim().trimEnd('?', '.', '!').trim()
+        val follow = when (text) {
+            "how much does it cost" -> ReferenceRelation.CONSUMES
+            "what about recovery" -> ReferenceRelation.RECOVERS_WHEN_IDLE
+            else -> null
+        }
+        if (follow != null) {
+            val prior = referenceSubject ?: return null
+            val rows = referenceRows(prior.scope, prior.concept).filter { it.relation == follow }
+            val kind = if (follow == ReferenceRelation.CONSUMES) "cost" else "recovery"
+            return ReferenceAnswer(if (rows.isEmpty())
+                "No eligible $kind rule in the ${prior.scope} reference. Current game state is unknown."
+            else "Synthetic ${prior.scope} reference: " + rows.joinToString(" ") { it.attributed() } +
+                " The reference gives no numerical amount. Current game state is unknown.")
+        }
         val leading = Regex("in (arena|racer) reference, (?:what does ([a-z]{1,32}) do|explain ([a-z]{1,32}))").matchEntire(text)
         val trailing = Regex("what is ([a-z]{1,32}) in the (arena|racer) reference").matchEntire(text)
         val scope = leading?.groupValues?.get(1) ?: trailing?.groupValues?.get(2) ?: return null
@@ -205,13 +230,8 @@ internal class RavenLocalChatSession(val owner: String) {
             ?: trailing?.groupValues?.get(1) ?: return null
         val concept = when (term) { "dash" -> "boost"; "shield" -> "guard"; "power" -> "energy"; else -> term }
         // Domain, stable subject and relation are separate; only this embedded synthetic pack is admitted.
-        val rows = listOf(
-            ReferenceFact("arena", "boost", ReferenceRelation.CONSUMES, "energy"),
-            ReferenceFact("arena", "energy", ReferenceRelation.RECOVERS_WHEN_IDLE, "boost"),
-            ReferenceFact("arena", "guard", ReferenceRelation.REDUCES, "impact"),
-            ReferenceFact("racer", "boost", ReferenceRelation.CONSUMES, "charge"),
-        ).filter { it.scope == scope && (it.subject == concept || it.objectTerm == concept) }
-        if (rows.isEmpty()) return "No eligible synthetic reference for that term. Current game state is unknown."
+        val rows = referenceRows(scope, concept)
+        if (rows.isEmpty()) return ReferenceAnswer("No eligible synthetic reference for that term. Current game state is unknown.")
         val linked = rows.any { a -> a.relation == ReferenceRelation.CONSUMES && rows.any { b ->
             b.relation == ReferenceRelation.RECOVERS_WHEN_IDLE && b.subject == a.objectTerm && b.objectTerm == a.subject
         } }
@@ -221,8 +241,8 @@ internal class RavenLocalChatSession(val owner: String) {
             "NYX" -> " If your current approach works, no change is implied."
             else -> ""
         }
-        return "Synthetic $scope reference: " + rows.joinToString(" ") { it.attributed() } +
-            " Current game state is unknown." + contribution
+        return ReferenceAnswer("Synthetic $scope reference: " + rows.joinToString(" ") { it.attributed() } +
+            " Current game state is unknown." + contribution, ReferenceSubject(scope, concept))
     }
 
     /** Deterministic intent grammar; unmatched input remains pending for existing provider or cancellation. */
@@ -233,8 +253,10 @@ internal class RavenLocalChatSession(val owner: String) {
         referenceReply(expected.raw)?.let {
             mediaSubject = null
             mediaSubjectAt = null
-            return finish(expected, RavenIntelligenceResult(true, it, "deterministic"), "deterministic", localOnly = true)
+            return finish(expected, RavenIntelligenceResult(true, it.text, "deterministic"), "deterministic", localOnly = true)
+                ?.also { _ -> referenceSubject = it.subject }
         }
+        referenceSubject = null
         if (owner != "KYU") return null
         val intent = canonicalIntent(expected.raw)
         mediaReply(intent, media, now)?.let {
@@ -253,8 +275,8 @@ internal class RavenLocalChatSession(val owner: String) {
         return finish(expected, RavenIntelligenceResult(true, reply, "deterministic"), "deterministic")?.also { contextAct = contextual?.first }
     }
 
-    @Synchronized fun cancel(expected: Pending) { if (pending === expected) { pending = null; pose = BodyPose.PERCH } }
-    @Synchronized fun close() { closed = true; pending = null; contextAct = null; mediaSubject = null; mediaSubjectAt = null; turns.clear(); pose = BodyPose.CLOSED }
+    @Synchronized fun cancel(expected: Pending) { if (pending === expected) { pending = null; referenceSubject = null; pose = BodyPose.PERCH } }
+    @Synchronized fun close() { closed = true; pending = null; contextAct = null; referenceSubject = null; mediaSubject = null; mediaSubjectAt = null; turns.clear(); pose = BodyPose.CLOSED }
     companion object {
         const val EYE_EXCERPT_LIMIT = 240
         const val REPLY_BUDGET_MS = 12_000L
