@@ -127,6 +127,20 @@ Alternate asset recovery at pinned Jarvis-Private cf096f2c0306e750946ace4c6d8347
 
 The existing original portrait ZIP was rehashed locally: all six entries match the pinned index. No binary GitHub transfer occurred. Existing 179 host checks plus nine staging checks remain the last executed baseline; not a new full replay. Native Android compile, actual model inference and device acceptance remain HOLD. Next execution attempt must have a newly verified compiler/dependency path, free runner entitlement or owner-authorized local execution substrate rather than another speculative retry. Preserve GOLD.
 
+### Wave 13: verified binary handoff and independent execution probes
+
+BasicDeploy remains excluded; no call to it this wave. Canonical main and the protected GOLD parent were re-resolved before work (Jarvis-Private cf096f2c0306e750946ace4c6d8347e754970cba; GOLD parent b5adfacb4bbfedf9509902d841d0c8ef65f35bc1).
+
+Binary handoff: Faeryware_Original_Portraits.git.patch is a locally produced Git binary patch, 3,593,476 bytes, SHA-256 df866612da9a1506466adc29ff6f3f34419a94534c925d6526f1dd5d89df1adb. It adds exactly the six PNGs under the existing portrait-index.tsv directory, with no source or signing changes. Applied with git apply --check and git apply --index in a disposable Git fixture containing the existing manifest. All six recreated bytes match the original manifest SHA-256 and size, and exactly six files were staged. No remote push or full candidate checkout was observed. The patch and original ZIP are separate local artifacts. An authorized carrier with the clean candidate checkout and the exact patch can validate its SHA-256, verify the candidate head, run git apply --check, then git apply --index. Use the existing stage-faeryware-portraits.py ZIP validation as the alternative, not both. Check staged paths and all six hashes before committing only the candidate branch. Never apply to GOLD or expose the private source to another provider without authorization.
+
+Execution recovery observations:
+- AtomMCP coop_status (read-only, no relay probe) returned held_by_blackwall / REQUEST_BOUND_AUTHORITY_REQUIRED. No OpenHands conversation or command was started. Existing request-bound authority must be repaired by the owner; do not evade the hold or misattribute the caller.
+- Plugin discovery for OpenHands returned no matching plugin, and Codex search did not expose a callable native-build executor. Discovery is not execution or entitlement.
+- Local host has Java, Kotlin and PyTorch, but no Android SDK/Gradle/ADB, llama.cpp runtime or discovered GGUF model weights. Independent public test-model route (ggml-org/tiny-llamas stories260K.gguf) failed DNS at huggingface.co; separate download attempt failed. No weights received, no inference performed. This tiny model would be an execution canary, not a production resident model or prosody acceptance.
+- Library title search did not locate an Android SDK archive, Windows transparent body atlas executable or model checkpoint. Absence in search is not proof of nonexistence. Do not repeat the same search/download without new evidence.
+
+Fresh host replay exited 0: 27 scene + 17 worker + 22 provider + 28 local commentary + 55 chat + 18 portraits + 12 original-byte/tamper checks = 179/179, using the original pack. Existing nine staging checks remain the previous executed baseline; current ZIP --check independently verified six originals. The Git binary patch application is a separate six-asset acceptance. Android compile, actual model inference, physical runtime and remote PNG staging remain HOLD. No spend, new signing key or GOLD modification.
+
 ## Existing inherited HOUSE features
 
 The branch inherits the green Faeryware HOUSE proof:
