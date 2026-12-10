@@ -20,6 +20,13 @@ class RavenForegroundAwarenessService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         val packageName = event.packageName?.toString()?.trim().orEmpty()
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (packageName.isBlank()) RavenCommentaryContext.windowObservation.clear()
+            else RavenCommentaryContext.windowObservation.observe(
+                if (packageName == applicationContext.packageName) RavenCommentaryContext.WindowOwner.LAUNCHER
+                else RavenCommentaryContext.WindowOwner.OTHER_APP,
+                android.os.SystemClock.elapsedRealtime())
+        }
         if (packageName.isBlank() || packageName == applicationContext.packageName) return
 
         val className = event.className?.toString()?.trim().orEmpty().take(120)
@@ -48,7 +55,18 @@ class RavenForegroundAwarenessService : AccessibilityService() {
         RavenOfficeBarService.signal(this, signal, detail)
     }
 
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        RavenCommentaryContext.windowObservation.clear()
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        RavenCommentaryContext.windowObservation.clear()
+        super.onDestroy()
+    }
+
     override fun onInterrupt() {
+        RavenCommentaryContext.windowObservation.clear()
         RavenOfficeBarService.signal(this, "HOME", "foreground-awareness:interrupted")
     }
 }
