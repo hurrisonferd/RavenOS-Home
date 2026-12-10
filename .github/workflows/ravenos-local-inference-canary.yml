@@ -107,6 +107,7 @@ jobs:
               )
               var accepted = 0
               var markers = 0
+              var correctionPass = false
               try {
                   for ((index, raw) in prompts.withIndex()) {
                       val p = checkNotNull(session.begin(raw))
@@ -129,8 +130,9 @@ jobs:
                   check(session.history().map { it.raw } == prompts)
                   check(session.bodyPose() == RavenLocalChatSession.BodyPose.SIGNAL)
                   println("ACTUAL_KOTLIN_CHAT_PASS=2/2")
-                  check(markers == 2) { "Instruction/correction marker acceptance: $markers/2" }
-                  println("ACTUAL_CORRECTION_PASS=2/2")
+                  correctionPass = markers == 2
+                  println("ACTUAL_CORRECTION_MARKERS=$markers/2")
+                  if (correctionPass) println("ACTUAL_CORRECTION_PASS=2/2")
               } finally {
                   session.close()
                   check(session.history().isEmpty())
@@ -198,6 +200,7 @@ jobs:
               println("NLP_PAIRS_TRANSPORT=" + acceptedPairs + "/18")
               check(acceptedPairs == 18)
               // One stochastic trajectory per condition/member; human review, no causality claim.
+              check(correctionPass) { "Instruction/correction marker acceptance: $markers/2; independent NLP observations retained" }
 
           }
           KT
