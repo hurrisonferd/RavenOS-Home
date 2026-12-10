@@ -156,9 +156,16 @@ object RavenGoblinBrain {
             RavenOfficeRegistry.route(marker.key, marker.detail)
         }
 
-        context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_LAST_OWNER, chosen.id).apply()
         return chosen
+    }
+
+    /** Selection is provisional. The existing presentation owner acknowledges a posted beat. */
+    internal fun settlePostedCast(context: Context, packet: RavenReactionPacket, manualOwner: String?, quiet: Boolean) {
+        if (quiet || RavenOfficeRegistry.member(manualOwner)?.routable == true ||
+            packet.occurrence <= 0 || !packet.interruptible || packet.dialogue.isBlank()) return
+        val member = RavenOfficeRegistry.member(packet.owner)?.takeIf { it.routable } ?: return
+        context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_LAST_OWNER, member.id).apply()
     }
 
     private fun stableIndex(text: String, size: Int): Int {

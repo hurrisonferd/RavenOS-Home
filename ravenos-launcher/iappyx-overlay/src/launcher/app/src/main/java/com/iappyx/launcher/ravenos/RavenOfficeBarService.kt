@@ -154,6 +154,7 @@ class RavenOfficeBarService : Service() {
             RavenEvidenceBoard.record(this, packet)
             val notification = buildNotification(member, packet, signal, detail, manual, quiet, hauntMode)
             startForeground(NOTIFICATION_ID, notification)
+            RavenGoblinBrain.settlePostedCast(this, packet, manual, quiet)
             RavenOfficeStateStore.read(this)?.let { snapshot ->
                 RavenSurfaceIntegrity.mark(this, RavenSurfaceIntegrity.OFFICE_BAR, "POSTED", snapshot.updatedAt, "foreground_notification")
             }
