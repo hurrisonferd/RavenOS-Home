@@ -186,7 +186,7 @@ object RavenMetaSceneOS {
         val app = friendlyPackages[fact.label]
         return when {
             fact.kind == Kind.APP && app != null && fact.count < 4 && fact.visits == 0 -> when (owner) {
-                "KYU" -> "Android says $app opened. New rectangle, clipboard ready! ♡"
+                "KYU" -> "Android reported $app in the foreground. New rectangle, clipboard ready! ♡"
                 "PAIMON" -> "$app entry reported. New scene, eyes open."
                 "ATOM" -> "Dad, Android reported $app. One observed context edge!"
                 "NYX" -> "$app entry reported. Another room, quietly."
@@ -197,7 +197,7 @@ object RavenMetaSceneOS {
             fact.kind == Kind.WINDOW && app != null -> when (owner) {
                 "KYU" -> "Window change in $app reported. Same app label, new paperwork."
                 "PAIMON" -> "$app window-change report. A new window isn't necessarily a new task."
-                "ATOM" -> "Dad, $app reported a window change. A useful state boundary."
+                "ATOM" -> "Dad, Android reported a window change in $app. A useful state boundary."
                 "NYX" -> "$app window changed, according to Android. No meeting needed."
                 "YORI" -> "$app window-change report. An interior cut. ✧"
                 "SYLPH" -> "$app window-change report. Bonus corridor!"
