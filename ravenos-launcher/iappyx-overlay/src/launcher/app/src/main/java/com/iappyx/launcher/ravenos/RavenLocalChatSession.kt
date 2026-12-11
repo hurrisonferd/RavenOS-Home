@@ -20,7 +20,7 @@ internal class RavenLocalChatSession(val owner: String) {
     @Synchronized fun history(): List<Turn> = turns.toList()
     @Synchronized fun begin(raw: String, window: RavenCommentaryContext.WindowOwner? = null,
         eyeMotion: RavenCommentaryContext.Motion? = null): Pending? {
-        if (closed || eyeOnly || pending != null || raw.isBlank() || raw.length > 400 ||
+        if (closed || eyeOnly || pending != null || pendingText != null || selectedText != null || raw.isBlank() || raw.length > 400 ||
             raw.any { it.isISOControl() && it != '\n' && it != '\t' } ||
             raw.trimStart().startsWith("SYNTHETIC_REFERENCE_", ignoreCase = true)) return null
         cancelReferencePreview()
@@ -292,9 +292,78 @@ internal class RavenLocalChatSession(val owner: String) {
     private var importedPack: ReferencePack? = null
     private fun packDigest(data: String): String = java.security.MessageDigest.getInstance("SHA-256")
         .digest(data.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    // Explicit local selected-text inspection. Data never enters Pending, history or provider requests.
+    internal class SelectedTextPreview internal constructor(val characters: Int, val words: Int)
+    private data class PendingText(val preview: SelectedTextPreview, val digest: String, val at: Long)
+    private data class SelectedText(val raw: String, val at: Long)
+    private var pendingText: PendingText? = null
+    private var selectedText: SelectedText? = null
+    private fun validSelectedText(raw: String): Boolean {
+        if (raw.isBlank() || raw.length > 2048) return false
+        var i = 0
+        while (i < raw.length) {
+            val c = raw[i]
+            if ((c.isISOControl() && c != '\n' && c != '\t') || Character.getType(c) == Character.FORMAT.toInt()) return false
+            if (Character.isHighSurrogate(c)) {
+                if (i + 1 >= raw.length || !Character.isLowSurrogate(raw[i + 1]) ||
+                    Character.getType(Character.toCodePoint(c, raw[i + 1])) == Character.FORMAT.toInt()) return false
+                i++
+            } else if (Character.isLowSurrogate(c)) return false
+            i++
+        }
+        return true
+    }
+    private fun selectedWordCount(raw: String): Int = raw.split(Regex("(?U)\\s+")).count { it.isNotEmpty() }
+    @Synchronized internal fun previewSelectedText(raw: String, now: Long): SelectedTextPreview? {
+        pendingText = null
+        if (closed || eyeOnly || pending != null || selectedText != null || owner !in setOf("KYU", "PAIMON", "NYX") ||
+            now < 0 || !validSelectedText(raw)) return null
+        cancelReferencePreview()
+        val preview = SelectedTextPreview(raw.length, selectedWordCount(raw))
+        pendingText = PendingText(preview, packDigest(raw), now)
+        return preview
+    }
+    @Synchronized internal fun confirmSelectedText(preview: SelectedTextPreview, raw: String, now: Long): Boolean {
+        val candidate = pendingText ?: return false
+        if (candidate.preview !== preview) return false
+        pendingText = null
+        if (closed || eyeOnly || pending != null || now < candidate.at || now - candidate.at > 120_000L ||
+            !validSelectedText(raw) || packDigest(raw) != candidate.digest) return false
+        selectedText = SelectedText(raw, now)
+        referenceSubject = null
+        mediaSubject = null
+        mediaSubjectAt = null
+        contextAct = null
+        return true
+    }
+    @Synchronized internal fun clearSelectedText() { pendingText = null; selectedText = null }
+    @Synchronized internal fun querySelectedText(question: String, now: Long): String? {
+        val source = selectedText ?: return null
+        if (closed || eyeOnly || pending != null || now < source.at || now - source.at > 120_000L) {
+            clearSelectedText()
+            return null
+        }
+        val raw = source.raw
+        val q = question.trim().lowercase(java.util.Locale.ROOT)
+        if (question.length <= 64 && question.none { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) {
+            if (q == "word count") return "Selected text: ${selectedWordCount(raw)} whitespace-delimited words."
+            if (q == "excerpt") {
+                var end = minOf(240, raw.length)
+                if (end < raw.length && Character.isHighSurrogate(raw[end - 1])) end--
+                return "Selected text excerpt:\n" + raw.substring(0, end) + if (end < raw.length) "…" else ""
+            }
+            val term = Regex("contains ([a-z]{1,32})").matchEntire(q)?.groupValues?.get(1)
+            if (term != null) {
+                val present = Regex("(?<![\\p{L}\\p{N}_])${term}(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE).containsMatchIn(raw)
+                return "Selected text: '$term' is ${if (present) "present" else "not present"} as a word."
+            }
+        }
+        return "Only literal selected-text queries are supported: word count, excerpt, or contains WORD. No action taken."
+    }
+
     @Synchronized internal fun previewReferencePack(data: String, now: Long): PackPreview? {
         pendingPack = null
-        if (closed || eyeOnly || pending != null || owner !in setOf("KYU", "PAIMON", "NYX") ||
+        if (closed || eyeOnly || pending != null || pendingText != null || selectedText != null || owner !in setOf("KYU", "PAIMON", "NYX") ||
             now < 0 || data.length > 8192) return null
         val digest = packDigest(data)
         val version = when (digest) {
@@ -469,7 +538,7 @@ internal class RavenLocalChatSession(val owner: String) {
     }
 
     @Synchronized fun cancel(expected: Pending) { if (pending === expected) { pending = null; referenceSubject = null; pose = BodyPose.PERCH } }
-    @Synchronized fun close() { closed = true; pending = null; clearReferencePack(); contextAct = null; referenceSubject = null; mediaSubject = null; mediaSubjectAt = null; turns.clear(); pose = BodyPose.CLOSED }
+    @Synchronized fun close() { closed = true; pending = null; clearSelectedText(); clearReferencePack(); contextAct = null; referenceSubject = null; mediaSubject = null; mediaSubjectAt = null; turns.clear(); pose = BodyPose.CLOSED }
     companion object {
         const val EYE_EXCERPT_LIMIT = 240
         const val REPLY_BUDGET_MS = 12_000L
