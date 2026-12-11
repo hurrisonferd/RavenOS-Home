@@ -203,7 +203,7 @@ On-device checks:
  28. Enable Foreground Awareness; switch Spotify/browser/Settings and verify deterministic owner/note changes and human-readable app labels.
  29. Grant overlay access; run `follow me` and verify the draggable Office chip follows across apps. Refresh SURFACE INTEGRITY: FOLLOW_ME must become RENDERED/CURRENT.
  30. Tap Follow-Me -> RavenOS reopens; drag it -> position persists.
- 31. Turn screen off -> Office receipt routes NIGHT/screen:off. Unlock -> HOME/user:present receipt.
+ 31. Turn screen off -> Office receipt routes NIGHT/screen:off. Unlock -> USER_PRESENT/user:present signal; do not infer HOME entry from unlock alone.
  32. Plug power in/out -> POWER receipts include local battery percentage.
  33. Raven Search: office trace -> bounded local routing history contains owner/signal/haunt/context receipts.
  34. Raven Search: office integrity -> same proof ledger is available through deterministic Raven Search, including CONSUMED receipts from widget/wallpaper when those proof surfaces are active.
@@ -225,6 +225,15 @@ Whole-phone Goblin Vision checks:
  48. On Galaxy devices, Whole-phone Senses -> GALAXY / BACKGROUND SURVIVAL should identify the model and whether battery optimization exemption is confirmed. Manually add RavenOS Launcher to Samsung's Never sleeping apps list when persistent haunting is desired.
  49. Tap STOP GOBLIN EYE (panel or persistent notification). EYE must return OFF, the Goblin Eye foreground notification disappears, and no new SCREEN_VISUAL markers are produced after the capture session ends.
  50. Restart Goblin Eye later. Android must ask for capture consent again; RavenOS must not silently reuse the previous MediaProjection grant.
+
+Companion acceptance (record observed PASS/FAIL/HOLD separately; do not grant access solely for this checklist):
+ 51. Open Kyu local chat; verify ordinary deterministic replies and a visible transcript of at most two completed exchanges.
+ 52. If media sharing is already authorized, alternate current-media and synthetic-reference replies. Turn off media sharing; unrelated reference transcript entries must survive. Clear the reference pack; unrelated media entries must survive when present.
+ 53. In Kyu, Paimon or Nyx, preview and confirm synthetic selected text; inspect a literal query, then leave focus. On return, selected text and result must be cleared. No link execution or provider forwarding is expected.
+ 54. In Kyu chat, request quiet company; verify the quiet lease status, absence of optional ambient speech and availability of direct replies. Leave focus and verify lease release.
+ 55. When Kyu has an eligible actually posted app joke, request retirement; confirm the specific target. Unrelated silent/member posts must not destroy the eligible target within its existing window; factual reports remain. Expiry, focus-loss release and no eligible target must remain distinct.
+ 56. If a trusted loopback model is already configured, alternate ordinary, local-only and ordinary questions; record whether useful ordinary context survives. UI observation alone cannot prove provider-request privacy. Close chat and verify no prior transcript appears on reopen.
+ 57. If a trusted loopback model is already configured, leave focus during an outstanding reply and return; record whether an obsolete reply appears or the unsent draft is lost. Current focus-loss cancellation proposal is not adopted; this is an open negative-control observation, not an expected PASS.
 EOF
 
 echo
