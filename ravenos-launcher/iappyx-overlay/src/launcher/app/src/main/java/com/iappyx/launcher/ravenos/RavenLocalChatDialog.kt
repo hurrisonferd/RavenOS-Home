@@ -11,12 +11,12 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.iappyx.launcher.LauncherActivity
+import androidx.appcompat.app.AppCompatActivity
 import java.util.concurrent.Executor
 
 /** Explicit local conversation pilot in the existing launcher, not a new identity/effect owner. */
 internal object RavenLocalChatDialog {
-    fun choose(activity: LauncherActivity) {
+    fun choose(activity: AppCompatActivity) {
         val owners = RavenLocalChatSession.OWNERS
         AlertDialog.Builder(activity)
             .setTitle("ChatOS · local text and Goblin Voice pilot")
@@ -31,7 +31,7 @@ internal object RavenLocalChatDialog {
             .setNegativeButton("Close", null).show()
     }
 
-    private fun show(activity: LauncherActivity, owner: String) {
+    private fun show(activity: AppCompatActivity, owner: String) {
         val session = RavenLocalChatSession(owner)
         var quietLease: Any? = null
         var retirementLease: Any? = null
@@ -477,7 +477,7 @@ internal object RavenLocalChatDialog {
         root.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
     }
 
-    private fun makeKyuBody(activity: LauncherActivity): android.webkit.WebView? {
+    private fun makeKyuBody(activity: AppCompatActivity): android.webkit.WebView? {
         var created: android.webkit.WebView? = null
         return try {
             val html = activity.assets.open("ravenos/faeryware/kyu-body.html")

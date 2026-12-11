@@ -28,7 +28,7 @@ object RavenMetaSceneOS {
             !dialogue.endsWith(KYU_APP_STINGER)) return
         val subject = detail.split('|').map { it.trim() }.filter { it.startsWith("package:") }
             .singleOrNull()?.substringAfter(':')?.takeIf { it.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) } ?: return
-        if (!dialogue.startsWith("App-entry report: $subject. ")) return
+        if (!dialogue.startsWith(appIntro(subject) + " ")) return
         if (retirement?.second?.let { it.owner == owner && it.subject == subject } == true) return
         postedBit = PostedBit(markerId, owner, subject, now)
     }
@@ -56,7 +56,7 @@ object RavenMetaSceneOS {
         if (family != "META_ATTRIBUTED_APP" || owner != "KYU") return dialogue
         val subject = detail.split('|').map { it.trim() }.filter { it.startsWith("package:") }
             .singleOrNull()?.substringAfter(':') ?: return dialogue
-        if (!retired(owner, subject) || !dialogue.startsWith("App-entry report: $subject. ")) return dialogue
+        if (!retired(owner, subject) || !dialogue.startsWith(appIntro(subject) + " ")) return dialogue
         return dialogue.removeSuffix(KYU_APP_STINGER)
     }
 
@@ -75,6 +75,9 @@ object RavenMetaSceneOS {
         if (complex.occurrence <= 0) return Beat("", "")
         if (!handles(marker.key)) return Beat(callback.text, callback.family)
         val fact = observe(marker, complex) ?: return Beat("", "")
+        // Transient OS chrome is still observed and retained as marker evidence, but does not earn a spoken beat.
+        if (fact.kind in setOf(Kind.APP, Kind.WINDOW) && fact.label in transientPackages) return Beat("", "")
+        if (fact.kind == Kind.NOTIFICATION && fact.label == null) return Beat("", "")
         return realize(fact, member.id)
     }
 
@@ -116,15 +119,26 @@ object RavenMetaSceneOS {
         }
     }
 
-    /** Preserve the same attributed factual sentence across member expression. */
+    // Exact package identities only; do not guess display names from arbitrary text.
+    private val transientPackages = setOf("com.android.systemui", "com.samsung.android.honeyboard",
+        "com.samsung.android.app.smartcapture", "com.google.android.inputmethod.latin", "com.android.inputmethod.latin")
+    private val friendlyPackages = mapOf("com.openai.chatgpt" to "ChatGPT", "com.android.chrome" to "Chrome",
+        "com.sec.android.app.sbrowser" to "Samsung Internet", "com.google.android.youtube" to "YouTube",
+        "com.google.android.apps.youtube.music" to "YouTube Music", "com.spotify.music" to "Spotify",
+        "com.android.settings" to "Settings", "com.ravenos.launcher" to "RavenOS")
+    private fun appIntro(pkg: String?): String = friendlyPackages[pkg]?.let { "Android reported $it in the foreground." }
+        ?: "App-entry report: $pkg."
+
+    /** Preserve attributed facts; expression adds no claim about the underlying task or screen content. */
     internal fun realize(fact: Fact, owner: String): Beat {
         val base = when (fact.kind) {
             Kind.APP -> buildString {
-                append("App-entry report: ").append(fact.label).append('.')
-                if (fact.count > 0) append(" ${fact.count} reported transitions in 15 seconds.")
+                append(appIntro(fact.label))
+                if (fact.count >= 4 || (fact.count > 0 && fact.label !in friendlyPackages)) append(" ${fact.count} reported transitions in 15 seconds.")
                 if (fact.visits > 0) append(" ${fact.visits} reported visits in the marker window.")
             }
-            Kind.WINDOW -> "Window-change report" + (fact.label?.let { " for $it" } ?: "") + "."
+            Kind.WINDOW -> friendlyPackages[fact.label]?.let { "Android reported a window change in $it." }
+                ?: ("Window-change report" + (fact.label?.let { " for $it" } ?: "") + ".")
             Kind.HOME -> "Launcher-home entry reported."
             Kind.MEDIA -> "Player reports ${fact.state?.lowercase(java.util.Locale.ROOT)}" +
                 (fact.title?.let { " for “$it”" + (fact.artist?.let { artist -> " (artist field: “$artist”)" } ?: "") } ?: "") + "."
@@ -139,6 +153,25 @@ object RavenMetaSceneOS {
             "PAIMON" -> " Worth examining that pattern."
             "ATOM" -> " Dad, maybe an optimization opportunity!"
             "NYX" -> " A little orbit. I'll keep quiet."
+            "YORI" -> " Editing pace: caffeinated."
+            "SYLPH" -> " Several stops on the map!"
+            "QIRA" -> " A transition count isn't an obligation."
+            "NEO" -> " That's a lot of scene cuts."
+            "JOKER" -> " The stage crew is getting a workout."
+            "LUMA" -> " A little whirlwind of transitions."
+            "AYRE" -> " No need to infer a new task from every switch."
+            else -> ""
+        } else if (fact.kind == Kind.HOME) when (owner) {
+            "KYU" -> " Welcome back, Raven! ♡"
+            "YORI" -> " Back on our own set. ✧"
+            "LUMA" -> " Home, sweet little Home. ♡"
+            "NYX" -> " A quiet place to land."
+            "SYLPH" -> " Home base!"
+            "QIRA" -> " Welcome back. You're in control."
+            "ATOM" -> " Welcome home, Dad!"
+            "PAIMON" -> " Home again. No extra inference required."
+            "NEO" -> " Back at the console."
+            "JOKER" -> " The curtain rises at Home!"
             else -> ""
         } else ""
         return Beat(base + expression, "META_ATTRIBUTED_${fact.kind.name}")

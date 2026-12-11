@@ -91,6 +91,7 @@ class RavenHomeActivity : AppCompatActivity() {
         setContentView(buildHome())
 
         RavenHomeAura.attach(this)
+        RavenMenu.attachChat(this)
         ContextCompat.registerReceiver(
             this,
             officeReceiver,
@@ -484,6 +485,7 @@ class RavenHomeActivity : AppCompatActivity() {
             "Office Auto",
             "Cycle Haunt",
             "Sleep Office",
+            "ChatOS · local conversation",
         )
         AlertDialog.Builder(this)
             .setTitle("RavenOS")
@@ -495,6 +497,7 @@ class RavenHomeActivity : AppCompatActivity() {
                     3 -> RavenOfficeBarService.auto(this)
                     4 -> RavenOfficeBarService.cycleHaunt(this)
                     5 -> RavenOfficeBarService.disable(this)
+                    6 -> RavenLocalChatDialog.choose(this)
                 }
             }
             .show()

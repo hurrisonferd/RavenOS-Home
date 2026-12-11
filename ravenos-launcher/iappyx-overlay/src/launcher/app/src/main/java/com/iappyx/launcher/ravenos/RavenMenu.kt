@@ -8,15 +8,18 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 import com.iappyx.launcher.LauncherActivity
 import java.lang.ref.WeakReference
 
 /** Explicit launcher escape hatch; gestures remain optional shortcuts. */
 object RavenMenu {
     private const val TAG = "ravenos_edge_menu"
+    private const val CHAT_TAG = "ravenos_chatos_edge"
     private var tabRef: WeakReference<TextView>? = null
 
     fun attach(activity: LauncherActivity) {
+        attachChat(activity)
         val content = activity.findViewById<FrameLayout>(android.R.id.content) ?: return
         val existing = content.findViewWithTag<View>(TAG) as? TextView
         if (existing != null) {
@@ -51,6 +54,32 @@ object RavenMenu {
             },
         )
         tabRef = WeakReference(tab)
+    }
+
+    /** Direct local ChatOS entry, shared by Home and Studio. No cross-app overlay or new permission. */
+    fun attachChat(activity: AppCompatActivity) {
+        val content = activity.findViewById<FrameLayout>(android.R.id.content) ?: return
+        if (content.findViewWithTag<View>(CHAT_TAG) != null) return
+        val density = activity.resources.displayMetrics.density
+        val tab = TextView(activity).apply {
+            tag = CHAT_TAG
+            text = "CHAT"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setTypeface(typeface, Typeface.BOLD)
+            elevation = 20f * density
+            background = GradientDrawable().apply {
+                cornerRadius = 18f * density
+                setColor(0xE51A111B.toInt())
+                setStroke((1.2f * density).toInt().coerceAtLeast(1), 0xFFFF4FA3.toInt())
+            }
+            contentDescription = "Open local ChatOS member chooser"
+            isFocusable = true
+            setOnClickListener { RavenLocalChatDialog.choose(activity) }
+        }
+        content.addView(tab, FrameLayout.LayoutParams((48 * density).toInt(), (48 * density).toInt(),
+            Gravity.END or Gravity.CENTER_VERTICAL))
     }
 
     fun open(activity: LauncherActivity) {
