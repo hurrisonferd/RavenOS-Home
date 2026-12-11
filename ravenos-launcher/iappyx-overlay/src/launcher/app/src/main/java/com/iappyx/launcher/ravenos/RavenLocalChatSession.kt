@@ -195,17 +195,57 @@ internal class RavenLocalChatSession(val owner: String) {
         }
     }
 
-    private data class ReferenceSubject(val scope: String, val concept: String)
+    private data class ReferenceSubject(val scope: String, val concept: String, val boundAt: Long)
     private data class ReferenceAnswer(val text: String, val subject: ReferenceSubject? = null)
     private var referenceSubject: ReferenceSubject? = null
-    private fun referenceRows(scope: String, concept: String): List<ReferenceFact> = listOf(
-        ReferenceFact("arena", "boost", ReferenceRelation.CONSUMES, "energy"),
-        ReferenceFact("arena", "energy", ReferenceRelation.RECOVERS_WHEN_IDLE, "boost"),
-        ReferenceFact("arena", "guard", ReferenceRelation.REDUCES, "impact"),
-        ReferenceFact("racer", "boost", ReferenceRelation.CONSUMES, "charge"),
-    ).filter { it.scope == scope && (it.subject == concept || it.objectTerm == concept) }
+    // Versioned synthetic data only; no external loader or permission grant.
+    private data class ReferencePack(val facts: List<ReferenceFact>, val aliases: Map<Pair<String, String>, List<String>>)
+    private fun parseReferencePack(data: String): ReferencePack? {
+        if (data.length > 8192) return null
+        val lines = data.lines()
+        if (lines.firstOrNull() != "SYNTHETIC_REFERENCE_V1" || lines.size !in 2..65) return null
+        val facts = mutableListOf<ReferenceFact>()
+        val aliases = linkedMapOf<Pair<String, String>, MutableList<String>>()
+        val term = Regex("[a-z]{1,32}")
+        for (line in lines.drop(1)) {
+            val p = line.split('|')
+            if (p.size !in 4..5 || p[1] !in setOf("arena", "racer")) return null
+            if (p[0] == "FACT" && p.size == 5) {
+                val rel = ReferenceRelation.entries.firstOrNull { it.name == p[3] } ?: return null
+                if (!term.matches(p[2]) || !term.matches(p[4]) || facts.any { it.scope == p[1] && it.subject == p[2] }) return null
+                facts += ReferenceFact(p[1], p[2], rel, p[4])
+            } else if (p[0] == "ALIAS" && p.size == 4 && term.matches(p[2]) && term.matches(p[3])) {
+                val targets = aliases.getOrPut(p[1] to p[2]) { mutableListOf() }
+                if (p[3] in targets) return null
+                targets += p[3]
+            } else return null
+        }
+        if (facts.isEmpty() || aliases.any { (key, targets) -> targets.any { target -> facts.none {
+                it.scope == key.first && (it.subject == target || it.objectTerm == target) } } }) return null
+        return ReferencePack(facts, aliases)
+    }
+    internal fun validSyntheticReferencePack(data: String): Boolean = parseReferencePack(data) != null
+    private val referencePack by lazy { checkNotNull(parseReferencePack(
+        "SYNTHETIC_REFERENCE_V1\n" +
+        "FACT|arena|boost|CONSUMES|energy\n" +
+        "FACT|arena|energy|RECOVERS_WHEN_IDLE|boost\n" +
+        "FACT|arena|guard|REDUCES|impact\n" +
+        "FACT|racer|boost|CONSUMES|charge\n" +
+        "ALIAS|arena|dash|boost\nALIAS|arena|shield|guard\nALIAS|arena|power|energy\n" +
+        "ALIAS|arena|drive|boost\nALIAS|arena|drive|guard\nALIAS|racer|dash|boost\nALIAS|racer|drive|boost"
+    )) }
+    private fun referenceRows(scope: String, concept: String): List<ReferenceFact> = referencePack.facts
+        .filter { it.scope == scope && (it.subject == concept || it.objectTerm == concept) }
+    private val referenceFrames by lazy {
+        val domains = "(?<scope>arena|racer)"
+        val term = "(?<term>[a-z]{1,32})"
+        val questions = listOf("what does $term do", "explain $term", "describe $term", "tell me about $term")
+        questions.map { Regex("in $domains reference, $it") } +
+            listOf("what is $term", "explain $term", "describe $term", "tell me about $term")
+                .map { Regex("$it in the $domains reference") }
+    }
 
-    private fun referenceReply(raw: String): ReferenceAnswer? {
+    private fun referenceReply(raw: String, now: Long): ReferenceAnswer? {
         if (owner !in setOf("KYU", "PAIMON", "NYX") || raw.any {
                 it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return null
         val text = raw.lowercase(java.util.Locale.ROOT).trim().trimEnd('?', '.', '!').trim()
@@ -215,7 +255,7 @@ internal class RavenLocalChatSession(val owner: String) {
             else -> null
         }
         if (follow != null) {
-            val prior = referenceSubject ?: return null
+            val prior = referenceSubject?.takeIf { it.boundAt >= 0 && now >= it.boundAt && now - it.boundAt <= 120_000L } ?: return null
             val rows = referenceRows(prior.scope, prior.concept).filter { it.relation == follow }
             val kind = if (follow == ReferenceRelation.CONSUMES) "cost" else "recovery"
             return ReferenceAnswer(if (rows.isEmpty())
@@ -223,13 +263,12 @@ internal class RavenLocalChatSession(val owner: String) {
             else "Synthetic ${prior.scope} reference: " + rows.joinToString(" ") { it.attributed() } +
                 " The reference gives no numerical amount. Current game state is unknown.")
         }
-        val leading = Regex("in (arena|racer) reference, (?:what does ([a-z]{1,32}) do|explain ([a-z]{1,32}))").matchEntire(text)
-        val trailing = Regex("what is ([a-z]{1,32}) in the (arena|racer) reference").matchEntire(text)
-        val scope = leading?.groupValues?.get(1) ?: trailing?.groupValues?.get(2) ?: return null
-        val term = leading?.let { it.groupValues[2].ifEmpty { it.groupValues[3] } }
-            ?: trailing?.groupValues?.get(1) ?: return null
-        val concept = when (term) { "dash" -> "boost"; "shield" -> "guard"; "power" -> "energy"; else -> term }
-        // Domain, stable subject and relation are separate; only this embedded synthetic pack is admitted.
+        val match = referenceFrames.firstNotNullOfOrNull { it.matchEntire(text) } ?: return null
+        val scope = match.groups["scope"]!!.value
+        val term = match.groups["term"]!!.value
+        val targets = referencePack.aliases[scope to term] ?: listOf(term)
+        if (targets.size != 1) return ReferenceAnswer("Ambiguous reference: $term could mean ${targets.sorted().joinToString(" or ")}. Please choose a concept. Current game state is unknown.")
+        val concept = targets.single()
         val rows = referenceRows(scope, concept)
         if (rows.isEmpty()) return ReferenceAnswer("No eligible synthetic reference for that term. Current game state is unknown.")
         val linked = rows.any { a -> a.relation == ReferenceRelation.CONSUMES && rows.any { b ->
@@ -242,7 +281,7 @@ internal class RavenLocalChatSession(val owner: String) {
             else -> ""
         }
         return ReferenceAnswer("Synthetic $scope reference: " + rows.joinToString(" ") { it.attributed() } +
-            " Current game state is unknown." + contribution, ReferenceSubject(scope, concept))
+            " Current game state is unknown." + contribution, ReferenceSubject(scope, concept, now))
     }
 
     /** Deterministic intent grammar; unmatched input remains pending for existing provider or cancellation. */
@@ -250,7 +289,7 @@ internal class RavenLocalChatSession(val owner: String) {
         window: RavenCommentaryContext.WindowOwner? = null,
         eyeMotion: RavenCommentaryContext.Motion? = null, media: Media? = null, now: Long = 0L): String? {
         if (closed || eyeOnly || pending !== expected) return null
-        referenceReply(expected.raw)?.let {
+        referenceReply(expected.raw, now)?.let {
             mediaSubject = null
             mediaSubjectAt = null
             return finish(expected, RavenIntelligenceResult(true, it.text, "deterministic"), "deterministic", localOnly = true)
