@@ -2,7 +2,9 @@ package com.iappyx.launcher.ravenos
 
 /** ChatOS hot slice for one explicitly chosen resident. No durable memory or effect dispatch. */
 internal class RavenLocalChatSession(val owner: String) {
-    data class Turn(val raw: String, val reply: String, val localOnly: Boolean = false)
+    enum class LocalScope { MEDIA, REFERENCE }
+    data class Turn(val raw: String, val reply: String, val localOnly: Boolean = false,
+        val localScope: LocalScope? = null)
     class Pending internal constructor(val raw: String, val request: RavenIntelligenceRequest)
     private val turns = ArrayList<Turn>()
     private var pending: Pending? = null
@@ -66,7 +68,7 @@ internal class RavenLocalChatSession(val owner: String) {
         return begin(raw)?.also { eyeOnly = true }
     }
 
-    @Synchronized fun finish(expected: Pending, result: RavenIntelligenceResult?, providerId: String, localOnly: Boolean = false): String? {
+    @Synchronized fun finish(expected: Pending, result: RavenIntelligenceResult?, providerId: String, localOnly: Boolean = false, localScope: LocalScope? = null): String? {
         if (closed || pending !== expected) return null
         pending = null
         referenceSubject = null
@@ -77,7 +79,7 @@ internal class RavenLocalChatSession(val owner: String) {
             reply.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
         pose = BodyPose.SIGNAL
         if (!eyeOnly) {
-            turns += Turn(expected.raw, reply, localOnly)
+            turns += Turn(expected.raw, reply, localOnly, if (localOnly) localScope else null)
             while (turns.size > 2) turns.removeAt(0)
         }
         return reply
@@ -110,7 +112,7 @@ internal class RavenLocalChatSession(val owner: String) {
     @Synchronized fun clearMediaContext() {
         mediaSubject = null
         mediaSubjectAt = null
-        turns.removeAll { it.localOnly }
+        turns.removeAll { it.localOnly && it.localScope != LocalScope.REFERENCE }
     }
 
     private fun mediaReply(intent: String, media: Media?, now: Long): String? {
@@ -384,7 +386,7 @@ internal class RavenLocalChatSession(val owner: String) {
             data.length > 8192 || packDigest(data) != candidate.digest) return false
         importedPack = candidate.pack
         referenceSubject = null
-        turns.removeAll { it.localOnly }
+        turns.removeAll { it.localOnly && it.localScope != LocalScope.MEDIA }
         return true
     }
     @Synchronized internal fun cancelReferencePreview() { pendingPack = null }
@@ -392,7 +394,7 @@ internal class RavenLocalChatSession(val owner: String) {
         pendingPack = null
         importedPack = null
         referenceSubject = null
-        turns.removeAll { it.localOnly }
+        turns.removeAll { it.localOnly && it.localScope != LocalScope.MEDIA }
     }
     private fun activeReferencePack(): ReferencePack = importedPack ?: referencePack
     private fun referenceRows(scope: String, concept: String): List<ReferenceFact> = activeReferencePack().facts
@@ -515,14 +517,14 @@ internal class RavenLocalChatSession(val owner: String) {
         referenceReply(expected.raw, now)?.let {
             mediaSubject = null
             mediaSubjectAt = null
-            return finish(expected, RavenIntelligenceResult(true, it.text, "deterministic"), "deterministic", localOnly = true)
+            return finish(expected, RavenIntelligenceResult(true, it.text, "deterministic"), "deterministic", localOnly = true, localScope = LocalScope.REFERENCE)
                 ?.also { _ -> referenceSubject = it.subject }
         }
         referenceSubject = null
         if (owner != "KYU") return null
         val intent = canonicalIntent(expected.raw)
         mediaReply(intent, media, now)?.let {
-            return finish(expected, RavenIntelligenceResult(true, it, "deterministic"), "deterministic", localOnly = true)
+            return finish(expected, RavenIntelligenceResult(true, it, "deterministic"), "deterministic", localOnly = true, localScope = LocalScope.MEDIA)
         }
         val contextual = contextualReply(intent)
         val reply = when (intent) {
