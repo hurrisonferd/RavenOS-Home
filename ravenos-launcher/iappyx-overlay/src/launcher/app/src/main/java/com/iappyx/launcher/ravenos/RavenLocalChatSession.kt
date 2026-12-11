@@ -21,7 +21,9 @@ internal class RavenLocalChatSession(val owner: String) {
     @Synchronized fun begin(raw: String, window: RavenCommentaryContext.WindowOwner? = null,
         eyeMotion: RavenCommentaryContext.Motion? = null): Pending? {
         if (closed || eyeOnly || pending != null || raw.isBlank() || raw.length > 400 ||
-            raw.any { it.isISOControl() && it != '\n' && it != '\t' }) return null
+            raw.any { it.isISOControl() && it != '\n' && it != '\t' } ||
+            raw.trimStart().startsWith("SYNTHETIC_REFERENCE_", ignoreCase = true)) return null
+        cancelReferencePreview()
         contextAct = null
         val system = buildString {
             append("Conversation only. Reply naturally as the selected resident; do not switch speakers, claim tools, or execute actions. Respect corrections, humor, and ambiguity. Do not invent memory or observations.\n")
@@ -283,7 +285,48 @@ internal class RavenLocalChatSession(val owner: String) {
         "ALIAS|racer|stopper|brake\n" +
         "ALIAS|racer|vent|cooling"
     )) }
-    private fun referenceRows(scope: String, concept: String): List<ReferenceFact> = referencePack.facts
+    // Explicit, session-local import of exact pinned fictional candidate packs only.
+    internal class PackPreview internal constructor(val version: String, val factCount: Int, val aliasCount: Int)
+    private data class PendingPack(val preview: PackPreview, val pack: ReferencePack, val digest: String, val at: Long)
+    private var pendingPack: PendingPack? = null
+    private var importedPack: ReferencePack? = null
+    private fun packDigest(data: String): String = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(data.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    @Synchronized internal fun previewReferencePack(data: String, now: Long): PackPreview? {
+        pendingPack = null
+        if (closed || eyeOnly || pending != null || owner !in setOf("KYU", "PAIMON", "NYX") ||
+            now < 0 || data.length > 8192) return null
+        val digest = packDigest(data)
+        val version = when (digest) {
+            "16dc600a8aaba5b6b1d6cd2dfab9829ab43e6c20cf7cf8dd7283f880ff143ac1" -> "V1"
+            "3bf4c3b6851d63e8bc83003760c047e1f753ff64fa20264021f2bdf88330aff9" -> "V2"
+            else -> return null
+        }
+        val pack = parseReferencePack(data) ?: return null
+        val preview = PackPreview(version, pack.facts.size, pack.aliases.values.sumOf { it.size })
+        pendingPack = PendingPack(preview, pack, digest, now)
+        return preview
+    }
+    @Synchronized internal fun confirmReferencePack(preview: PackPreview, data: String, now: Long): Boolean {
+        val candidate = pendingPack ?: return false
+        if (candidate.preview !== preview) return false
+        pendingPack = null
+        if (closed || eyeOnly || pending != null || now < candidate.at || now - candidate.at > 120_000L ||
+            data.length > 8192 || packDigest(data) != candidate.digest) return false
+        importedPack = candidate.pack
+        referenceSubject = null
+        turns.removeAll { it.localOnly }
+        return true
+    }
+    @Synchronized internal fun cancelReferencePreview() { pendingPack = null }
+    @Synchronized internal fun clearReferencePack() {
+        pendingPack = null
+        importedPack = null
+        referenceSubject = null
+        turns.removeAll { it.localOnly }
+    }
+    private fun activeReferencePack(): ReferencePack = importedPack ?: referencePack
+    private fun referenceRows(scope: String, concept: String): List<ReferenceFact> = activeReferencePack().facts
         .filter { it.scope == scope && (it.subject == concept || it.objectTerm == concept) }
     private val referenceFrames by lazy {
         val domains = "(?<scope>arena|racer)"
@@ -315,7 +358,7 @@ internal class RavenLocalChatSession(val owner: String) {
         val match = referenceFrames.firstNotNullOfOrNull { it.matchEntire(text) } ?: return null
         val scope = match.groups["scope"]!!.value
         val term = match.groups["term"]!!.value
-        val targets = referencePack.aliases[scope to term] ?: listOf(term)
+        val targets = activeReferencePack().aliases[scope to term] ?: listOf(term)
         if (targets.size != 1) return ReferenceAnswer("Ambiguous reference: $term could mean ${targets.sorted().joinToString(" or ")}. Please choose a concept. Current game state is unknown.")
         val concept = targets.single()
         val rows = referenceRows(scope, concept)
@@ -364,7 +407,7 @@ internal class RavenLocalChatSession(val owner: String) {
     }
 
     @Synchronized fun cancel(expected: Pending) { if (pending === expected) { pending = null; referenceSubject = null; pose = BodyPose.PERCH } }
-    @Synchronized fun close() { closed = true; pending = null; contextAct = null; referenceSubject = null; mediaSubject = null; mediaSubjectAt = null; turns.clear(); pose = BodyPose.CLOSED }
+    @Synchronized fun close() { closed = true; pending = null; clearReferencePack(); contextAct = null; referenceSubject = null; mediaSubject = null; mediaSubjectAt = null; turns.clear(); pose = BodyPose.CLOSED }
     companion object {
         const val EYE_EXCERPT_LIMIT = 240
         const val REPLY_BUDGET_MS = 12_000L
