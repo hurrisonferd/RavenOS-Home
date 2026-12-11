@@ -234,6 +234,54 @@ object RavenMetaSceneOS {
         }
     }
 
+
+    // A projection of the already-admitted marker ring, never a new sensor or memory.
+    internal data class SceneReport(val id: String, val key: String, val detail: String,
+        val source: String, val at: Long, val tags: Set<String>)
+
+    internal data class JoinedBeat(val text: String, val priorId: String)
+
+    /** Join two historical reports, not a claim about the present OS or audible sound.
+     * A newer invalidation is a barrier, never a reason to search farther back. */
+    internal fun joinReports(fact: Fact, owner: String, currentId: String,
+        history: List<SceneReport>): JoinedBeat? {
+        if (fact.kind !in setOf(Kind.APP, Kind.HOME) || fact.count >= 4 || fact.visits != 0) return null
+        val app = if (fact.kind == Kind.HOME) "RavenOS Home" else friendlyPackages[fact.label] ?: return null
+        val current = history.lastOrNull() ?: return null
+        if (current.id != currentId || current.id.isBlank() || current.at < 0L ||
+            current.source != "ANDROID" || "BOUNDARY" in current.tags) return null
+        if (current.key != (if (fact.kind == Kind.APP) "APP_ENTER" else "HOME_ENTER")) return null
+        if (history.any { it.at < 0L || it.at > current.at || it.id.isBlank() } ||
+            history.map { it.id }.distinct().size != history.size ||
+            history.zipWithNext().any { (a,b) -> a.at > b.at }) return null
+        for (prior in history.dropLast(1).asReversed()) {
+            if (current.at - prior.at > 30_000L) break
+            if ("BOUNDARY" in prior.tags || prior.key in setOf("FOREGROUND_UNAVAILABLE", "USER_PRESENT",
+                    "DEVICE", "NIGHT", "MEDIA_IDLE", "MEDIA_ACTIVE")) return null
+            if (prior.key != "MEDIA_SESSION") continue
+            if (prior.at >= current.at || prior.source != "ANDROID" || "MEDIA_STOP" in prior.tags ||
+                prior.detail.length > 520 || prior.detail.any { it.isISOControl() ||
+                    Character.getType(it) == Character.FORMAT.toInt() }) return null
+            fun field(name: String): String? = prior.detail.split('|').map { it.trim() }
+                .filter { ':' in it && it.substringBefore(':').equals(name, true) }.singleOrNull()
+                ?.substringAfter(':')?.trim()?.takeIf { it.isNotBlank() }
+            if (field("state")?.uppercase(java.util.Locale.ROOT) != "PLAYING") return null
+            val title = field("title")?.takeIf { it.length <= 48 } ?: return null
+            val ending = when (owner) {
+                "KYU" -> " Two departments, one clipboard! ♡"
+                "PAIMON" -> " Two reports, one interesting sequence."
+                "ATOM" -> " Dad, two observed edges!"
+                "NYX" -> " A quiet little montage."
+                "YORI" -> " A scene cut with a soundtrack report. ✧"
+                "SYLPH" -> " New destination, soundtrack on the map!"
+                else -> return null
+            }
+            val text = "Player reported “$title” playing, then Android reported $app.$ending"
+            return JoinedBeat(text, prior.id).takeIf { text.length <= 196 }
+        }
+        return null
+    }
+
     internal fun namedMediaBeat(detail: String, tags: Set<String>, owner: String): Beat? {
         if (owner != "KYU" || "BOUNDARY" in tags || "MEDIA_STOP" in tags) return null
         if (detail.length > 520 || detail.any { it.isISOControl() }) return null
