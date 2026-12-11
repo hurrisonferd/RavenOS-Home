@@ -32,9 +32,22 @@ object RavenGoblinBrain {
         val member = cast(context, marker, complex, manualOwner, quiet)
         val meta = if (attributedOnly) null else RavenMetaCommentaryOS.compose(context, member, marker, complex, episode)
         val sceneBeat = if (attributedOnly) null else RavenMetaGoblinDialogueOS.select(context, member, marker, complex, episode)
-        val fusedScene = RavenMetaSceneOS.compose(context, member, marker, complex, callback)
-        val allowed = (!attributedOnly || fusedScene.text.isNotBlank()) &&
+        val baseScene = RavenMetaSceneOS.compose(context, member, marker, complex, callback)
+        val allowed = (!attributedOnly || baseScene.text.isNotBlank()) &&
             RavenInterruptibilityOS.allow(context, marker, complex, hauntMode, quiet)
+        val joined = if (allowed && attributedOnly && sense.trusted && !quiet &&
+            marker.key in setOf("APP_ENTER", "HOME_ENTER") &&
+            RavenMediaSessionSenseOS.canUseAmbientReport(context)) {
+            val admitted = RavenMarkerBus.recent(context, 64)
+            val fact = RavenMetaSceneOS.observe(marker, complex)
+            if (fact != null && admitted.lastOrNull() == marker)
+                RavenMetaSceneOS.joinReports(fact, member.id, marker.id, admitted.map {
+                    RavenMetaSceneOS.SceneReport(it.id, it.key, it.detail, it.source, it.at, it.tags)
+                })
+            else null
+        } else null
+        val fusedScene = joined?.let { RavenMetaSceneOS.Beat(it.text, "META_ATTRIBUTED_SCENE_JOIN") }
+            ?: baseScene
         val visual = RavenVisualAtlas.resolve(member.id, marker, complex)
         val character = if (attributedOnly) null else RavenDialogueBank.select(member, marker, complex, visual, episode)
 
@@ -60,7 +73,8 @@ object RavenGoblinBrain {
         val zone = RavenOfficeGeography.zone(member.id, marker, complex)
         val highlight = RavenHighlightOS.score(marker, complex, episode)
         val now = System.currentTimeMillis()
-        val proof = "${sense.route}:${marker.source}:${marker.id}:${marker.key}"
+        val proof = "${sense.route}:${marker.source}:${marker.id}:${marker.key}" +
+            (joined?.let { "|prior:MEDIA_SESSION:${it.priorId}" } ?: "")
         val packet = RavenReactionPacket(
             markerId = marker.id,
             owner = member.id,

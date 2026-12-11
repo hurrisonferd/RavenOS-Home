@@ -160,7 +160,10 @@ class RavenOfficeBarService : Service() {
         val epoch = presentationEpoch
         fun settle(candidate: RavenReactionPacket) {
             if (epoch != presentationEpoch || !isEnabled(this)) return
-            val eligible = if (RavenInterruptibilityOS.canPostAmbient(quietGeneration)) candidate else
+            val joinedStillEligible = candidate.dialogueFamily != "META_ATTRIBUTED_SCENE_JOIN" ||
+                (RavenMediaSessionSenseOS.canUseAmbientReport(this) &&
+                    RavenMarkerBus.recent(this, 64).lastOrNull()?.id == candidate.markerId)
+            val eligible = if (joinedStillEligible && RavenInterruptibilityOS.canPostAmbient(quietGeneration)) candidate else
                 candidate.copy(dialogue = "", authorNote = "", dialogueFamily = "SILENCE", interruptible = false)
             val filtered = RavenMetaSceneOS.filterRetiredPost(eligible.owner, eligible.dialogueFamily,
                 eligible.detail, eligible.dialogue)

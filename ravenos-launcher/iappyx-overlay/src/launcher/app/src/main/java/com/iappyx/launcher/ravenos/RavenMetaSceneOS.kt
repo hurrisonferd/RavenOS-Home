@@ -60,7 +60,7 @@ object RavenMetaSceneOS {
         return dialogue.removeSuffix(KYU_APP_STINGER)
     }
 
-    /** These lanes must not fall back to cross-sensor narrative or legacy stingers. */
+    /** These lanes require an admitted fact; only the bounded report join may enrich them. */
     internal fun handles(key: String): Boolean = key in setOf("APP_ENTER", "WINDOW_CHANGE", "HOME_ENTER",
         "MEDIA_SESSION", "MEDIA_ACTIVE", "MEDIA_IDLE", "SCREEN_VISUAL", "SCREEN_TEXT",
         "NOTIFICATION_POSTED", "NOTIFICATION_REMOVED", "FOREGROUND_UNAVAILABLE", "USER_PRESENT")
@@ -251,6 +251,9 @@ object RavenMetaSceneOS {
         if (current.id != currentId || current.id.isBlank() || current.at < 0L ||
             current.source != "ANDROID" || "BOUNDARY" in current.tags) return null
         if (current.key != (if (fact.kind == Kind.APP) "APP_ENTER" else "HOME_ENTER")) return null
+        if (fact.kind == Kind.APP && current.detail.split('|').map { it.trim() }
+                .filter { it.substringBefore(':').equals("package", true) && ':' in it }
+                .singleOrNull()?.substringAfter(':')?.trim() != fact.label) return null
         if (history.any { it.at < 0L || it.at > current.at || it.id.isBlank() } ||
             history.map { it.id }.distinct().size != history.size ||
             history.zipWithNext().any { (a,b) -> a.at > b.at }) return null
@@ -266,6 +269,7 @@ object RavenMetaSceneOS {
                 .filter { ':' in it && it.substringBefore(':').equals(name, true) }.singleOrNull()
                 ?.substringAfter(':')?.trim()?.takeIf { it.isNotBlank() }
             if (field("state")?.uppercase(java.util.Locale.ROOT) != "PLAYING") return null
+            if (field("package")?.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) != true) return null
             val title = field("title")?.takeIf { it.length <= 48 } ?: return null
             val ending = when (owner) {
                 "KYU" -> " Two departments, one clipboard! ♡"
