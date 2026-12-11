@@ -95,6 +95,9 @@ internal object RavenLocalChatDialog {
         val send = Button(activity).apply { text = "SEND" }
         val retire = Button(activity).apply { visibility = android.view.View.GONE }
         root.addView(input)
+        val packButton = Button(activity).apply { text = "PREVIEW PINNED PACK" }
+        val clearPack = Button(activity).apply { text = "CLEAR IMPORTED PACK" }
+        if (owner in setOf("KYU", "PAIMON", "NYX")) { root.addView(packButton); root.addView(clearPack) }
         root.addView(shareWindow)
         root.addView(shareEye)
         if (owner == "KYU") {
@@ -154,10 +157,47 @@ internal object RavenLocalChatDialog {
             transcript.text = session.history().joinToString("\n\n") { "Raven: ${it.raw}\n${resident.marker} $owner: ${it.reply}" }
                 .ifBlank { "Session only · ${resident.marker} $owner" }
         }
+        var packPreview: RavenLocalChatSession.PackPreview? = null
+        fun clearPackPreview() {
+            packPreview = null
+            session.cancelReferencePreview()
+            packButton.text = "PREVIEW PINNED PACK"
+        }
+        packButton.setOnClickListener {
+            if (!foreground() || !send.isEnabled) return@setOnClickListener
+            val raw = input.text.toString()
+            val existing = packPreview
+            if (existing == null) {
+                packPreview = session.previewReferencePack(raw, SystemClock.elapsedRealtime())
+                val preview = packPreview
+                if (preview == null) status.text = "Paste exact pinned synthetic V1 or V2 text; nothing imported."
+                else {
+                    status.text = "Fictional pack ${preview.version}: ${preview.factCount} facts, ${preview.aliasCount} aliases. Confirm unchanged text for this chat only."
+                    packButton.text = "CONFIRM PACK"
+                }
+            } else {
+                val accepted = session.confirmReferencePack(existing, raw, SystemClock.elapsedRealtime())
+                clearPackPreview()
+                if (accepted) {
+                    input.setText("")
+                    render()
+                    status.text = "Synthetic pack selected for this chat; cleared on focus loss."
+                } else status.text = "Preview changed or expired; nothing imported."
+            }
+        }
+        clearPack.setOnClickListener {
+            if (!foreground() || !send.isEnabled) return@setOnClickListener
+            clearPackPreview()
+            session.clearReferencePack()
+            render()
+            status.text = "Imported pack cleared; built-in fictional library restored."
+        }
         shareMedia.setOnCheckedChangeListener { _, enabled ->
             if (!enabled) { session.clearMediaContext(); render() }
         }
         fun suspendVoice() {
+            clearPackPreview()
+            session.clearReferencePack()
             clearRetirement()
             releaseQuiet()
             shareMedia.isChecked = false
@@ -218,6 +258,7 @@ internal object RavenLocalChatDialog {
         }
         send.setOnClickListener {
             if (!active) return@setOnClickListener
+            clearPackPreview()
             retirementPreview = null
             retire.visibility = android.view.View.GONE
             voice.cancelCapture()
@@ -236,7 +277,7 @@ internal object RavenLocalChatDialog {
             } catch (_: Exception) { null } else null
             val pending = session.begin(input.text.toString(), window, motion)
             if (pending == null) {
-                status.text = "Enter 1–400 characters; only one message at a time."
+                status.text = "Enter 1–400 characters; use Preview pinned pack for pack text. Only one message at a time."
                 return@setOnClickListener
             }
             val media = if (owner == "KYU" && shareMedia.isChecked && foreground())
