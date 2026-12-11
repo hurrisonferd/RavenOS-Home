@@ -337,10 +337,48 @@ internal class RavenLocalChatSession(val owner: String) {
                 .map { Regex("$it in the $domains reference") }
     }
 
+    /** Read-only two-edge reasoning over the selected synthetic pack. No live state or dispatch. */
+    private fun procedureReply(text: String): ReferenceAnswer? {
+        val match = Regex("in (arena|racer) reference, (how can i achieve|what could affect) ([a-z]{1,32})").matchEntire(text) ?: return null
+        val (scope, question, term) = match.destructured
+        val pack = activeReferencePack()
+        val targets = pack.aliases[scope to term] ?: listOf(term)
+        if (targets.size != 1) return ReferenceAnswer("Ambiguous reference: $term could mean ${targets.sorted().joinToString(" or ")}. Please choose a concept. Current game state is unknown.")
+        val concept = targets.single()
+        val facts = pack.facts.filter { it.scope == scope }
+        val goal = question == "how can i achieve"
+        val candidates = facts.filter { it.objectTerm == concept && if (goal) it.relation == ReferenceRelation.ENABLES else
+            it.relation in setOf(ReferenceRelation.INCREASES, ReferenceRelation.REDUCES) }
+        val unknown = "Current game state is unknown."
+        if (candidates.isEmpty()) return ReferenceAnswer("No eligible synthetic procedure for $concept in $scope. $unknown")
+        // Do not silently truncate or choose one of several alternatives.
+        if (candidates.size > 3) return ReferenceAnswer("Several reference alternatives exist. Narrow the question. $unknown")
+        val details = if (goal) candidates.map { edge ->
+            val prerequisites = facts.filter { it.subject == edge.subject && it.relation == ReferenceRelation.REQUIRES }
+            val check = if (prerequisites.isEmpty()) "Prerequisites not specified; verify before considering ${edge.subject}."
+                else "Check ${prerequisites.joinToString(" and ") { it.objectTerm }}, then consider ${edge.subject}."
+            (prerequisites + edge).joinToString(" ") { it.attributed() } + " " + check
+        }.joinToString(" ") else candidates.joinToString(" ") { it.attributed() }
+        val caution = if (goal) "Stop if a prerequisite is unmet or unknown." else {
+            val opposing = candidates.map { it.relation }.distinct().size > 1
+            (if (opposing) "The reference lists opposing effects; " else "The reference lists possible effects; ") +
+                "this does not establish the current cause."
+        }
+        val contribution = when (owner) {
+            "KYU" -> "Check the smallest useful step first."
+            "PAIMON" -> "Distinguish the stated rule from its applicability."
+            "NYX" -> "If the goal is already met, no change is implied."
+            else -> ""
+        }
+        val answer = "Synthetic $scope advisory: $details $caution $unknown $contribution"
+        return ReferenceAnswer(if (answer.length <= 600) answer else "Reference evidence exceeds this reply limit; narrow the question. $unknown")
+    }
+
     private fun referenceReply(raw: String, now: Long): ReferenceAnswer? {
         if (owner !in setOf("KYU", "PAIMON", "NYX") || raw.any {
                 it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return null
         val text = raw.lowercase(java.util.Locale.ROOT).trim().trimEnd('?', '.', '!').trim()
+        procedureReply(text)?.let { return it }
         val follow = when (text) {
             "how much does it cost" -> ReferenceRelation.CONSUMES
             "what about recovery" -> ReferenceRelation.RECOVERS_WHEN_IDLE
