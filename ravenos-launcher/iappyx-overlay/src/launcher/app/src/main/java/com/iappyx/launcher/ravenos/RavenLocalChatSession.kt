@@ -200,7 +200,7 @@ internal class RavenLocalChatSession(val owner: String) {
         }
     }
 
-    private data class ReferenceSubject(val scope: String, val concept: String, val boundAt: Long)
+    private data class ReferenceSubject(val scope: String, val concept: String, val boundAt: Long, val procedure: String? = null)
     private data class ReferenceAnswer(val text: String, val subject: ReferenceSubject? = null)
     private var referenceSubject: ReferenceSubject? = null
     // Versioned synthetic data only; no external loader or permission grant.
@@ -338,7 +338,7 @@ internal class RavenLocalChatSession(val owner: String) {
     }
 
     /** Read-only two-edge reasoning over the selected synthetic pack. No live state or dispatch. */
-    private fun procedureReply(text: String): ReferenceAnswer? {
+    private fun procedureReply(text: String, now: Long): ReferenceAnswer? {
         val match = Regex("in (arena|racer) reference, (how can i achieve|what could affect) ([a-z]{1,32})").matchEntire(text) ?: return null
         val (scope, question, term) = match.destructured
         val pack = activeReferencePack()
@@ -371,6 +371,29 @@ internal class RavenLocalChatSession(val owner: String) {
             else -> ""
         }
         val answer = "Synthetic $scope advisory: $details $caution $unknown $contribution"
+        return if (answer.length <= 600) ReferenceAnswer(answer, ReferenceSubject(scope, concept, now, if (goal) "GOAL" else "EFFECT"))
+        else ReferenceAnswer("Reference evidence exceeds this reply limit; narrow the question. $unknown")
+    }
+
+    private fun procedureFollow(text: String, now: Long): ReferenceAnswer? {
+        if (text !in setOf("what should i check first", "what are the alternatives")) return null
+        val prior = referenceSubject?.takeIf { it.procedure != null && it.boundAt >= 0 && now >= it.boundAt && now - it.boundAt <= 120_000L } ?: return null
+        val facts = activeReferencePack().facts.filter { it.scope == prior.scope }
+        val goal = prior.procedure == "GOAL"
+        val edges = facts.filter { it.objectTerm == prior.concept && if (goal) it.relation == ReferenceRelation.ENABLES else
+            it.relation in setOf(ReferenceRelation.INCREASES, ReferenceRelation.REDUCES) }
+        val unknown = "Current game state is unknown."
+        if (edges.isEmpty() || edges.size > 3) return ReferenceAnswer("No bounded eligible procedure. $unknown")
+        val details = if (text == "what should i check first") {
+            if (!goal) "No prerequisite order established. " + edges.joinToString(" ") { it.attributed() }
+            else edges.joinToString(" ") { edge ->
+                val requirements = facts.filter { it.subject == edge.subject && it.relation == ReferenceRelation.REQUIRES }
+                val check = if (requirements.isEmpty()) "No prerequisite specified for ${edge.subject}; verify first."
+                    else "Check ${requirements.joinToString(" and ") { it.objectTerm }} before considering ${edge.subject}."
+                (requirements + edge).joinToString(" ") { it.attributed() } + " " + check
+            } + " Stop if a prerequisite is unmet or unknown."
+        } else edges.joinToString(" ") { it.attributed() } + if (goal) " No ranking established by this reference." else " No current cause established."
+        val answer = "Synthetic ${prior.scope} follow-up: $details $unknown"
         return ReferenceAnswer(if (answer.length <= 600) answer else "Reference evidence exceeds this reply limit; narrow the question. $unknown")
     }
 
@@ -378,14 +401,15 @@ internal class RavenLocalChatSession(val owner: String) {
         if (owner !in setOf("KYU", "PAIMON", "NYX") || raw.any {
                 it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return null
         val text = raw.lowercase(java.util.Locale.ROOT).trim().trimEnd('?', '.', '!').trim()
-        procedureReply(text)?.let { return it }
+        procedureFollow(text, now)?.let { return it }
+        procedureReply(text, now)?.let { return it }
         val follow = when (text) {
             "how much does it cost" -> ReferenceRelation.CONSUMES
             "what about recovery" -> ReferenceRelation.RECOVERS_WHEN_IDLE
             else -> null
         }
         if (follow != null) {
-            val prior = referenceSubject?.takeIf { it.boundAt >= 0 && now >= it.boundAt && now - it.boundAt <= 120_000L } ?: return null
+            val prior = referenceSubject?.takeIf { it.procedure == null && it.boundAt >= 0 && now >= it.boundAt && now - it.boundAt <= 120_000L } ?: return null
             val rows = referenceRows(prior.scope, prior.concept).filter { it.relation == follow }
             val kind = if (follow == ReferenceRelation.CONSUMES) "cost" else "recovery"
             return ReferenceAnswer(if (rows.isEmpty())
