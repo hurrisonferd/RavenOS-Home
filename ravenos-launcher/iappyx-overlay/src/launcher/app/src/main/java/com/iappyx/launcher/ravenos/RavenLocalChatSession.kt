@@ -182,16 +182,19 @@ internal class RavenLocalChatSession(val owner: String) {
     }
 
     // Built-in public synthetic GameOS reference pilot. No external data, access or private identity.
-    private enum class ReferenceRelation { CONSUMES, REDUCES, RECOVERS_WHEN_IDLE }
+    private enum class ReferenceRelation { CONSUMES, REDUCES, RECOVERS_WHEN_IDLE, REQUIRES, ENABLES, INCREASES }
     private data class ReferenceFact(val scope: String, val subject: String,
-        val relation: ReferenceRelation, val objectTerm: String) {
+        val relation: ReferenceRelation, val objectTerm: String, val sourceId: String = subject) {
         fun attributed(): String {
             val predicate = when (relation) {
                 ReferenceRelation.CONSUMES -> "consumes $objectTerm"
                 ReferenceRelation.REDUCES -> "reduces $objectTerm"
                 ReferenceRelation.RECOVERS_WHEN_IDLE -> "recovers while $objectTerm is idle"
+                ReferenceRelation.REQUIRES -> "requires $objectTerm"
+                ReferenceRelation.ENABLES -> "enables $objectTerm"
+                ReferenceRelation.INCREASES -> "increases $objectTerm"
             }
-            return "[fixture:$scope:$subject] $subject $predicate."
+            return "[fixture:$scope:$sourceId] $subject $predicate."
         }
     }
 
@@ -203,36 +206,82 @@ internal class RavenLocalChatSession(val owner: String) {
     private fun parseReferencePack(data: String): ReferencePack? {
         if (data.length > 8192) return null
         val lines = data.lines()
-        if (lines.firstOrNull() != "SYNTHETIC_REFERENCE_V1" || lines.size !in 2..65) return null
+        val v2 = lines.firstOrNull() == "SYNTHETIC_REFERENCE_V2"
+        if ((!v2 && lines.firstOrNull() != "SYNTHETIC_REFERENCE_V1") || lines.size !in 2..65) return null
         val facts = mutableListOf<ReferenceFact>()
         val aliases = linkedMapOf<Pair<String, String>, MutableList<String>>()
         val term = Regex("[a-z]{1,32}")
         for (line in lines.drop(1)) {
             val p = line.split('|')
-            if (p.size !in 4..5 || p[1] !in setOf("arena", "racer")) return null
-            if (p[0] == "FACT" && p.size == 5) {
-                val rel = ReferenceRelation.entries.firstOrNull { it.name == p[3] } ?: return null
-                if (!term.matches(p[2]) || !term.matches(p[4]) || facts.any { it.scope == p[1] && it.subject == p[2] }) return null
-                facts += ReferenceFact(p[1], p[2], rel, p[4])
+            if (p.size !in 4..6 || p[1] !in setOf("arena", "racer")) return null
+            if (p[0] == "FACT" && p.size == if (v2) 6 else 5) {
+                val shift = if (v2) 1 else 0
+                val subject = p[2 + shift]
+                val id = p[2]
+                val obj = p[4 + shift]
+                val rel = ReferenceRelation.entries.firstOrNull { it.name == p[3 + shift] } ?: return null
+                if (!v2 && rel !in setOf(ReferenceRelation.CONSUMES, ReferenceRelation.REDUCES, ReferenceRelation.RECOVERS_WHEN_IDLE)) return null
+                if (!Regex("[a-z][a-z0-9]{0,31}").matches(id) || !term.matches(subject) || !term.matches(obj) ||
+                    facts.any { it.scope == p[1] && (it.sourceId == id || (it.subject == subject && it.relation == rel && it.objectTerm == obj)) }) return null
+                facts += ReferenceFact(p[1], subject, rel, obj, id)
             } else if (p[0] == "ALIAS" && p.size == 4 && term.matches(p[2]) && term.matches(p[3])) {
                 val targets = aliases.getOrPut(p[1] to p[2]) { mutableListOf() }
                 if (p[3] in targets) return null
                 targets += p[3]
             } else return null
         }
+        if (v2 && aliases.any { (key, targets) -> facts.any { it.scope == key.first && (it.subject == key.second || it.objectTerm == key.second) } && targets.any { it != key.second } }) return null
+        // Limit each concept's answer size; never truncate attributed facts to fit the chat limit.
+        if (v2 && facts.groupBy { it.scope }.any { (_, rows) ->
+            rows.flatMap { listOf(it.subject, it.objectTerm) }.distinct().any { term ->
+                rows.filter { it.subject == term || it.objectTerm == term }.sumOf { it.attributed().length + 1 } > 400
+            }
+        }) return null
         if (facts.isEmpty() || aliases.any { (key, targets) -> targets.any { target -> facts.none {
                 it.scope == key.first && (it.subject == target || it.objectTerm == target) } } }) return null
         return ReferencePack(facts, aliases)
     }
     internal fun validSyntheticReferencePack(data: String): Boolean = parseReferencePack(data) != null
     private val referencePack by lazy { checkNotNull(parseReferencePack(
-        "SYNTHETIC_REFERENCE_V1\n" +
-        "FACT|arena|boost|CONSUMES|energy\n" +
-        "FACT|arena|energy|RECOVERS_WHEN_IDLE|boost\n" +
-        "FACT|arena|guard|REDUCES|impact\n" +
-        "FACT|racer|boost|CONSUMES|charge\n" +
-        "ALIAS|arena|dash|boost\nALIAS|arena|shield|guard\nALIAS|arena|power|energy\n" +
-        "ALIAS|arena|drive|boost\nALIAS|arena|drive|guard\nALIAS|racer|dash|boost\nALIAS|racer|drive|boost"
+        "SYNTHETIC_REFERENCE_V2\n" +
+        "FACT|arena|boost|boost|CONSUMES|energy\n" +
+        "FACT|arena|energy|energy|RECOVERS_WHEN_IDLE|boost\n" +
+        "FACT|arena|guard|guard|REDUCES|impact\n" +
+        "FACT|racer|boost|boost|CONSUMES|charge\n" +
+        "FACT|arena|scanreq|scanner|REQUIRES|focus\n" +
+        "FACT|arena|scanmap|scanner|ENABLES|mapping\n" +
+        "FACT|arena|beaconmap|beacon|ENABLES|navigation\n" +
+        "FACT|arena|beaconreq|beacon|REQUIRES|signal\n" +
+        "FACT|arena|barrierreq|barrier|REQUIRES|chargecell\n" +
+        "FACT|arena|barrierreduce|barrier|REDUCES|damage\n" +
+        "FACT|arena|repairreq|repair|REQUIRES|kit\n" +
+        "FACT|arena|repairgain|repair|INCREASES|integrity\n" +
+        "FACT|arena|relayreq|relay|REQUIRES|signal\n" +
+        "FACT|arena|relaymap|relay|ENABLES|coordination\n" +
+        "FACT|racer|driftreq|drift|REQUIRES|traction\n" +
+        "FACT|racer|driftwear|drift|INCREASES|wear\n" +
+        "FACT|racer|pitreq|pit|REQUIRES|stop\n" +
+        "FACT|racer|pitfix|pit|ENABLES|service\n" +
+        "FACT|racer|brakereduce|brake|REDUCES|speed\n" +
+        "FACT|racer|brakeheat|brake|INCREASES|heat\n" +
+        "FACT|racer|coolreduce|cooling|REDUCES|heat\n" +
+        "FACT|racer|coolreq|cooling|REQUIRES|airflow\n" +
+        "ALIAS|arena|dash|boost\n" +
+        "ALIAS|arena|shield|guard\n" +
+        "ALIAS|arena|power|energy\n" +
+        "ALIAS|arena|drive|boost\n" +
+        "ALIAS|arena|drive|guard\n" +
+        "ALIAS|racer|dash|boost\n" +
+        "ALIAS|racer|drive|boost\n" +
+        "ALIAS|arena|scan|scanner\n" +
+        "ALIAS|arena|marker|beacon\n" +
+        "ALIAS|arena|wall|barrier\n" +
+        "ALIAS|arena|mend|repair\n" +
+        "ALIAS|arena|link|relay\n" +
+        "ALIAS|racer|slide|drift\n" +
+        "ALIAS|racer|garage|pit\n" +
+        "ALIAS|racer|stopper|brake\n" +
+        "ALIAS|racer|vent|cooling"
     )) }
     private fun referenceRows(scope: String, concept: String): List<ReferenceFact> = referencePack.facts
         .filter { it.scope == scope && (it.subject == concept || it.objectTerm == concept) }
