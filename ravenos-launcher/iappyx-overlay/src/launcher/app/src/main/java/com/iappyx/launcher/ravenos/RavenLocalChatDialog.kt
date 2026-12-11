@@ -95,6 +95,40 @@ internal object RavenLocalChatDialog {
         val send = Button(activity).apply { text = "SEND" }
         val retire = Button(activity).apply { visibility = android.view.View.GONE }
         root.addView(input)
+        val selectedButton = Button(activity).apply { text = "INSPECT SELECTED TEXT · LOCAL" }
+        val selectedPanel = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = android.view.View.GONE
+            isSaveEnabled = false
+        }
+        val selectedDraft = EditText(activity).apply {
+            hint = "Paste selected text here (up to 2048 characters)"
+            maxLines = 4
+            isSaveEnabled = false
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+                imeOptions = imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            }
+            filters = arrayOf(android.text.InputFilter.LengthFilter(2048))
+        }
+        val selectedQuery = EditText(activity).apply {
+            hint = "word count, excerpt, or contains WORD"
+            maxLines = 1
+            isSaveEnabled = false
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+                imeOptions = imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            }
+            filters = arrayOf(android.text.InputFilter.LengthFilter(64))
+        }
+        val selectedPreviewButton = Button(activity).apply { text = "PREVIEW TEXT" }
+        val selectedAsk = Button(activity).apply { text = "INSPECT LOCALLY"; isEnabled = false }
+        val selectedResult = TextView(activity).apply { isSaveEnabled = false }
+        listOf(selectedDraft, selectedPreviewButton, selectedQuery, selectedAsk, selectedResult).forEach { selectedPanel.addView(it) }
+        if (owner in setOf("KYU", "PAIMON", "NYX")) {
+            root.addView(selectedButton)
+            root.addView(selectedPanel)
+        }
         val packButton = Button(activity).apply { text = "PREVIEW PINNED PACK" }
         val clearPack = Button(activity).apply { text = "CLEAR IMPORTED PACK" }
         if (owner in setOf("KYU", "PAIMON", "NYX")) { root.addView(packButton); root.addView(clearPack) }
@@ -195,7 +229,88 @@ internal object RavenLocalChatDialog {
         shareMedia.setOnCheckedChangeListener { _, enabled ->
             if (!enabled) { session.clearMediaContext(); render() }
         }
+        var textPreview: RavenLocalChatSession.SelectedTextPreview? = null
+        var textExpiry: Runnable? = null
+        var hiddenControls = emptyMap<android.view.View, Int>()
+        fun clearSelectedUi() {
+            textExpiry?.let { main.removeCallbacks(it) }
+            textExpiry = null
+            textPreview = null
+            session.clearSelectedText()
+            selectedDraft.setText("")
+            selectedQuery.setText("")
+            selectedResult.text = ""
+            selectedDraft.isEnabled = true
+            selectedPreviewButton.isEnabled = true
+            selectedPreviewButton.text = "PREVIEW TEXT"
+            selectedAsk.isEnabled = false
+            selectedPanel.visibility = android.view.View.GONE
+            selectedButton.text = "INSPECT SELECTED TEXT · LOCAL"
+            hiddenControls.forEach { (view, visibility) -> view.visibility = visibility }
+            hiddenControls = emptyMap()
+        }
+        fun scheduleTextExpiry() {
+            textExpiry?.let { main.removeCallbacks(it) }
+            val expire = Runnable { clearSelectedUi(); status.text = "Selected-text scope expired; cleared." }
+            textExpiry = expire
+            if (!main.postDelayed(expire, 120_001L)) expire.run()
+        }
+        selectedButton.setOnClickListener {
+            if (selectedPanel.visibility == android.view.View.VISIBLE) {
+                clearSelectedUi()
+                status.text = "Selected text cleared."
+            } else if (foreground() && send.isEnabled) {
+                voice.cancelCapture()
+                if (!voice.stopSpeech()) return@setOnClickListener
+                clearPackPreview()
+                val controls = listOf(scroll, input, packButton, clearPack, shareWindow, shareEye,
+                    shareMedia, allowLocalModel, speakReply, mic, send, retire)
+                hiddenControls = controls.associateWith { it.visibility }
+                controls.forEach { it.visibility = android.view.View.GONE }
+                selectedPanel.visibility = android.view.View.VISIBLE
+                selectedButton.text = "CLOSE AND CLEAR SELECTED TEXT"
+                status.text = "Paste text explicitly. No model, network, command or speech route."
+            }
+        }
+        selectedPreviewButton.setOnClickListener {
+            if (!foreground() || !send.isEnabled) return@setOnClickListener
+            val raw = selectedDraft.text.toString()
+            val preview = textPreview
+            if (preview == null) {
+                textPreview = session.previewSelectedText(raw, SystemClock.elapsedRealtime())
+                val next = textPreview
+                if (next == null) status.text = "Text rejected. Nothing admitted."
+                else {
+                    selectedPreviewButton.text = "CONFIRM UNCHANGED TEXT"
+                    status.text = "Preview: ${next.characters} UTF-16 units, ${next.words} words. Confirm this text for two minutes."
+                    scheduleTextExpiry()
+                }
+            } else {
+                val accepted = session.confirmSelectedText(preview, raw, SystemClock.elapsedRealtime())
+                textPreview = null
+                if (accepted) {
+                    selectedDraft.setText("")
+                    selectedDraft.isEnabled = false
+                    selectedPreviewButton.isEnabled = false
+                    selectedAsk.isEnabled = true
+                    status.text = "Text selected for local inspection only."
+                    scheduleTextExpiry()
+                } else {
+                    clearSelectedUi()
+                    status.text = "Text changed or expired; nothing admitted."
+                }
+            }
+        }
+        selectedAsk.setOnClickListener {
+            if (!foreground() || !send.isEnabled) return@setOnClickListener
+            val result = session.querySelectedText(selectedQuery.text.toString(), SystemClock.elapsedRealtime())
+            if (result == null) {
+                clearSelectedUi()
+                status.text = "No eligible selected text; cleared."
+            } else selectedResult.text = result
+        }
         fun suspendVoice() {
+            clearSelectedUi()
             clearPackPreview()
             session.clearReferencePack()
             clearRetirement()
@@ -257,7 +372,7 @@ internal object RavenLocalChatDialog {
             renderBody()
         }
         send.setOnClickListener {
-            if (!active) return@setOnClickListener
+            if (!active || selectedPanel.visibility == android.view.View.VISIBLE) return@setOnClickListener
             clearPackPreview()
             retirementPreview = null
             retire.visibility = android.view.View.GONE
@@ -342,6 +457,7 @@ internal object RavenLocalChatDialog {
             voice.close()
             timeout?.let { main.removeCallbacks(it) }
             worker.close()
+            clearSelectedUi()
             clearRetirement()
             releaseQuiet()
             session.close()
