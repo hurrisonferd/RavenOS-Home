@@ -136,7 +136,23 @@ assert "shareMedia.isChecked && foreground()" in dialog
 assert "session.clearMediaContext()" in dialog
 assert "RavenPhoneSceneOS.readSharedMedia(activity, true)" in dialog
 assert "localOnly = true" in session
-assert "filterNot { it.localOnly }" in session
+# Ordinary history is an independent, bounded buffer. Keep both request encodings
+# tied to that buffer, and retain only successful non-local, non-sensor turns.
+assert 'private val ordinaryTurns = ArrayList<Turn>()' in session
+begin = session.split('fun begin(raw:', 1)[1].split('fun beginEyeInterpretation(', 1)[0]
+assert begin.count('ordinaryTurns.forEach { turn ->') == 2
+assert 'turns.forEach' not in begin and 'turns.takeLast' not in begin
+assert 'window == null && eyeMotion == null).also' in begin
+finish = session.split('fun finish(expected:', 1)[1].split('data class Media(', 1)[0]
+assert finish.count('ordinaryTurns += turn') == 1
+assert '''if (!localOnly && expected.retainOrdinary) {
+                ordinaryTurns += turn
+                while (ordinaryTurns.size > 2) ordinaryTurns.removeAt(0)
+            }''' in finish
+assert session.count('ordinaryTurns +=') == 1
+assert session.count('ordinaryTurns.add') == 0
+assert 'turns.isNotEmpty() || ordinaryTurns.isNotEmpty()' in session
+assert 'turns.clear(); ordinaryTurns.clear(); pose = BodyPose.CLOSED' in session
 print("MEDIA_CONTEXT_STATIC_BOUNDARIES_PASS; permission and timing behavior require device testing")
 
 
