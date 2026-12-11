@@ -71,22 +71,37 @@ object RavenInterruptibilityOS {
         return true
     }
 
-    // Called only by the existing presentation owner after a nonempty notification post.
-    // This is posting evidence, not a perceived/audible-delivery receipt.
+    // One bounded presentation ledger shared by silent and nonempty settled posts.
     private val postedMarkers = linkedSetOf<String>()
-    @Synchronized internal fun settlePosted(context: Context, marker: RavenMarkerBus.Marker,
-        generation: Long, postedAt: Long): Boolean {
-        if (!canPostAmbient(generation) || marker.id.isBlank() || marker.id in postedMarkers ||
-            marker.at < 0L || postedAt < marker.at || postedAt - marker.at > 10_000L) return false
+    private var postInProgress = false
+
+    /** The presentation owner supplies a synchronous post callback, never arbitrary user code.
+     * A normal return is posting evidence, not proof of perception. A thrown callback is not settled.
+     */
+    @Synchronized internal fun postOnce(context: Context, marker: RavenMarkerBus.Marker,
+        generation: Long, postedAt: Long, ambient: Boolean, chargeBudget: Boolean, post: () -> Unit): Boolean {
+        if (postInProgress || (chargeBudget && !ambient) || (ambient && !canPostAmbient(generation)) ||
+            marker.id.isBlank() || marker.id in postedMarkers || marker.at < 0L ||
+            postedAt < marker.at || postedAt - marker.at > 10_000L) return false
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (postedAt < prefs.getLong("last_spoken", 0L)) return false
-        prefs.edit().putLong("last_spoken", postedAt)
-            .putString("last_novelty", noveltySignature(marker))
-            .putLong("last_novelty_at", postedAt).apply()
-        postedMarkers.add(marker.id)
-        while (postedMarkers.size > 96) postedMarkers.remove(postedMarkers.first())
-        return true
+        if (chargeBudget && postedAt < prefs.getLong("last_spoken", 0L)) return false
+        postInProgress = true
+        try {
+            post()
+            postedMarkers.add(marker.id)
+            while (postedMarkers.size > 96) postedMarkers.remove(postedMarkers.first())
+            if (chargeBudget) prefs.edit().putLong("last_spoken", postedAt)
+                .putString("last_novelty", noveltySignature(marker))
+                .putLong("last_novelty_at", postedAt).apply()
+            return true
+        } finally {
+            postInProgress = false
+        }
     }
+
+    // Compatibility for callers that already hold a posting acknowledgment.
+    @Synchronized internal fun settlePosted(context: Context, marker: RavenMarkerBus.Marker,
+        generation: Long, postedAt: Long): Boolean = postOnce(context, marker, generation, postedAt, true, true) {}
 
     @Synchronized fun clear(context: Context) {
         postedMarkers.clear()

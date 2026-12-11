@@ -28,6 +28,12 @@ class RavenOfficeBarService : Service() {
     )
     private var presentationEpoch = 0L
     private var fallback: Runnable? = null
+    private var foregroundPosted = false
+
+    private fun publishForeground(notification: android.app.Notification) {
+        startForeground(NOTIFICATION_ID, notification)
+        foregroundPosted = true
+    }
 
     private fun invalidateCommentary() {
         presentationEpoch++
@@ -70,6 +76,7 @@ class RavenOfficeBarService : Service() {
             RavenHomeAura.hide()
             RavenHomeWhisper.hide()
             stopForeground(STOP_FOREGROUND_REMOVE)
+            foregroundPosted = false
             stopSelf()
             return START_NOT_STICKY
         }
@@ -146,7 +153,7 @@ class RavenOfficeBarService : Service() {
         val reaction = brain.packet
         // Keep the foreground-service notification alive without publishing rejected evidence.
         if (reaction.occurrence <= 0) {
-            startForeground(NOTIFICATION_ID, buildNotification(member, reaction, "NONE", "", manual,
+            publishForeground(buildNotification(member, reaction, "NONE", "", manual,
                 quiet, hauntMode, provisional = true))
             return
         }
@@ -160,14 +167,20 @@ class RavenOfficeBarService : Service() {
             val packet = if (filtered == eligible.dialogue) eligible else
                 eligible.copy(dialogue = filtered, authorNote = filtered)
             invalidateCommentary()
-            RavenEvidenceBoard.record(this, packet)
-            val notification = buildNotification(member, packet, signal, detail, manual, quiet, hauntMode)
-            startForeground(NOTIFICATION_ID, notification)
-            if (packet.occurrence > 0 && packet.interruptible && packet.dialogue.isNotBlank()) {
-                RavenMarkerBus.recent(this, 96).singleOrNull { it.id == packet.markerId }?.let { marker ->
-                    RavenInterruptibilityOS.settlePosted(this, marker, quietGeneration, System.currentTimeMillis())
-                }
+            val marker = RavenMarkerBus.recent(this, 96).singleOrNull { it.id == packet.markerId }
+            val ambient = packet.dialogue.isNotBlank()
+            val posted = marker != null && RavenInterruptibilityOS.postOnce(this, marker,
+                quietGeneration, System.currentTimeMillis(), ambient, ambient && packet.interruptible) {
+                publishForeground(buildNotification(member, packet, signal, detail, manual, quiet, hauntMode))
             }
+            if (!posted) {
+                // A new foreground service still needs a neutral control notification.
+                if (!foregroundPosted) publishForeground(buildNotification(member, reaction, "NONE", "", manual,
+                    quiet, hauntMode, provisional = true))
+                return
+            }
+            RavenEvidenceBoard.record(this, packet)
+            settleSurface(member, packet, signal, detail, manual, quiet, hauntMode)
             RavenMetaSceneOS.notePostedBit(packet.markerId, packet.owner, packet.dialogueFamily,
                 packet.detail, packet.dialogue, android.os.SystemClock.elapsedRealtime())
             RavenGoblinBrain.settlePostedCast(this, packet, manual, quiet)
@@ -196,7 +209,7 @@ class RavenOfficeBarService : Service() {
         val request = RavenCommentaryProvider.Request(member.id, signal.uppercase(), member.lane,
             RavenCommentaryContext.notes(member.id, member.signatureNotes), scene)
         // Keep the existing controls and custom surface while waiting, without committing dialogue.
-        startForeground(NOTIFICATION_ID, buildNotification(member, reaction, signal, detail, manual,
+        publishForeground(buildNotification(member, reaction, signal, detail, manual,
             quiet, hauntMode, provisional = true))
         val submitted = commentary.submit(request, 3_000L, { input ->
             if (RavenCommentaryProvider.isCurrent(provider)) provider.model.infer(input) else null
@@ -214,6 +227,37 @@ class RavenOfficeBarService : Service() {
         if (!main.postDelayed(timeout, 3_000L)) settle(reaction)
     }
 
+    private fun settleSurface(member: RavenOfficeMember, reaction: RavenReactionPacket,
+        signal: String, detail: String, manual: String?, quiet: Boolean, hauntMode: RavenHauntMode) {
+        val body = reaction.dialogue.trim()
+        RavenReactionStateStore.write(this, reaction)
+        RavenOfficeStateStore.write(
+            this,
+            member = member,
+            signal = signal,
+            detail = detail,
+            note = body,
+            hauntMode = hauntMode,
+            manual = manual != null,
+            quiet = quiet,
+        )
+        if (body.isNotBlank()) {
+            RavenOfficeTraceStore.record(
+                this,
+                member,
+                signal,
+                detail,
+                body,
+                hauntMode,
+            )
+        }
+
+        RavenHomeAura.render(member, hauntMode)
+        RavenHomeWhisper.render(member, body, signal, detail, hauntMode)
+        RavenFollowMeOverlay.hide()
+        RavenGoblinVisionOverlay.renderReaction(this, reaction, hauntMode)
+    }
+
     private fun buildNotification(
         member: RavenOfficeMember, reaction: RavenReactionPacket, signal: String,
         detail: String, manual: String?, quiet: Boolean, hauntMode: RavenHauntMode,
@@ -224,35 +268,6 @@ class RavenOfficeBarService : Service() {
         val notificationBody = if (reaction.occurrence <= 0) "Resident ready · waiting"
             else if (provisional) "Resident ready · composing"
             else body.ifBlank { "👁 resident · waiting for a phone moment worth commenting on" }
-
-        if (!provisional && reaction.occurrence > 0) {
-            RavenReactionStateStore.write(this, reaction)
-            RavenOfficeStateStore.write(
-                this,
-                member = member,
-                signal = signal,
-                detail = detail,
-                note = body,
-                hauntMode = hauntMode,
-                manual = manual != null,
-                quiet = quiet,
-            )
-            if (body.isNotBlank()) {
-                RavenOfficeTraceStore.record(
-                    this,
-                    member,
-                    signal,
-                    detail,
-                    body,
-                    hauntMode,
-                )
-            }
-
-            RavenHomeAura.render(member, hauntMode)
-            RavenHomeWhisper.render(member, body, signal, detail, hauntMode)
-            RavenFollowMeOverlay.hide()
-            RavenGoblinVisionOverlay.renderReaction(this, reaction, hauntMode)
-        }
 
         val openHome = PendingIntent.getActivity(
             this,
