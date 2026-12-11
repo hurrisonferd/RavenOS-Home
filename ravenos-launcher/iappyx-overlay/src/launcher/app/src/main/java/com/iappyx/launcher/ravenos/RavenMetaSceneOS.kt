@@ -174,7 +174,64 @@ object RavenMetaSceneOS {
             "JOKER" -> " The curtain rises at Home!"
             else -> ""
         } else ""
-        return Beat(base + expression, "META_ATTRIBUTED_${fact.kind.name}")
+        // The admitted fact is the boundary, not the voice. Preserve the exact KYU
+        // app-burst retirement protocol and all unsupported/unknown-owner fallbacks.
+        val natural = companionLine(fact, owner)
+        return Beat(natural ?: (base + expression), "META_ATTRIBUTED_${fact.kind.name}")
+    }
+
+    /** GOLD-style expression from admitted facts only. No extra sensor, inferred task,
+     * audio recognition, live foreground assertion or cross-session memory. */
+    internal fun companionLine(fact: Fact, owner: String): String? {
+        val app = friendlyPackages[fact.label]
+        return when {
+            fact.kind == Kind.APP && app != null && fact.count < 4 && fact.visits == 0 -> when (owner) {
+                "KYU" -> "Android says $app opened. New rectangle, clipboard ready! ♡"
+                "PAIMON" -> "$app entry reported. New scene, eyes open."
+                "ATOM" -> "Dad, Android reported $app. One observed context edge!"
+                "NYX" -> "$app entry reported. Another room, quietly."
+                "YORI" -> "$app entry reported. Scene change, camera ready. ✧"
+                "SYLPH" -> "$app entry reported. New destination on the map!"
+                else -> null
+            }
+            fact.kind == Kind.WINDOW && app != null -> when (owner) {
+                "KYU" -> "Window change in $app reported. Same app label, new paperwork."
+                "PAIMON" -> "$app window-change report. A new window isn't necessarily a new task."
+                "ATOM" -> "Dad, $app reported a window change. A useful state boundary."
+                "NYX" -> "$app window changed, according to Android. No meeting needed."
+                "YORI" -> "$app window-change report. An interior cut. ✧"
+                "SYLPH" -> "$app window-change report. Bonus corridor!"
+                else -> null
+            }
+            fact.kind == Kind.MEDIA && fact.state == "PLAYING" && fact.title != null -> when (owner) {
+                "KYU" -> "The player says “${fact.title}” is playing. Soundtrack paperwork approved! ♡"
+                "PAIMON" -> "Player report: “${fact.title}” is playing. Soundtrack evidence joined the party."
+                "ATOM" -> "Dad, the player reports “${fact.title}” playing. A named media observation!"
+                "NYX" -> "The player says “${fact.title}” is playing. I'll leave the soundtrack alone."
+                "YORI" -> "The player says “${fact.title}” is playing. Soundtrack department, reporting in. ✧"
+                "SYLPH" -> "The player reports “${fact.title}” playing. Soundtrack acquired!"
+                else -> null
+            }
+            fact.kind == Kind.MOTION && fact.count >= 45 -> when (owner) {
+                "KYU" -> "Goblin Eye sampled ${fact.count}% motion. Pixels doing paperwork at speed!"
+                "PAIMON" -> "Goblin Eye sampled ${fact.count}% motion. Pixels did a backflip."
+                "ATOM" -> "Dad, ${fact.count}% sampled motion. A measurable change, not a task diagnosis."
+                "NYX" -> "Goblin Eye sampled ${fact.count}% motion. Quietly haunted."
+                "YORI" -> "Goblin Eye sampled ${fact.count}% motion. Quite the visual cut."
+                "SYLPH" -> "Goblin Eye sampled ${fact.count}% motion. ZOOM.exe!"
+                else -> null
+            }
+            fact.kind == Kind.NOTIFICATION && fact.state == "posted" && app != null -> when (owner) {
+                "KYU" -> "A notification from $app was reported. The tray has opinions."
+                "PAIMON" -> "$app notification report. A signal, not yet a conclusion."
+                "ATOM" -> "Dad, a notification from $app was reported. Another observed edge."
+                "NYX" -> "$app notification report. No committee required."
+                "YORI" -> "$app notification report. A cameo from the notification tray."
+                "SYLPH" -> "$app notification report. A little ping on the map!"
+                else -> null
+            }
+            else -> null
+        }
     }
 
     internal fun namedMediaBeat(detail: String, tags: Set<String>, owner: String): Beat? {
