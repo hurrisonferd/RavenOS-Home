@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Compile the actual scene owner with minimal JVM contract doubles; not Android or perception proof."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+source = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "iappyx-overlay/src/launcher/app/src/main/java/com/iappyx/launcher/ravenos/RavenMetaSceneOS.kt"
+baseline = "--baseline" in sys.argv[2:]
+context = """package android.content
+class Context
+"""
+doubles = """package com.iappyx.launcher.ravenos
+data class RavenOfficeMember(val id:String)
+object RavenMarkerBus { data class Marker(val id:String,val key:String,val detail:String,val tags:Set<String> = emptySet()) }
+object RavenComplexEventOS { data class Result(val occurrence:Int,val tags:Set<String>,val recentSwitches:Int,val signature:String="fixture") }
+object RavenCallbackMemoryOS { data class Callback(val text:String,val family:String) }
+"""
+test = """package com.iappyx.launcher.ravenos
+import android.content.Context
+fun main(args:Array<String>) {
+ val baseline = args.contains("--baseline")
+ val ctx=Context()
+ val owners=listOf("KYU","PAIMON","ATOM","NYX","YORI","SYLPH")
+ val callback=RavenCallbackMemoryOS.Callback("UNSUPPORTED_CALLBACK","OLD")
+ var checks=0
+ fun expect(value:Boolean, label:String){check(value){label}; checks++}
+ fun beat(owner:String,key:String,detail:String,tags:Set<String> = emptySet(),occurrence:Int=1,switches:Int=0,complexTags:Set<String> = emptySet()) = RavenMetaSceneOS.compose(ctx,RavenOfficeMember(owner),RavenMarkerBus.Marker("id",key,detail,tags),RavenComplexEventOS.Result(occurrence,complexTags,switches),callback)
+ val scenarios=listOf(Triple("APP_ENTER","package:com.openai.chatgpt","ChatGPT"),Triple("WINDOW_CHANGE","package:com.openai.chatgpt","ChatGPT"),Triple("MEDIA_SESSION","state:PLAYING|title:Inside The TV","Inside The TV"),Triple("SCREEN_VISUAL","motion:67","67%"),Triple("NOTIFICATION_POSTED","package:com.openai.chatgpt","ChatGPT"))
+ var distinctTotal=0
+ for ((key,detail,expected) in scenarios){
+  val lines=owners.map{beat(it,key,detail).text}
+  lines.forEach{expect(it.contains(expected) || (baseline && key=="NOTIFICATION_POSTED" && it.contains("com.openai.chatgpt")),"fact missing $key: $it");expect(it.length<=196,"line exceeds budget")}
+  val distinct=lines.toSet().size
+  distinctTotal+=distinct
+  if(!baseline) expect(distinct==owners.size,"flattened owners $key")
+  println("$key distinct=$distinct/6 :: "+lines.first())
+ }
+ for(owner in owners){
+  for(key in listOf("FOREGROUND_UNAVAILABLE","USER_PRESENT")) expect(beat(owner,key,"").text.isEmpty(),"foreground gap $key")
+  for(key in listOf("APP_ENTER","WINDOW_CHANGE")) expect(beat(owner,key,"package:com.android.systemui").text.isEmpty(),"transient chrome")
+  expect(beat(owner,"APP_ENTER","package:com.openai.chatgpt",occurrence=0).text.isEmpty(),"temporal rejection")
+  expect(beat(owner,"APP_ENTER","package:com.openai.chatgpt",setOf("BOUNDARY")).text.isEmpty(),"boundary")
+  expect(beat(owner,"APP_ENTER","package:com.openai.chatgpt|package:com.android.chrome").text.isEmpty(),"ambiguous package")
+  expect(beat(owner,"MEDIA_SESSION","state:PLAYING|title:secret",setOf("MEDIA_STOP")).text.isEmpty(),"contradictory media")
+  expect(beat(owner,"MEDIA_SESSION","state:PAUSED|title:Inside The TV").text.contains("paused"),"paused state preserved")
+  expect(beat(owner,"MEDIA_SESSION","state:PLAYING|title:bad\\u0001").text.isEmpty(),"control character")
+  expect(beat(owner,"SCREEN_VISUAL","motion:101").text.isEmpty(),"motion range")
+  expect(beat(owner,"SCREEN_TEXT","state:visible|text:secret").text.isEmpty(),"OCR must not leak")
+  expect(beat(owner,"NOTIFICATION_POSTED","source:unknown").text.isEmpty(),"unattributed notification")
+ }
+ val detail="package:com.openai.chatgpt"
+ val burst=beat("KYU","APP_ENTER",detail,switches=4)
+ expect(burst.text.endsWith(" Clipboard cardio! ♡"),"legacy retirement target")
+ RavenMetaSceneOS.notePostedBit("posted","KYU",burst.family,detail,burst.text,1000L)
+ val target=checkNotNull(RavenMetaSceneOS.previewPostedBit("KYU",1100L))
+ val token=checkNotNull(RavenMetaSceneOS.retirePostedBit(target,"KYU",1200L))
+ expect(!beat("KYU","APP_ENTER",detail,switches=4).text.endsWith(" Clipboard cardio! ♡"),"retired beat suppressed")
+ expect(!RavenMetaSceneOS.filterRetiredPost("KYU",burst.family,detail,burst.text).endsWith(" Clipboard cardio! ♡"),"prepared retired post suppressed")
+ RavenMetaSceneOS.releaseRetirement(token)
+ expect(beat("KYU","APP_ENTER",detail,switches=4).text.endsWith(" Clipboard cardio! ♡"),"lease released")
+ expect(beat("KYU","APP_ENTER",detail,occurrence=3,complexTags=setOf("RETURN_LOOP")).text.contains("3 reported visits"),"recurrence count retained")
+ println("$checks assertions passed; distinct owner-event lines=$distinctTotal/30; baseline=$baseline")
+}
+"""
+with tempfile.TemporaryDirectory(prefix="raven-companion-") as tmp:
+    p=Path(tmp)
+    for name,body in [("Context.kt",context),("Doubles.kt",doubles),("Test.kt",test)]:
+        (p/name).write_text(body,encoding="utf8")
+    subprocess.run(["kotlinc",str(source.resolve()),*[str(p/x) for x in ["Context.kt","Doubles.kt","Test.kt"]],"-include-runtime","-d",str(p/"test.jar")],check=True)
+    subprocess.run(["java","-jar",str(p/"test.jar")]+(["--baseline"] if baseline else []),check=True)
