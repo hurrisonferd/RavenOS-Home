@@ -24,7 +24,6 @@ object RavenMetaSceneOS {
 
     @Synchronized internal fun notePostedBit(markerId: String, owner: String, family: String,
         detail: String, dialogue: String, now: Long) {
-        postedBit = null
         if (owner != "KYU" || family != "META_ATTRIBUTED_APP" || markerId.isBlank() || now < 0L ||
             !dialogue.endsWith(KYU_APP_STINGER)) return
         val subject = detail.split('|').map { it.trim() }.filter { it.startsWith("package:") }
