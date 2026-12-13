@@ -949,9 +949,9 @@ object RavenGoblinVisionOverlay {
                             if (mode == Mode.COMMENT && !userExpanded) {
                                 // First tap on an ambient line exposes explicit screen controls.
                             } else {
-                                mode = when (mode) {
-                                    Mode.CHIP -> if (RavenFollowMeOverlay.style(context) ==
-                                        RavenOrbPresentation.FollowStyle.ORB) Mode.FEED else Mode.COMMENT
+                                mode = if (mode == Mode.CHIP && RavenFollowMeOverlay.style(context) ==
+                                    RavenOrbPresentation.FollowStyle.ORB) Mode.FEED else when (mode) {
+                                    Mode.CHIP -> Mode.COMMENT
                                     Mode.COMMENT -> Mode.FEED
                                     Mode.FEED -> Mode.CHIP
                                 }
