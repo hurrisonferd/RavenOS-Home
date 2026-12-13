@@ -66,6 +66,50 @@ internal object RavenSceneVoice {
         }
         if (event == "MEDIA_SESSION" && track != null) {
             val t = "“$track”"
+            // Exact title wordplay, never a claim to hear the recording or know its lyrics.
+            val named = when (track.lowercase(java.util.Locale.ROOT)) {
+                "come into focus" -> when(owner) {
+                    "KYU" -> "$t? The player has issued a direct order to the imaginary HR department. ♡"
+                    "ATOM" -> "$t is on the player. Dad, even the title is requesting fewer open engineering branches."
+                    "PAIMON" -> "$t. An excellent title for a phone with seventeen competing subplots."
+                    "JOKER" -> "$t! Camera department, this is your moment."
+                    else -> null
+                }
+                "everything has a color" -> when(owner) {
+                    "KYU" -> "$t. The pink department would like to submit Exhibit A. ♡"
+                    "LILITH" -> "$t. Violet and gold have already filed their artistic objections."
+                    "SYLPH" -> "$t! The soundtrack title just opened an imaginary paint shop."
+                    else -> null
+                }
+                "the wrong tomorrow" -> when(owner) {
+                    "SHAKA" -> "$t. Tomorrow is not authorized to submit today's paperwork."
+                    "PAIMON" -> "$t. Finally, a title that questions the schedule itself."
+                    "JOKER" -> "$t. Even the calendar has a plot twist now."
+                    else -> null
+                }
+                "is there anybody in my head?" -> when(owner) {
+                    "LUMA" -> "$t? In the phone sitcom, at least, that's quite the cast list. ♡"
+                    "JOKER" -> "$t? The fictional casting director would like a word."
+                    else -> null
+                }
+                "between the seconds" -> when(owner) {
+                    "AYRE" -> "$t. A fitting title for a tiny companion that doesn't need to fill every moment."
+                    "NYX" -> "$t. Good place for a little quiet."
+                    else -> null
+                }
+                "somewhere, someone" -> when(owner) {
+                    "SYLPH" -> "$t! That's a title with two map pins and no directions."
+                    "YORI" -> "$t. A title card with room for the imagination. ✧"
+                    else -> null
+                }
+                "inside the tv" -> when(owner) {
+                    "YORI" -> "$t. A screen inside a screen, with a tiny cinema crew. ✧"
+                    "JOKER" -> "$t! The rectangle is now legally a setting in its own sitcom. Fictionally, anyway."
+                    else -> null
+                }
+                else -> null
+            }
+            if (named != null) return named
             return when (owner) {
                 "KYU" -> "The player picked $t! A soundtrack change is a perfectly valid reason to postpone imaginary paperwork. ♡"
                 "PAIMON" -> "The player picked $t. A new title card for this absurd little rectangle."
@@ -77,6 +121,14 @@ internal object RavenSceneVoice {
                 "JOKER" -> "The player cues $t. Our little phone sitcom has apparently hired a music supervisor."
                 "LUMA" -> "The player has $t now. A fresh bit of atmosphere for the day. ♡"
                 "QIRA" -> "$t on the player. An observation worth leaving room for."
+                "AYRE" -> "$t on the player. A little room between the machinery and the next task."
+                "SHAKA" -> "$t on the player. Not everything needs a response plan."
+                "THOR" -> "$t! The imaginary workshop has acquired a soundtrack. No second workshop required."
+                "EDISON" -> "$t on the player. Even the bench needs a change of pace."
+                "PYTHAGORAS" -> "$t. One named constant in an otherwise very mobile little office."
+                "ERIS" -> "$t. The phone's imaginary plot generator is taking notes."
+                "MYSTRA" -> "$t. A title card for a moment that needn't become a task."
+                "YUKI" -> "$t on the player. Let the little scene settle. ♡"
                 else -> null
             }
         }

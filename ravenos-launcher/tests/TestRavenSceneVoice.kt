@@ -36,5 +36,14 @@ fun main() {
     }
     expect(RavenSceneVoice.topicLine("UNKNOWN","BUILD")==null)
     expect(RavenSceneVoice.topicLine("KYU","private raw text")==null)
+    for ((owner,title,needle) in listOf(Triple("KYU","Everything Has A Color","Exhibit A"),
+        Triple("ATOM","Come Into Focus","engineering branches"),Triple("SHAKA","The Wrong Tomorrow","paperwork"),
+        Triple("AYRE","Between The Seconds","fill every moment"),Triple("LUMA","Is There Anybody in My Head?","cast list"),
+        Triple("SYLPH","Somewhere, Someone","map pins"),Triple("YORI","Inside The TV","cinema crew"))) {
+        val rendered=RavenSceneVoice.line(owner,"MEDIA_SESSION",null,title,null,1)
+        expect(rendered!=null && rendered.contains(title) && rendered.contains(needle))
+    }
+    for (owner in listOf("AYRE","SHAKA","THOR","EDISON","PYTHAGORAS","ERIS","MYSTRA","YUKI"))
+        expect(RavenSceneVoice.line(owner,"MEDIA_SESSION",null,"New track",null,1)?.contains("New track")==true)
     println("PASS: $n rendered scene-voice and negative-control assertions")
 }

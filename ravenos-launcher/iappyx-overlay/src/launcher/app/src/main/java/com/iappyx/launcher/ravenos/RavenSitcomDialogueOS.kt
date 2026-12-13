@@ -90,6 +90,61 @@ internal object RavenSitcomDialogueOS {
         if (primary.length + 2 + aside.length > MAX_DIALOGUE) return Beat(primary,gene=stinger,receiver=receiver)
         return Beat("$primary  $aside", direction.secondary, line, stinger, receiver)
     }
+    /** Dynamic scene dialogue already has a punchline. Only a relevant reply or a posted-event
+     * motif may embellish it; never feed the actual subject/title to the historical gene ledger. */
+    fun composeScene(owner: String,event: String,truth: String,allowed: Boolean,trusted: Boolean,
+        quiet: Boolean,boundary: Boolean,protectedScene: Boolean,pinned: Boolean,
+        eligibleOwners: Set<String>): Beat {
+        if (!allowed || truth.isBlank()) return Beat("")
+        if (!trusted || quiet || boundary || protectedScene ||
+            event !in setOf("APP_ENTER","HOME_ENTER","MEDIA_SESSION","SCREEN_VISUAL")) return Beat(truth)
+        val n = RavenSitcomDirectorOS.motifCount(owner,event) + 1
+        val tag = if (n in setOf(3,8,13,21,34)) when(event) {
+            "MEDIA_SESSION" -> when(owner) {
+                "KYU" -> "The soundtrack department has officially escaped HR. ♡"
+                "JOKER" -> "At this rate the soundtrack gets its own spin-off."
+                "YORI" -> "Another little chapter in our pocket cinema. ✧"
+                "SYLPH" -> "Our imaginary festival keeps finding another stage!"
+                else -> ""
+            }
+            "APP_ENTER","HOME_ENTER" -> when(owner) {
+                "PAIMON" -> "Our imaginary set budget is getting suspicious."
+                "ATOM" -> "Dad, at least the cast survives the scene changes."
+                "KYU" -> "The traveling office is a recurring bit now. ♡"
+                "NYX" -> "Still no committee."
+                else -> ""
+            }
+            else -> ""
+        } else ""
+        val primary = if (tag.isNotBlank() && truth.length + 2 + tag.length <= MAX_DIALOGUE) "$truth  $tag" else truth
+        val direction = RavenSitcomDirectorOS.direct(owner,n,pinned,eligibleOwners) ?: return Beat(primary)
+        val line = when(event) {
+            "MEDIA_SESSION" -> when(direction.secondary) {
+                "SYLPH" -> "Give the soundtrack its own dance floor!"
+                "YORI" -> "Let the title card linger. ✧"
+                "NYX" -> "Music, yes. Meeting, no."
+                "KYU" -> "DANCE BREAK. The clipboard can wait! ♡"
+                "JOKER" -> "Finally, a department with decent entrance music."
+                "LUMA" -> "A little music goes a long way. ♡"
+                "LILITH" -> "Let the soundtrack have the spotlight."
+                else -> ""
+            }
+            "APP_ENTER","HOME_ENTER" -> when(direction.secondary) {
+                "JOKER" -> "The scene-change budget is getting out of hand."
+                "KYU" -> "MY OFFICE HAS WHEELS NOW?! ♡"
+                "PAIMON" -> "New scenery, same cast. That's a useful distinction."
+                "ATOM" -> "Dad, no need to rebuild the theatre for every scene."
+                "LILITH" -> "The set changes. The cast needn't."
+                "NYX" -> "The couch is still here."
+                else -> ""
+            }
+            else -> "" // do not invent a visual subject in a secondary line
+        }
+        if (line.isBlank()) return Beat(primary)
+        val aside = "↳ ${direction.secondary}: $line"
+        if (primary.length + 2 + aside.length > MAX_DIALOGUE) return Beat(primary)
+        return Beat("$primary  $aside", direction.secondary,line)
+    }
     // Split only the exact typed suffix. A legacy/user string that resembles an aside
     // remains primary text; no guessed speaker identity and no duplicated dialogue.
     fun display(text: String, owner: String?, secondary: String): Display {

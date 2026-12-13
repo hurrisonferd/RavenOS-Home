@@ -95,7 +95,10 @@ object RavenGoblinBrain {
             (fact.kind == RavenMetaSceneOS.Kind.APP && (fact.count >= 4 || fact.visits > 0)) ||
             (fact.kind == RavenMetaSceneOS.Kind.MEDIA && fact.state != "PLAYING")
         // The scene-specific line already carries the joke; don't append an unrelated stock coda.
-        val showrunner = if (voice != null) RavenSitcomDialogueOS.Beat(truth) else RavenSitcomDialogueOS.compose(member.id, marker.key, truth, complex.occurrence,
+        val showrunner = if (voice != null) RavenSitcomDialogueOS.composeScene(member.id, marker.key, truth,
+            allowed, sense.trusted, quiet, "BOUNDARY" in marker.tags, protectedScene,
+            RavenOfficeRegistry.member(manualOwner)?.routable == true,
+            RavenOfficeRegistry.routableMembers.map { it.id }.toSet()) else RavenSitcomDialogueOS.compose(member.id, marker.key, truth, complex.occurrence,
             allowed, sense.trusted, quiet, "BOUNDARY" in marker.tags, protectedScene,
             RavenOfficeRegistry.member(manualOwner)?.routable == true,
             RavenOfficeRegistry.routableMembers.map { it.id }.toSet())
@@ -240,6 +243,9 @@ object RavenGoblinBrain {
             packet.lootGene.isNotBlank() && packet.dialogue.contains(packet.lootGene))
             RavenSitcomDirectorOS.markGenePosted(packet.markerId,member.id,packet.lootEvent,
                 packet.lootReceiver,packet.lootGene)
+        if (packet.sourceTrusted && packet.dialogueFamily in setOf("META_ATTRIBUTED_VOICE",
+            "META_ATTRIBUTED_LIVE_MEDIA","META_ATTRIBUTED_EYE_VOICE","META_ATTRIBUTED_EYE_TOPIC"))
+            RavenSitcomDirectorOS.markScenePosted(packet.markerId,member.id,packet.signal)
         if (RavenOfficeRegistry.member(manualOwner)?.routable == true) return
         RavenSitcomDirectorOS.markCastPosted(packet.markerId,member.id)
         context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)

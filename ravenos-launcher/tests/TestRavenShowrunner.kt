@@ -87,5 +87,31 @@ fun main() {
     expect("private-987" !in RavenContextualDialogueBank.preview("KYU","dialogue commentary private-987"))
     expect("AHTI:" in RavenContextualDialogueBank.preview("AHTI","music"))
     expect("build result inferred" in RavenContextualDialogueBank.preview("ATOM","compile"))
+    // Dynamic admitted scenes settle only on actual posts and retain no title text.
+    RavenSitcomDirectorOS.clear()
+    val sceneOwners = setOf("KYU","JOKER","PAIMON","ATOM","YORI","LUMA","NYX","SYLPH","LILITH")
+    val scene = "The player chose a named track."
+    fun dynamic(quiet:Boolean=false,boundary:Boolean=false,pinned:Boolean=false) =
+        RavenSitcomDialogueOS.composeScene("KYU","MEDIA_SESSION",scene,true,true,quiet,boundary,false,pinned,sceneOwners)
+    check(dynamic().text==scene)
+    check(RavenSitcomDirectorOS.motifCount("KYU","MEDIA_SESSION")==0)
+    RavenSitcomDirectorOS.markScenePosted("s1","KYU","MEDIA_SESSION")
+    RavenSitcomDirectorOS.markScenePosted("s1","KYU","MEDIA_SESSION")
+    check(RavenSitcomDirectorOS.motifCount("KYU","MEDIA_SESSION")==1)
+    RavenSitcomDirectorOS.markScenePosted("s2","KYU","MEDIA_SESSION")
+    check(dynamic().text.contains("escaped HR"))
+    check(dynamic(quiet=true).text==scene && dynamic(boundary=true).text==scene)
+    check(dynamic().gene.isBlank() && dynamic().receiver.isBlank())
+    RavenSitcomDirectorOS.markScenePosted("s3","KYU","MEDIA_SESSION")
+    RavenSitcomDirectorOS.markScenePosted("s4","KYU","MEDIA_SESSION")
+    val pair = dynamic()
+    check(pair.secondaryOwner=="JOKER" && pair.secondary.contains("entrance music"))
+    check(RavenSitcomDialogueOS.display(pair.text,pair.secondaryOwner,pair.secondary).primary==scene)
+    check(dynamic(pinned=true).secondaryOwner==null)
+    check(RavenSitcomDirectorOS.memorySizes()[0]==0)
+    repeat(31) { RavenSitcomDirectorOS.markScenePosted("next-$it","ATOM","APP_ENTER") }
+    check(RavenSitcomDirectorOS.motifCount("KYU","MEDIA_SESSION")==0)
+    RavenSitcomDirectorOS.clear()
+    println("PASS: 11 dynamic scene callback/chemistry assertions")
     println("$checks Showrunner checks passed")
 }
