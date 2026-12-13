@@ -437,7 +437,7 @@ object RavenGoblinVisionOverlay {
             return
         }
 
-        val accent = readableAccent(if (mode == Mode.CHIP) 0xFFEF86BC.toInt() else member.accent)
+        val accent = readableAccent(member.accent)
         box.background = GradientDrawable().apply {
             cornerRadius = dp(context, if (lastHaunt.ordinal >= RavenHauntMode.FERAL.ordinal) 24 else 18).toFloat()
             setColor(Color.argb(if (lastHaunt.ordinal >= RavenHauntMode.FERAL.ordinal) 247 else 238, 14, 14, 20))
@@ -454,9 +454,9 @@ object RavenGoblinVisionOverlay {
                 }
                 ownerView?.apply {
                     visibility = View.VISIBLE
-                    text = "Meta Goblin"
-                    textSize = 12f
-                    maxLines = 1
+                    text = lastOwnerLine
+                    textSize = 13f
+                    maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(accent)
                 }
@@ -481,7 +481,7 @@ object RavenGoblinVisionOverlay {
                     visibility = if (lastNote.isBlank()) View.GONE else View.VISIBLE
                     text = lastNote
                     textSize = 13.5f
-                    maxLines = 3
+                    maxLines = 4
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(0xFFF8F8FC.toInt())
                 }
@@ -523,18 +523,15 @@ object RavenGoblinVisionOverlay {
             if (comment) RavenOrbPresentation.expressionCell(member.id, lastVisualState, lastNote.isNotBlank()) else null)
         scheduleIdleMotion(context)
         val compactOrb = idleOrb && orbMounted && !RavenScreenWatchService.isActive(context)
-        box.setPadding(dp(context, if (compactOrb) 2 else 12), dp(context, if (compactOrb) 2 else 8),
-            dp(context, if (compactOrb) 2 else 12), dp(context, if (compactOrb) 2 else 8))
-        if (idleOrb && orbMounted && !compactOrb) {
-            ownerView?.apply { text = "🩷🎀 KYU · Eye"; setTextColor(0xFFFF80C0.toInt()) }
+        box.setPadding(dp(context, if (compactOrb) 6 else 12), dp(context, if (compactOrb) 6 else 8),
+            dp(context, if (compactOrb) 6 else 12), dp(context, if (compactOrb) 6 else 8))
+        if (idleOrb) {
+            ownerView?.apply {
+                text = RavenOrbPresentation.chipOwnerLine(lastOwnerLine, orbMounted, member.id)
+                visibility = View.VISIBLE
+            }
         }
-        if (compactOrb) {
-            box.background = null
-            box.elevation = 0f
-            ownerView?.visibility = View.GONE
-        } else {
-            box.elevation = dp(context, 12).toFloat()
-        }
+        box.elevation = dp(context, 12).toFloat()
         askView?.visibility = if (comment && userExpanded && !waitingPreview && previewBitmap == null) View.VISIBLE else View.GONE
         stopView?.visibility = if (comment && userExpanded && RavenScreenWatchService.isActive(context)) View.VISIBLE else View.GONE
         previewView?.apply {
@@ -559,7 +556,7 @@ object RavenGoblinVisionOverlay {
 
         lp?.let { params ->
             val widthDp = when (mode) {
-                Mode.CHIP -> if (compactOrb) 80 else if (orbMounted) 104 else 112
+                Mode.CHIP -> if (orbMounted && !compactOrb) 196 else 176
                 Mode.COMMENT -> if (privatePreview) 308 else if (userExpanded) 276 else 228
                 Mode.FEED -> if (lastHaunt == RavenHauntMode.APOCALYPSE) 368 else 346
             }
@@ -775,7 +772,7 @@ object RavenGoblinVisionOverlay {
             }
         }
         collapseRunnable = runnable
-        handler.postDelayed(runnable, reaction.lifetimeMs.coerceIn(4_500L, 7_000L))
+        handler.postDelayed(runnable, RavenOrbPresentation.commentDwellMs(reaction.lifetimeMs, lastNote.length))
     }
 
     fun hide() {
