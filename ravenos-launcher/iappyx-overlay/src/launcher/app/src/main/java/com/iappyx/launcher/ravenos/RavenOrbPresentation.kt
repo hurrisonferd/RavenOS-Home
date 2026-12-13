@@ -7,6 +7,17 @@ internal object RavenOrbPresentation {
         animationsEnabled: Boolean, powerSave: Boolean, preview: Boolean, thermalPressure: Boolean = false): Boolean =
         attached && visible && interactive && unlocked && animationsEnabled && !powerSave && !preview && !thermalPressure
 
+    // Ambient presentation budget is distinct from sensing and explicit user actions.
+    const val AMBIENT_GAP_MS = 12_000L
+    fun admitAmbient(hasDialogue: Boolean, first: Boolean, expanded: Boolean, ageMs: Long): Boolean =
+        !expanded && (first || (hasDialogue && ageMs >= AMBIENT_GAP_MS))
+
+    fun captureSize(width: Int, height: Int): Pair<Int, Int> {
+        require(width > 0 && height > 0)
+        val scale = minOf(1.0, 720.0 / minOf(width, height), 1600.0 / maxOf(width, height))
+        return (width * scale).toInt().coerceAtLeast(1) to (height * scale).toInt().coerceAtLeast(1)
+    }
+
     fun idleDelayMs(haunt: String): Long = when (haunt) {
         "APOCALYPSE" -> 8_000L
         "FERAL" -> 12_000L

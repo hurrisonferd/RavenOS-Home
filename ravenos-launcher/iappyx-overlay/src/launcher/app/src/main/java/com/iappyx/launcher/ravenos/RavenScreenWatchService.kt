@@ -203,9 +203,7 @@ class RavenScreenWatchService : Service() {
     }
 
     private fun makeReader(sourceWidth: Int, sourceHeight: Int): ImageReader {
-        val scale = minOf(1.0, 1080.0 / minOf(sourceWidth, sourceHeight).coerceAtLeast(1), 2400.0 / maxOf(sourceWidth, sourceHeight).coerceAtLeast(1))
-        val width = (sourceWidth * scale).toInt().coerceAtLeast(1)
-        val height = (sourceHeight * scale).toInt().coerceAtLeast(1)
+        val (width, height) = RavenOrbPresentation.captureSize(sourceWidth.coerceAtLeast(1), sourceHeight.coerceAtLeast(1))
         return ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).apply {
             setOnImageAvailableListener({ source ->
                 val image = try { source.acquireLatestImage() } catch (_: Exception) { null } ?: return@setOnImageAvailableListener
@@ -278,13 +276,13 @@ class RavenScreenWatchService : Service() {
 
     private fun analyze(image: Image) {
         if (stopping) return
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         val interval = when (RavenHauntModeStore.get(this)) {
             RavenHauntMode.CALM -> 3000L
             RavenHauntMode.LIVED_IN -> 2200L
             RavenHauntMode.HAUNTED -> 1500L
-            RavenHauntMode.FERAL -> 1000L
-            RavenHauntMode.APOCALYPSE -> 750L
+            RavenHauntMode.FERAL -> 1500L
+            RavenHauntMode.APOCALYPSE -> 1500L
         }
         if (now - lastAnalyzeAt < interval) return
         lastAnalyzeAt = now
@@ -357,7 +355,7 @@ class RavenScreenWatchService : Service() {
             val delta = (deltaSum / n.coerceAtLeast(1)).toInt()
             val hashDistance = java.lang.Long.bitCount(hash xor lastHash)
             val meaningful = motion >= 18 || delta >= 20 || hashDistance >= 22
-            if (meaningful && now - lastEmitAt >= 1200L) {
+            if (meaningful && now - lastEmitAt >= 3000L) {
                 lastEmitAt = now
                 ignoreFrames = 2
                 updateEyeStatus("Screen changed · local pixels only")
