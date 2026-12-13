@@ -73,6 +73,18 @@ object RavenGoblinVisionOverlay {
     private var waitingPreview = false
     private var expiry: Runnable? = null
 
+    fun reloadOrbAssets(context: Context) {
+        orbAssetUnavailable = false
+        expressionUnavailable = false
+        expressionAtlas = null
+        clearPortrait()
+        if (!userExpanded && !waitingPreview && previewBitmap == null && previewMessage.isBlank()) {
+            collapseRunnable?.let(handler::removeCallbacks)
+            mode = Mode.CHIP
+        }
+        if (root != null) renderCurrent(context)
+    }
+
     fun refreshEye(context: Context) {
         if (root != null) renderCurrent(context)
     }
@@ -547,7 +559,7 @@ object RavenGoblinVisionOverlay {
 
         lp?.let { params ->
             val widthDp = when (mode) {
-                Mode.CHIP -> if (compactOrb) 80 else if (orbMounted) 152 else 112
+                Mode.CHIP -> if (compactOrb) 80 else if (orbMounted) 104 else 112
                 Mode.COMMENT -> if (privatePreview) 308 else if (userExpanded) 276 else 228
                 Mode.FEED -> if (lastHaunt == RavenHauntMode.APOCALYPSE) 368 else 346
             }
@@ -595,7 +607,7 @@ object RavenGoblinVisionOverlay {
     private fun loadKyuOrb(context: Context): android.graphics.drawable.Drawable? {
         if (android.os.Build.VERSION.SDK_INT < 28) return null
         return try {
-            val bytes = context.assets.open("ravenos/faeryware/kyu-orb-hover.webp").use { input ->
+            val bytes = RavenVisualAssetStore.openOrb(context, "kyu-orb-hover.webp").use { input ->
                 val output = java.io.ByteArrayOutputStream(307604)
                 val buffer = ByteArray(8192)
                 while (true) {
@@ -622,7 +634,7 @@ object RavenGoblinVisionOverlay {
     private fun loadKyuExpression(context: Context, cell: Int): android.graphics.drawable.Drawable? {
         if (cell !in 0..15 || expressionUnavailable) return null
         val atlas = expressionAtlas ?: try {
-            val bytes = context.assets.open("ravenos/faeryware/kyu-orb-expressions.png").use { input ->
+            val bytes = RavenVisualAssetStore.openOrb(context, "kyu-orb-expressions.png").use { input ->
                 val output = java.io.ByteArrayOutputStream(405696)
                 val buffer = ByteArray(8192)
                 while (true) {

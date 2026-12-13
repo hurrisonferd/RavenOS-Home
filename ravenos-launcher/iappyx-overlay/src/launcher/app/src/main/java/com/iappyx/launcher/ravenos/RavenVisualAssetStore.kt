@@ -7,6 +7,40 @@ import com.iappyx.launcher.R
 
 /** Runtime cropper for Raven's canonical 6x6 Digi-Fae reaction atlas. */
 object RavenVisualAssetStore {
+    // One owner-selected pack, retained across compatible upgrades and excluded from cloud backup.
+    private fun orbFile(context: Context) = android.util.AtomicFile(
+        java.io.File(context.noBackupFilesDir, "kyu-orb-private.zip")
+    )
+    private var importedOrb: Map<String, ByteArray>? = null
+
+    @Synchronized fun importOrb(context: Context, uri: android.net.Uri) {
+        require(uri.scheme == "content")
+        val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use(RavenOrbPack::read)
+        val verified = RavenOrbPack.verify(bytes)
+        val file = orbFile(context)
+        val stream = file.startWrite()
+        try {
+            stream.write(bytes)
+            file.finishWrite(stream)
+        } catch (e: Exception) {
+            file.failWrite(stream)
+            throw e
+        }
+        importedOrb = verified
+    }
+
+    @Synchronized fun openOrb(context: Context, name: String): java.io.InputStream {
+        require(name in setOf("kyu-orb-hover.webp", "kyu-orb-expressions.png"))
+        val file = orbFile(context)
+        if (file.baseFile.exists() || java.io.File(file.baseFile.path + ".bak").exists()) {
+            val verified = importedOrb ?: file.openRead().use { input ->
+                RavenOrbPack.verify(RavenOrbPack.read(input))
+            }.also { importedOrb = it }
+            return java.io.ByteArrayInputStream(verified.getValue(name))
+        }
+        return context.assets.open("ravenos/faeryware/$name")
+    }
+
     private const val COLS = 6
     private const val ROWS = 6
     @Volatile private var atlas: Bitmap? = null
