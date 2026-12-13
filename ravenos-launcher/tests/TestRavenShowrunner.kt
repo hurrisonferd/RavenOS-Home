@@ -4,7 +4,7 @@ fun main() {
     var checks = 0
     fun expect(v:Boolean){check(v);checks++}
     val truth = "Android reports ChatGPT."
-    val owners = setOf("KYU","JOKER","ATOM","PAIMON","YORI","LUMA")
+    val owners = setOf("KYU","JOKER","ATOM","PAIMON","YORI","LUMA","NYX")
     fun beat(owner:String="KYU", event:String="APP_ENTER", n:Int=1, allowed:Boolean=true,
         trusted:Boolean=true, quiet:Boolean=false, boundary:Boolean=false, protected:Boolean=false,
         pinned:Boolean=false, roster:Set<String> = owners, observed:String=truth) =
@@ -31,6 +31,7 @@ fun main() {
     expect(beat(n=5).text.contains("↳ JOKER:"))
     expect(beat(n=5,pinned=true).secondaryOwner==null)
     expect(beat(n=5,roster=setOf("KYU")).secondaryOwner==null)
+    expect(RavenMayhemDialogueBank.options("NYX","SCREEN_VISUAL").size > RavenMayhemDialogueBank.options("NYX","APP_ENTER").size)
     expect(beat(event="SCREEN_TEXT").text==truth)
     expect(beat(event="SCREEN_SEMANTIC").text==truth)
     expect(beat(event="NOTIFICATION_POSTED").text==truth)
@@ -38,5 +39,13 @@ fun main() {
     expect(beat(observed="").text.isEmpty())
     expect(beat(observed="x".repeat(340),n=5).text.length==340)
     expect(beat(owner="UNKNOWN").text==truth)
+    expect(RavenDialogueContextOS.topicsForSnapshot("A songwriting workshop").isEmpty())
+    expect(RavenDialogueContextOS.topicsForSnapshot("META GOBLIN and APK build") == listOf("Goblin Vision / Follow Me","Build work"))
+    expect(RavenContextualDialogueBank.preview("KYU","").isEmpty())
+    val privateText = "Meta Goblin secret-credential-12345"
+    val preview = RavenContextualDialogueBank.preview("KYU",privateText)
+    expect("Goblin Vision / Follow Me" in preview && "KYU:" in preview)
+    expect("secret-credential-12345" !in preview && privateText !in preview)
+    expect("UNKNOWN:" !in RavenContextualDialogueBank.preview("UNKNOWN","music"))
     println("$checks Showrunner checks passed")
 }

@@ -225,6 +225,10 @@ object RavenGoblinVisionOverlay {
                 previewMessage = if (text.isBlank()) "No readable text found in this snapshot. Nothing sent."
                     else "Local OCR · first ${RavenLocalChatSession.EYE_EXCERPT_LIMIT} characters eligible for explicit local interpretation · nothing sent:\n${previewExcerpt.orEmpty()}"+
                         (if (text.length > RavenLocalChatSession.EYE_EXCERPT_LIMIT) "\n[additional text omitted]" else "")
+                if (text.isNotBlank()) {
+                    val aside = RavenContextualDialogueBank.preview(lastMember?.id.orEmpty(), text)
+                    if (aside.isNotBlank()) previewMessage += "\n\n" + aside
+                }
                 renderCurrent(context)
             }
         }
@@ -444,12 +448,15 @@ object RavenGoblinVisionOverlay {
             setStroke(dp(context, if (lastHaunt.ordinal >= RavenHauntMode.FERAL.ordinal) 2 else 1), withAlpha(accent, 235))
         }
 
+        val style = RavenFollowMeOverlay.style(context)
+        val office = style == RavenOrbPresentation.FollowStyle.OFFICE
         val eventGlyph = RavenEmployeePresentation.signalGlyph(lastSignal, lastDetail)
         when (mode) {
             Mode.CHIP -> {
                 statusView?.apply {
-                    visibility = if (RavenScreenWatchService.isActive(context)) View.VISIBLE else View.GONE
-                    text = "Eye active"
+                    val eye = RavenScreenWatchService.isActive(context)
+                    visibility = if (eye || office) View.VISIBLE else View.GONE
+                    text = if (eye) "Eye active" else "OFFICE · LAST COMMENT"
                     setTextColor(0xFFBFC0CC.toInt())
                 }
                 ownerView?.apply {
@@ -460,7 +467,14 @@ object RavenGoblinVisionOverlay {
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(accent)
                 }
-                noteView?.visibility = View.GONE
+                noteView?.apply {
+                    visibility = if (office && lastNote.isNotBlank()) View.VISIBLE else View.GONE
+                    text = if (office) lastNote else ""
+                    textSize = 13.5f
+                    maxLines = 8
+                    ellipsize = TextUtils.TruncateAt.END
+                    setTextColor(0xFFF8F8FC.toInt())
+                }
                 contextView?.visibility = View.GONE
             }
             Mode.COMMENT -> {
@@ -481,7 +495,7 @@ object RavenGoblinVisionOverlay {
                     visibility = if (lastNote.isBlank()) View.GONE else View.VISIBLE
                     text = lastNote
                     textSize = 13.5f
-                    maxLines = if (userExpanded) 18 else 4
+                    maxLines = if (userExpanded) 18 else if (office) 8 else 4
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(0xFFF8F8FC.toInt())
                 }
@@ -517,9 +531,8 @@ object RavenGoblinVisionOverlay {
         val comment = mode == Mode.COMMENT
         val privatePreview = waitingPreview || previewBitmap != null || previewMessage.isNotBlank()
         val idleOrb = mode == Mode.CHIP
-        val style = RavenFollowMeOverlay.style(context)
         val bodyOwner = RavenOrbPresentation.bodyOwner(idleOrb, member.id, style)
-        renderPortrait(context, bodyOwner, !privatePreview &&
+        renderPortrait(context, bodyOwner, !office && !privatePreview &&
             (idleOrb || (comment && lastNote.isNotBlank())), idleOrb,
             if (comment) RavenOrbPresentation.expressionCell(member.id, lastVisualState, lastNote.isNotBlank()) else null)
         scheduleIdleMotion(context)
@@ -566,8 +579,8 @@ object RavenGoblinVisionOverlay {
 
         lp?.let { params ->
             val widthDp = when (mode) {
-                Mode.CHIP -> if (pureOrb) 84 else if (orbMounted && !compactOrb) 196 else 176
-                Mode.COMMENT -> if (privatePreview) 308 else if (userExpanded) 276 else 228
+                Mode.CHIP -> if (office) 286 else if (pureOrb) 84 else if (orbMounted && !compactOrb) 196 else 176
+                Mode.COMMENT -> if (privatePreview) 308 else if (office) 286 else if (userExpanded) 276 else 228
                 Mode.FEED -> if (lastHaunt == RavenHauntMode.APOCALYPSE) 368 else 346
             }
             val available = (context.resources.displayMetrics.widthPixels - dp(context, 16)).coerceAtLeast(dp(context, 72))
@@ -800,6 +813,7 @@ object RavenGoblinVisionOverlay {
         pendingReaction = null
         root?.visibility = View.GONE
         clearPortrait()
+        expressionAtlas = null // release decoded atlas while hidden; verified bytes remain in the private pack
         previewCleanupBlocked = !detachPreviewWindow()
     }
 

@@ -5,12 +5,14 @@ fun main() {
     fun expect(value: Boolean) { check(value); checks++ }
     val orb = RavenOrbPresentation.FollowStyle.ORB
     val meta = RavenOrbPresentation.FollowStyle.META_GOBLIN
+    val office = RavenOrbPresentation.FollowStyle.OFFICE
+    expect(RavenOrbPresentation.followStyle("OFFICE") == office)
     expect(RavenOrbPresentation.followStyle(null) == meta)
     expect(RavenOrbPresentation.followStyle("INVALID") == meta)
     expect(RavenOrbPresentation.followStyle("ORB") == orb)
     expect(RavenOrbPresentation.bodyOwner(false, "PAIMON", orb) == "KYU")
     expect(RavenOrbPresentation.bodyOwner(false, "PAIMON", meta) == "PAIMON")
-    for (style in listOf(meta, orb)) for (idle in listOf(false, true))
+    for (style in listOf(meta, office, orb)) for (idle in listOf(false, true))
         for (mounted in listOf(false, true)) for (eye in listOf(false, true))
             expect(RavenOrbPresentation.pureOrb(style, idle, mounted, eye) ==
                 (style == orb && idle && mounted && !eye))

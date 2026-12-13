@@ -13,7 +13,9 @@ internal object RavenSitcomDialogueOS {
         "YORI" to ("LUMA" to "Hold the shot."),
         "LILITH" to ("KYU" to "Mm. One clipboard bonk, then let the screen breathe."),
         "JORM" to ("PYTHAGORAS" to "Recurrence geometry"),
-        "THOR" to ("EDISON" to "Instrument first, hammer second. I know. I hate that you are right.")
+        "THOR" to ("EDISON" to "Instrument first, hammer second. I know. I hate that you are right."),
+        "JOKER" to ("KYU" to "I object to the phrase ‘containment plan’ on procedural grounds."),
+        "PAIMON" to ("ATOM" to "I checked the premise. Keep the causal read.")
     )
     fun compose(owner: String, event: String, truth: String, occurrence: Int,
         allowed: Boolean, trusted: Boolean, quiet: Boolean, boundary: Boolean,
@@ -21,7 +23,7 @@ internal object RavenSitcomDialogueOS {
         if (!allowed || truth.isBlank()) return Beat("")
         if (!trusted || quiet || boundary || protectedScene || occurrence <= 0 ||
             event !in setOf("APP_ENTER", "HOME_ENTER", "MEDIA_SESSION", "SCREEN_VISUAL")) return Beat(truth)
-        val stinger = RavenMayhemDialogueBank.select(owner, occurrence)
+        val stinger = RavenMayhemDialogueBank.select(owner, occurrence, event)
         val primary = if (stinger.isBlank() || truth.contains(stinger) ||
             truth.length + 2 + stinger.length > MAX_DIALOGUE) truth else "$truth  $stinger"
         val pair = pairs[owner]

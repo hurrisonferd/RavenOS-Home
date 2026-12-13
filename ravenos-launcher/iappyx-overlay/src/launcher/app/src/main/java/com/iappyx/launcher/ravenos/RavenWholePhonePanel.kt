@@ -79,6 +79,7 @@ object RavenWholePhonePanel {
                 RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "follow-me:presentation")
             }
         }
+        button("FOLLOW ME OFFICE") { chooseFollowMe(RavenOrbPresentation.FollowStyle.OFFICE) }
         button("FOLLOW ME META GOBLIN") { chooseFollowMe(RavenOrbPresentation.FollowStyle.META_GOBLIN) }
         button("FOLLOW ME ORB ♡") { chooseFollowMe(RavenOrbPresentation.FollowStyle.ORB) }
         button("HIDE FOLLOW-ME") { RavenFollowMeOverlay.disable(activity) }

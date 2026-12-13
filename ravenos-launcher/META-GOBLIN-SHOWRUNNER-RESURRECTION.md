@@ -7,3 +7,7 @@ Recovered 50 exact literals across 25 owner pools and 6 deterministic chemistry 
 Historical full director, screen context, recursion, semantic banks and narrative sources remain donor evidence; their ambient accessibility/OCR/history assumptions are not restored. Native build, delivery, phone proof and private orb pack remain separate gates. The expanded body and local bounded trace restore a 340-character ceiling; compact presentation remains four lines.
 
 Acceptance: run TestRavenShowrunner and existing scene, screen-bridge, cadence, orb and native canary. No paid inference or new permission.
+
+## Second slice
+
+Office, Meta Goblin and Orb are selectable views of the same existing overlay. Office holds the most recent comment while idle; it never reruns sensing or manufactures dialogue. Expanded display remains bounded. The private, explicitly requested secure OCR preview now uses a stateless historical topic vocabulary and exact donor punchlines; the derived aside stays inside the preview and is neither sent nor recorded. Ambient OCR, semantic subject persistence, implicit screen-reading and full historical screen memory remain held. Additional donor lines and reverse chemistry pairs are admitted in the phone lane; the full historical donor remains the source of record.
