@@ -3,7 +3,8 @@ package com.iappyx.launcher.ravenos
 /** Historical phone-mode composition; factual admission and posting remain with Goblin Brain. */
 internal object RavenSitcomDialogueOS {
     const val MAX_DIALOGUE = 340
-    data class Beat(val text: String, val secondaryOwner: String? = null, val secondary: String = "")
+    data class Beat(val text: String, val secondaryOwner: String? = null, val secondary: String = "",
+        val gene: String = "", val receiver: String = "")
     data class Display(val primary: String, val secondaryOwner: String? = null, val secondary: String = "")
 
     // Dialogue Loot adaptation: an admitted owner stinger is the receiver; an optional
@@ -32,13 +33,16 @@ internal object RavenSitcomDialogueOS {
         }
     }
 
-    internal fun lootOptions(owner: String, event: String, truth: String, occurrence: Int): List<String> {
+    internal fun lootOptions(owner: String, event: String, truth: String, occurrence: Int): List<String> =
+        lootGenes(owner,event,truth,occurrence).map { it.second }
+
+    private fun lootGenes(owner: String, event: String, truth: String, occurrence: Int): List<Pair<String,String>> {
         if (occurrence <= 0 || truth.isBlank() || event !in setOf("APP_ENTER","HOME_ENTER","MEDIA_SESSION","SCREEN_VISUAL")) return emptyList()
         val receivers = RavenMayhemDialogueBank.options(owner,event,occurrence).distinct().filter(String::isNotBlank).take(12)
         val tags = listOf("") + codas(owner,event)
         return tags.flatMap { tag -> receivers.map { receiver ->
-            listOf(receiver,tag).filter(String::isNotBlank).distinct().joinToString(" ")
-        } }.distinct().filter { !truth.contains(it) && truth.length + 2 + it.length <= MAX_DIALOGUE }
+            receiver to listOf(receiver,tag).filter(String::isNotBlank).distinct().joinToString(" ")
+        } }.distinctBy { it.second }.filter { !truth.contains(it.second) && truth.length + 2 + it.second.length <= MAX_DIALOGUE }
     }
 
     private fun pairLine(owner: String, secondary: String, nextCount: Int): String {
@@ -63,15 +67,20 @@ internal object RavenSitcomDialogueOS {
         if (!allowed || truth.isBlank()) return Beat("")
         if (!trusted || quiet || boundary || protectedScene || occurrence <= 0 ||
             event !in setOf("APP_ENTER", "HOME_ENTER", "MEDIA_SESSION", "SCREEN_VISUAL")) return Beat(truth)
-        val loot = lootOptions(owner,event,truth,occurrence)
-        val stinger = if (loot.isEmpty()) "" else loot[(occurrence - 1) % loot.size]
-        val primary = if (stinger.isBlank() || truth.contains(stinger) ||
-            truth.length + 2 + stinger.length > MAX_DIALOGUE) truth else "$truth  $stinger"
-        val direction = RavenSitcomDirectorOS.direct(owner,occurrence,pinned,eligibleOwners) ?: return Beat(primary)
+        val loot = lootGenes(owner,event,truth,occurrence)
+        val chosen = RavenSitcomDirectorOS.chooseGene(owner,event,occurrence,loot)
+        val stinger = chosen?.second.orEmpty()
+        val receiver = chosen?.first.orEmpty()
+        val base = if (stinger.isBlank()) truth else "$truth  $stinger"
+        val callback = if (stinger.isNotBlank()) RavenSitcomDirectorOS.callback(owner,event) else ""
+        val primary = if (callback.isNotBlank() && base.length + 2 + callback.length <= MAX_DIALOGUE)
+            "$base  $callback" else base
+        val direction = RavenSitcomDirectorOS.direct(owner,occurrence,pinned,eligibleOwners)
+            ?: return Beat(primary,gene=stinger,receiver=receiver)
         val line = pairLine(owner,direction.secondary,direction.nextPostedCount)
         val aside = "↳ ${direction.secondary}: $line"
-        if (primary.length + 2 + aside.length > MAX_DIALOGUE) return Beat(primary)
-        return Beat("$primary  $aside", direction.secondary, line)
+        if (primary.length + 2 + aside.length > MAX_DIALOGUE) return Beat(primary,gene=stinger,receiver=receiver)
+        return Beat("$primary  $aside", direction.secondary, line, stinger, receiver)
     }
     // Split only the exact typed suffix. A legacy/user string that resembles an aside
     // remains primary text; no guessed speaker identity and no duplicated dialogue.

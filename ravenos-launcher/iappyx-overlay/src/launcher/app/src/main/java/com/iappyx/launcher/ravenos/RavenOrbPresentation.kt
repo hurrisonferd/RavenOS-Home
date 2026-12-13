@@ -16,6 +16,8 @@ internal object RavenOrbPresentation {
 
     // Ambient presentation budget is distinct from sensing and explicit user actions.
     const val AMBIENT_GAP_MS = 10_000L
+    fun ambientGapAllows(last: Long, now: Long): Boolean =
+        now >= 0L && (last <= 0L || (now >= last && now - last >= AMBIENT_GAP_MS))
     fun commentDwellMs(lifetimeMs: Long, visibleChars: Int): Long =
         maxOf(lifetimeMs.coerceIn(8_000L, 9_500L), 8_000L + visibleChars.coerceIn(0, 200) * 7L)
 

@@ -30,6 +30,9 @@ object RavenInterruptibilityOS {
     ): Boolean {
         // Rejected temporal evidence never earns a spoken exception, even at high salience.
         if (complex.occurrence <= 0 || quietLease != null) return false
+        val lastAmbient = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong("last_spoken", 0L)
+        if (!RavenOrbPresentation.ambientGapAllows(lastAmbient, marker.at)) return false
         if (quiet) return marker.salience >= 8
         if ("BOUNDARY" in marker.tags || "ERROR" in marker.tags || "PAYOFF" in complex.tags) return true
         val minimum = when (haunt) {
@@ -84,7 +87,7 @@ object RavenInterruptibilityOS {
             marker.id.isBlank() || marker.id in postedMarkers || marker.at < 0L ||
             postedAt < marker.at || postedAt - marker.at > 10_000L) return false
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (chargeBudget && postedAt < prefs.getLong("last_spoken", 0L)) return false
+        if (ambient && !RavenOrbPresentation.ambientGapAllows(prefs.getLong("last_spoken", 0L),postedAt)) return false
         postInProgress = true
         try {
             post()

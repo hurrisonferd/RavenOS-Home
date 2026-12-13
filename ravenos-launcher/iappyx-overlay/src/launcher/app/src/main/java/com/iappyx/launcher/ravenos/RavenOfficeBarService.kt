@@ -171,11 +171,12 @@ class RavenOfficeBarService : Service() {
             }
             val eligible = if (joinedStillEligible && RavenInterruptibilityOS.canPostAmbient(quietGeneration)) candidate else
                 candidate.copy(dialogue = "", authorNote = "", dialogueFamily = "SILENCE", interruptible = false,
-                    secondaryOwner = null, secondaryDialogue = "")
+                    secondaryOwner = null, secondaryDialogue = "", lootGene = "", lootReceiver = "", lootEvent = "")
             val filtered = RavenMetaSceneOS.filterRetiredPost(eligible.owner, eligible.dialogueFamily,
                 eligible.detail, eligible.dialogue)
             val packet = if (filtered == eligible.dialogue) eligible else
-                eligible.copy(dialogue = filtered, authorNote = filtered)
+                eligible.copy(dialogue = filtered, authorNote = filtered, secondaryOwner = null,
+                    secondaryDialogue = "", lootGene = "", lootReceiver = "", lootEvent = "")
             invalidateCommentary()
             val marker = RavenMarkerBus.recent(this, 96).singleOrNull { it.id == packet.markerId }
             val ambient = packet.dialogue.isNotBlank()
@@ -229,7 +230,8 @@ class RavenOfficeBarService : Service() {
             settle(if (text != null && stillInstalled) reaction.copy(dialogue = text,
                 authorNote = if (text.isEmpty()) "" else reaction.authorNote,
                 dialogueFamily = if (text.isEmpty()) "LOCAL_MODEL_SILENCE" else "LOCAL_MODEL_PROPOSAL",
-                updatedAt = System.currentTimeMillis()) else reaction)
+                updatedAt = System.currentTimeMillis(), secondaryOwner = null, secondaryDialogue = "",
+                lootGene = "", lootReceiver = "", lootEvent = "") else reaction)
         }
         if (!submitted) { settle(reaction); return }
         val timeout = Runnable { settle(reaction) }

@@ -117,6 +117,9 @@ object RavenGoblinBrain {
             updatedAt = now,
             secondaryOwner = showrunner.secondaryOwner,
             secondaryDialogue = showrunner.secondary,
+            lootGene = showrunner.gene,
+            lootReceiver = showrunner.receiver,
+            lootEvent = if (showrunner.gene.isNotBlank()) marker.key else "",
         )
         if (record) RavenEvidenceBoard.record(context, packet)
         return Result(member, packet)
@@ -190,9 +193,13 @@ object RavenGoblinBrain {
 
     /** Selection is provisional. The existing presentation owner acknowledges a posted beat. */
     internal fun settlePostedCast(context: Context, packet: RavenReactionPacket, manualOwner: String?, quiet: Boolean) {
-        if (quiet || RavenOfficeRegistry.member(manualOwner)?.routable == true ||
-            packet.occurrence <= 0 || !packet.interruptible || packet.dialogue.isBlank()) return
+        if (quiet || packet.occurrence <= 0 || !packet.interruptible || packet.dialogue.isBlank()) return
         val member = RavenOfficeRegistry.member(packet.owner)?.takeIf { it.routable } ?: return
+        if (packet.sourceTrusted && packet.dialogueFamily.startsWith("META_ATTRIBUTED_") &&
+            packet.lootGene.isNotBlank() && packet.dialogue.contains(packet.lootGene))
+            RavenSitcomDirectorOS.markGenePosted(packet.markerId,member.id,packet.lootEvent,
+                packet.lootReceiver,packet.lootGene)
+        if (RavenOfficeRegistry.member(manualOwner)?.routable == true) return
         context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_LAST_OWNER, member.id).apply()
         packet.secondaryOwner?.let { secondary ->

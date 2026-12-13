@@ -33,6 +33,10 @@ data class RavenReactionPacket(
     val updatedAt: Long,
     val secondaryOwner: String? = null,
     val secondaryDialogue: String = "",
+    // Provisional static fictional parts; deliberately not serialized to JSON.
+    val lootGene: String = "",
+    val lootReceiver: String = "",
+    val lootEvent: String = "",
 ) {
     val ownerLine: String get() = "$emojiSoup $owner  $kaomoji"
     val spokenLine: String get() = dialogue.ifBlank { authorNote }
