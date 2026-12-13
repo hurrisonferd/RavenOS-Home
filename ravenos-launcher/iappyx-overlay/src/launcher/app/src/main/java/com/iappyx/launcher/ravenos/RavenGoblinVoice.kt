@@ -210,10 +210,11 @@ internal class RavenGoblinVoice(
         playbackExpiry = null
     }
     fun stopSpeech(): Boolean {
-        gate.stopPlayback()
+        gate.beginPlaybackStop()
         clearPlaybackExpiry()
         val stopped = try { tts?.stop()?.let { it == TextToSpeech.SUCCESS } ?: true }
             catch (_: Exception) { false }
+        gate.completePlaybackStop(stopped)
         phaseChanged()
         return stopped
     }

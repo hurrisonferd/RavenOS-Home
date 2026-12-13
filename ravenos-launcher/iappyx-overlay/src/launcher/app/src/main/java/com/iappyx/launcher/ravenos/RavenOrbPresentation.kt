@@ -4,8 +4,14 @@ package com.iappyx.launcher.ravenos
 internal object RavenOrbPresentation {
     fun bodyOwner(idle: Boolean, speaker: String): String = if (idle) "KYU" else speaker
     fun motionAllowed(attached: Boolean, visible: Boolean, interactive: Boolean, unlocked: Boolean,
-        animationsEnabled: Boolean, powerSave: Boolean, preview: Boolean): Boolean =
-        attached && visible && interactive && unlocked && animationsEnabled && !powerSave && !preview
+        animationsEnabled: Boolean, powerSave: Boolean, preview: Boolean, thermalPressure: Boolean = false): Boolean =
+        attached && visible && interactive && unlocked && animationsEnabled && !powerSave && !preview && !thermalPressure
+
+    fun idleDelayMs(haunt: String): Long = when (haunt) {
+        "APOCALYPSE" -> 8_000L
+        "FERAL" -> 12_000L
+        else -> 20_000L
+    }
 
     // Row-major atlas order from the two original MemberOS expression sheets.
     fun expressionCell(owner: String, state: String, hasDialogue: Boolean): Int? {

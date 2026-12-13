@@ -1,0 +1,38 @@
+package com.iappyx.launcher.ravenos
+
+fun main() {
+    val g = RavenVoiceTurnGate()
+    var n = 0
+    fun ok(value: Boolean) { check(value) { "case ${n+1}" }; n++ }
+    g.setSpeech(true)
+    val old = checkNotNull(g.queuePlayback("first", true))
+    ok(g.markSpeaking(old, true))
+    g.beginPlaybackStop()
+    ok(!g.isPlayback(old))
+    ok(!g.finishPlayback(old))
+    ok(g.start(true,true,true) == null)
+    ok(g.queuePlayback("blocked",true) == null)
+    g.completePlaybackStop(false)
+    ok(g.start(true,true,true) == null)
+    ok(!g.canSpeak("blocked",true))
+    g.setSpeech(false); g.setSpeech(true)
+    ok(g.queuePlayback("still blocked",true) == null)
+    g.pause(); g.setSpeech(true)
+    ok(g.start(true,true,true) == null)
+    g.beginPlaybackStop(); g.completePlaybackStop(true)
+    val mic = checkNotNull(g.start(true,true,true))
+    ok(g.markListening(mic,true,true))
+    ok(!g.finishPlayback(old))
+    ok(g.accept(mic,"fresh",true,true) == "fresh")
+    val new = checkNotNull(g.queuePlayback("fresh reply",true))
+    ok(new != old)
+    ok(g.markSpeaking(new,true))
+    ok(!g.markSpeaking(old,true))
+    ok(g.finishPlayback(new))
+    ok(g.canSpeak("ready",true))
+    g.beginPlaybackStop(); g.completePlaybackStop(false); g.close()
+    g.completePlaybackStop(true); g.setSpeech(true)
+    ok(g.start(true,true,true) == null)
+    ok(!g.canSpeak("closed",true))
+    println("$n voice stop boundary checks passed; no physical audio")
+}

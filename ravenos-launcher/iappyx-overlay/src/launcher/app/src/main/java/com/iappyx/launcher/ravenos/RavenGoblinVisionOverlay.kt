@@ -675,7 +675,7 @@ object RavenGoblinVisionOverlay {
             }
         }
         idleMotion = task
-        handler.postDelayed(task, 15_000L)
+        handler.postDelayed(task, RavenOrbPresentation.idleDelayMs(lastHaunt.name))
     }
 
     private fun renderPortrait(context: Context, owner: String, visible: Boolean, orbOnly: Boolean, expression: Int?) {
@@ -733,7 +733,10 @@ object RavenGoblinVisionOverlay {
             lock?.isKeyguardLocked == false,
             android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled(),
             power?.isPowerSaveMode != false,
-            waitingPreview || previewBitmap != null || previewMessage.isNotBlank()
+            waitingPreview || previewBitmap != null || previewMessage.isNotBlank(),
+            if (android.os.Build.VERSION.SDK_INT >= 29)
+                power == null || power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE
+            else false
         )
     }
 

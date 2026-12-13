@@ -58,6 +58,7 @@ class RavenHomeActivity : AppCompatActivity() {
     private lateinit var favoritesGrid: GridLayout
 
     private var favoritesFingerprint = ""
+    private var assistPending = false
 
     private val clockTick = object : Runnable {
         override fun run() {
@@ -68,6 +69,11 @@ class RavenHomeActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // ACTION_ASSIST is an explicit visible entry only. Never read context extras.
+        if (intent?.action == Intent.ACTION_ASSIST) {
+            assistPending = savedInstanceState == null
+            setIntent(Intent(Intent.ACTION_MAIN))
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         window.statusBarColor = Color.TRANSPARENT
@@ -89,8 +95,25 @@ class RavenHomeActivity : AppCompatActivity() {
         scheduleClockTick()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        if (intent.action == Intent.ACTION_ASSIST) {
+            val clean = Intent(Intent.ACTION_MAIN)
+            super.onNewIntent(clean)
+            setIntent(clean)
+            assistPending = true
+        } else {
+            super.onNewIntent(intent)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        if (assistPending) {
+            assistPending = false
+            val lock = getSystemService(android.app.KeyguardManager::class.java)
+            if (!isFinishing && !isDestroyed && lock?.isKeyguardLocked == false)
+                RavenLocalChatDialog.choose(this)
+        }
         renderClock()
         requestAppCatalog()
         mainHandler.post { RavenHauntRequirements.evaluateAndSignal(this) }
