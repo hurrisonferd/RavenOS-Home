@@ -343,7 +343,7 @@ object RavenGoblinVisionOverlay {
         lastHaunt = hauntMode
         val age = android.os.SystemClock.elapsedRealtime() - lastCommentAt
         // Never turn silent evidence into visible speaker churn. No ambient backlog.
-        if (!RavenOrbPresentation.admitAmbient(spoken.isNotBlank(), lastMember == null, userExpanded, 
+        if (!RavenOrbPresentation.admitAmbient(spoken.isNotBlank(), lastMember == null || root == null, userExpanded, 
                 if (lastCommentAt == 0L) Long.MAX_VALUE else age)) return
         presentReaction(context, reaction, hauntMode)
     }
@@ -532,6 +532,12 @@ object RavenGoblinVisionOverlay {
             ownerView?.apply {
                 text = RavenOrbPresentation.chipOwnerLine(lastOwnerLine, orbMounted, member.id)
                 visibility = if (pureOrb) View.GONE else View.VISIBLE
+            }
+        }
+        if (idleOrb && style == RavenOrbPresentation.FollowStyle.ORB && !orbMounted && !eyeActive) {
+            statusView?.apply {
+                text = "Orb artwork unavailable"
+                visibility = View.VISIBLE
             }
         }
         if (pureOrb) box.background = null

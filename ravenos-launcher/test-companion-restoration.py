@@ -65,6 +65,10 @@ fun main(args:Array<String>) {
     val first=beat(owner,key,detail).text
     val second=beat(owner,key,detail,occurrence=2).text
     expect(second.isNotBlank() && second!=first && expected in second && second.length<=196,"grounded variation $owner $key")
+    val variants=(1..4).map{beat(owner,key,detail,occurrence=it).text}
+    expect(variants.toSet().size==4,"four distinct variants $owner $key")
+    variants.forEach{expect(expected in it && it.length<=196,"grounded four-variant bank $owner $key")}
+    for (occurrence in 3..4) expect(beat(owner,key,detail,setOf("BOUNDARY"),occurrence=occurrence).text.isEmpty(),"expanded variant cannot reopen boundary")
     expect(beat(owner,key,detail,setOf("BOUNDARY"),occurrence=2).text.isEmpty(),"variant cannot reopen boundary")
    }
   }
