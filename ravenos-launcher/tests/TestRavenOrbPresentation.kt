@@ -23,5 +23,13 @@ fun main() {
         expect(RavenOrbPresentation.expressionCell("KYU", state, false) == null)
         expect(RavenOrbPresentation.expressionCell("NYX", state, true) == null)
     }
+    for (mask in 0 until 256) {
+        fun bit(n: Int) = mask and (1 shl n) != 0
+        expect(RavenOrbPresentation.motionAllowed(bit(0), bit(1), bit(2), bit(3), bit(4), bit(5), bit(6), bit(7)) == (mask == 31))
+    }
+    expect(RavenOrbPresentation.idleDelayMs("HAUNTED") == 20_000L)
+    expect(RavenOrbPresentation.idleDelayMs("FERAL") == 12_000L)
+    expect(RavenOrbPresentation.idleDelayMs("APOCALYPSE") == 8_000L)
+    expect(RavenOrbPresentation.idleDelayMs("UNKNOWN") == 20_000L)
     println("$checks checks passed")
 }

@@ -7,6 +7,7 @@ internal class RavenVoiceTurnGate {
     private var captureReady = false
     private var playback: Long? = null
     private var playbackStarted = false
+    private var playbackStopUnconfirmed = false
     enum class Phase { IDLE, LISTENING, SPEAKING }
     fun phase(): Phase = when {
         captureReady -> Phase.LISTENING
@@ -16,7 +17,7 @@ internal class RavenVoiceTurnGate {
     private var closed = false
     private var speech = false
     fun start(foreground: Boolean, permitted: Boolean, idle: Boolean): Long? {
-        if (closed || !foreground || !permitted || !idle || listening != null || playback != null) return null
+        if (closed || playbackStopUnconfirmed || !foreground || !permitted || !idle || listening != null || playback != null) return null
         return (++serial).also { listening = it }
     }
     fun markListening(ticket: Long, foreground: Boolean, permitted: Boolean): Boolean {
@@ -35,7 +36,7 @@ internal class RavenVoiceTurnGate {
         speech = enabled && !closed
         if (!speech) stopPlayback()
     }
-    fun canSpeak(text: String, foreground: Boolean): Boolean = !closed && speech && foreground &&
+    fun canSpeak(text: String, foreground: Boolean): Boolean = !closed && !playbackStopUnconfirmed && speech && foreground &&
         listening == null && playback == null && text.isNotBlank() && text.length <= 600 && text != "[SILENCE]" &&
         text.none { it.isISOControl() && it != '\n' && it != '\t' }
     fun queuePlayback(text: String, foreground: Boolean): Long? {
@@ -54,6 +55,9 @@ internal class RavenVoiceTurnGate {
         return true
     }
     fun stopPlayback() { playback = null; playbackStarted = false }
+    /** Invalidate callbacks before stopping Android audio. A failed stop holds both lanes. */
+    fun beginPlaybackStop() { stopPlayback(); playbackStopUnconfirmed = true }
+    fun completePlaybackStop(stopped: Boolean) { playbackStopUnconfirmed = !stopped }
     fun pause() { cancel(); setSpeech(false) }
     fun close() { pause(); closed = true }
 }
