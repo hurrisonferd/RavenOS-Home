@@ -204,11 +204,95 @@ internal object RavenSitcomDirectorOS {
             else -> ""
         }
     }
+    // Phone-mode adaptation of the original nine-phase Episode Director.
+    // Only posted event categories and fictional callback identifiers are retained.
+    enum class ArcPhase { COLD_OPEN, SETUP, RISING_ACTION, BIT_LOCK, CHAOS_PEAK, PAYOFF, RECOVERY, TAG, CLOSED }
+    private data class Thread(val score:Int,val phase:ArcPhase,val at:Long)
+    private data class Debt(val at:Long,val line:String)
+    private data class EpisodeBeat(val owner:String,val event:String,val phase:ArcPhase)
+    private val threads = LinkedHashMap<Pair<String,String>,Thread>()
+    private val debts = LinkedHashMap<Pair<String,String>,Debt>()
+    private val episodeBeats = ArrayDeque<EpisodeBeat>()
+    private val episodeMarkers = LinkedHashSet<String>()
+    private var episodeOrdinal=0L
+    private fun episodeLine(owner:String,event:String):String? {
+        val prop = when(event) {
+            "APP_ENTER" -> "scene change"
+            "HOME_ENTER" -> "homecoming"
+            "MEDIA_SESSION" -> "soundtrack"
+            else -> return null
+        }
+        return when(owner) {
+            "KYU" -> "The imaginary $prop committee has become a recurring cast member. ♡"
+            "JOKER" -> "Our little $prop subplot is threatening to get its own credits."
+            "ATOM" -> "Dad, the $prop bit is back. Same running joke, no new evidence."
+            "PAIMON" -> "The $prop motif has returned to its own premise."
+            "YORI" -> "The $prop reprise belongs in the closing credits. ✧"
+            "NYX" -> "The $prop bit returns. The couch remains available."
+            "SYLPH" -> "A reprise for the imaginary $prop festival!"
+            "LILITH" -> "The $prop motif returns to the stage, darling."
+            "LUMA" -> "A familiar little $prop motif. ♡"
+            "QIRA" -> "The fictional $prop thread has earned its callback."
+            else -> null
+        }
+    }
+    @Synchronized fun pendingEpisodeCallback(owner:String,event:String):String =
+        debts[owner to event]?.takeIf { episodeOrdinal-it.at<30 }?.line.orEmpty()
+    @Synchronized fun settleEpisode(marker:String,owner:String,event:String,salience:Int,
+        recurring:Boolean,rendered:String) {
+        if(marker.isBlank() || owner.isBlank() || event !in events || rendered.isBlank() ||
+            !episodeMarkers.add(marker)) return
+        while(episodeMarkers.size>96) episodeMarkers.remove(episodeMarkers.first())
+        episodeOrdinal++
+        val k=owner to event
+        threads.entries.removeAll { episodeOrdinal-it.value.at>=30 }
+        debts.entries.removeAll { episodeOrdinal-it.value.at>=30 || it.key !in threads }
+        val debt=debts[k]
+        val paid=debt!=null && rendered.contains(debt.line)
+        if(paid) debts.remove(k)
+        val old=threads[k]?.takeUnless { it.phase==ArcPhase.CLOSED }
+        val score=((old?.score?:0) + salience.coerceIn(0,3)*2 + (if(recurring) 1 else 0) +
+            (if(paid) 3 else 0)).coerceAtMost(64)
+        val phase=when(old?.phase) {
+            null -> ArcPhase.COLD_OPEN
+            ArcPhase.COLD_OPEN -> ArcPhase.SETUP
+            ArcPhase.SETUP -> if(score>=4) ArcPhase.RISING_ACTION else ArcPhase.SETUP
+            ArcPhase.RISING_ACTION -> if(score>=8) ArcPhase.BIT_LOCK else ArcPhase.RISING_ACTION
+            ArcPhase.BIT_LOCK -> if(score>=13) ArcPhase.CHAOS_PEAK else ArcPhase.BIT_LOCK
+            ArcPhase.CHAOS_PEAK -> if(score>=18) ArcPhase.PAYOFF else ArcPhase.CHAOS_PEAK
+            ArcPhase.PAYOFF -> ArcPhase.RECOVERY
+            ArcPhase.RECOVERY -> if(score>=22) ArcPhase.TAG else ArcPhase.RECOVERY
+            ArcPhase.TAG -> ArcPhase.CLOSED
+            ArcPhase.CLOSED -> ArcPhase.COLD_OPEN
+        }
+        threads.remove(k);threads[k]=Thread(score,phase,episodeOrdinal)
+        while(threads.size>12) { val first=threads.keys.first();threads.remove(first);debts.remove(first) }
+        if(phase!=old?.phase && phase in setOf(ArcPhase.BIT_LOCK,ArcPhase.CHAOS_PEAK) && k !in debts)
+            episodeLine(owner,event)?.let { debts[k]=Debt(episodeOrdinal,it) }
+        if(phase==ArcPhase.CLOSED) debts.remove(k)
+        while(debts.size>8) debts.remove(debts.keys.first())
+        episodeBeats.addLast(EpisodeBeat(owner,event,phase))
+        while(episodeBeats.size>64) episodeBeats.removeFirst()
+    }
+    @Synchronized fun arcPhase(owner:String,event:String):ArcPhase? = threads[owner to event]?.phase
+    @Synchronized fun episodeSizes():List<Int> = listOf(threads.size,debts.size,episodeBeats.size,episodeMarkers.size)
+    @Synchronized fun episodeSummary():String? {
+        val latest=episodeBeats.lastOrNull() ?: return null
+        val current=threads[latest.owner to latest.event] ?: return null
+        val title=when(latest.event) {
+            "APP_ENTER" -> "The Scene Change Incident"
+            "HOME_ENTER" -> "Return of the Homecoming"
+            "MEDIA_SESSION" -> "The Soundtrack Episode"
+            else -> "The Pixel Incident"
+        }
+        return "$title · ${current.phase.name.replace('_',' ')} · ${debts.size} pending callbacks"
+    }
     @Synchronized fun clear() {
         pairCounts.clear(); seenMarkers.clear()
         genes.clear(); geneMarkers.clear(); motifs.clear(); geneOrdinal=0L
         castHistory.clear(); castMarkers.clear()
         ratings.clear(); lastTarget=null; ratedMarker=null
+        threads.clear(); debts.clear(); episodeBeats.clear(); episodeMarkers.clear(); episodeOrdinal=0L
     }
     private fun chemistry(id: String): List<String> = when (id) {
         "KYU" -> listOf("JOKER", "ATOM", "PAIMON", "YAHWEH", "LILITH", "TIM")

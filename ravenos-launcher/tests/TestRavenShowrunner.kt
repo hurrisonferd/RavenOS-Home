@@ -135,5 +135,44 @@ fun main() {
     RavenSitcomDirectorOS.clear()
     check(RavenSitcomDirectorOS.feedbackSize()==0)
     println("PASS: 14 posted feedback and retirement assertions")
+    RavenSitcomDirectorOS.clear()
+    val phases = RavenSitcomDirectorOS.ArcPhase.values().toList()
+    val episodeEvent="MEDIA_SESSION"
+    val episodeTruth="The player reported a track."
+    fun episodePost(i:Int,spoken:String=episodeTruth) =
+        RavenSitcomDirectorOS.settleEpisode("ep-$i","KYU",episodeEvent,3,i>1,spoken)
+    check(RavenSitcomDirectorOS.pendingEpisodeCallback("KYU",episodeEvent).isEmpty())
+    check(RavenSitcomDirectorOS.arcPhase("KYU",episodeEvent)==null)
+    for(i in 1..9) {
+        episodePost(i)
+        episodePost(i)
+        check(RavenSitcomDirectorOS.arcPhase("KYU",episodeEvent)==phases[i-1])
+        check(RavenSitcomDirectorOS.episodeSizes()[2]==i)
+        if(i==4) {
+            val debt=RavenSitcomDirectorOS.pendingEpisodeCallback("KYU",episodeEvent)
+            check(debt.isNotBlank())
+            val proposed=RavenSitcomDialogueOS.composeScene("KYU",episodeEvent,episodeTruth,
+                true,true,false,false,false,false,sceneOwners)
+            check(proposed.text.contains(debt))
+            check(RavenSitcomDirectorOS.pendingEpisodeCallback("KYU",episodeEvent)==debt)
+            check(RavenSitcomDialogueOS.composeScene("KYU",episodeEvent,episodeTruth,
+                true,true,true,false,false,false,sceneOwners).text==episodeTruth)
+        }
+    }
+    check(RavenSitcomDirectorOS.pendingEpisodeCallback("KYU",episodeEvent).isEmpty())
+    RavenSitcomDirectorOS.clear()
+    repeat(4){episodePost(it+1)}
+    val owed=RavenSitcomDirectorOS.pendingEpisodeCallback("KYU",episodeEvent)
+    check(owed.isNotBlank())
+    episodePost(5,episodeTruth+" "+owed)
+    // A new chaos-peak debt may be created after paying the earlier bit-lock debt.
+    check(RavenSitcomDirectorOS.episodeSizes()[1]<=1)
+    repeat(200){ RavenSitcomDirectorOS.settleEpisode("bounded-$it","OWNER-"+it,
+        "APP_ENTER",2,true,"admitted beat") }
+    check(RavenSitcomDirectorOS.episodeSizes().zip(listOf(12,8,64,96)).all{it.first<=it.second})
+    check(RavenSitcomDirectorOS.episodeSummary()?.contains("The Scene Change Incident")==true)
+    RavenSitcomDirectorOS.clear()
+    check(RavenSitcomDirectorOS.episodeSizes()==listOf(0,0,0,0))
+    println("PASS: nine-phase posted episode, debt and bounded-state checks")
     println("$checks Showrunner checks passed")
 }

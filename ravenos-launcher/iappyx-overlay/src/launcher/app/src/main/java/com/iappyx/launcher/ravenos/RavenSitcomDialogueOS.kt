@@ -117,7 +117,9 @@ internal object RavenSitcomDialogueOS {
             }
             else -> ""
         } else ""
-        val primary = if (tag.isNotBlank() && truth.length + 2 + tag.length <= MAX_DIALOGUE) "$truth  $tag" else truth
+        val callbackDebt = RavenSitcomDirectorOS.pendingEpisodeCallback(owner,event)
+        val chosenTag = if (callbackDebt.isNotBlank()) callbackDebt else tag
+        val primary = if (chosenTag.isNotBlank() && truth.length + 2 + chosenTag.length <= MAX_DIALOGUE) "$truth  $chosenTag" else truth
         val direction = RavenSitcomDirectorOS.direct(owner,n,pinned,eligibleOwners) ?: return Beat(primary)
         val line = when(event) {
             "MEDIA_SESSION" -> when(direction.secondary) {

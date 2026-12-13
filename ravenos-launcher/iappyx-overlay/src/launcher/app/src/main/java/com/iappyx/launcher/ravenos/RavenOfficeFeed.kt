@@ -33,6 +33,10 @@ object RavenOfficeFeed {
         val scene = RavenPhoneSceneOS.snapshot(activity)
         root.addView(t("RIGHT NOW", 11f, true, 0xFFD8D8E4.toInt()))
         root.addView(t(sceneLine(scene), 12f))
+        RavenSitcomDirectorOS.episodeSummary()?.let {
+            root.addView(t("FICTIONAL EPISODE", 11f, true, 0xFFD8D8E4.toInt()))
+            root.addView(t(it, 12f))
+        }
 
         RavenEvidenceBoard.last(activity)?.let { latest ->
             val owner = latest.optString("owner", "?")

@@ -249,6 +249,9 @@ object RavenGoblinBrain {
         if (packet.sourceTrusted && packet.dialogueFamily in setOf("META_ATTRIBUTED_VOICE",
             "META_ATTRIBUTED_LIVE_MEDIA","META_ATTRIBUTED_EYE_VOICE","META_ATTRIBUTED_EYE_TOPIC"))
             RavenSitcomDirectorOS.markScenePosted(packet.markerId,member.id,packet.signal)
+        if (packet.sourceTrusted && packet.dialogueFamily.startsWith("META_ATTRIBUTED_"))
+            RavenSitcomDirectorOS.settleEpisode(packet.markerId,member.id,packet.signal,
+                (packet.highlightScore/4).coerceIn(0,3),packet.occurrence>1,packet.dialogue)
         if (RavenOfficeRegistry.member(manualOwner)?.routable == true) return
         RavenSitcomDirectorOS.markCastPosted(packet.markerId,member.id)
         context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)
