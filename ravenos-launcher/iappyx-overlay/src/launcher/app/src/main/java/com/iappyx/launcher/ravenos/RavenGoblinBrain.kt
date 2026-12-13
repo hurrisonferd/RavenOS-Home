@@ -1,0 +1,180 @@
+package com.iappyx.launcher.ravenos
+
+import android.content.Context
+
+/**
+ * Android vertical slice of the private Goblin Vision stack.
+ * MarkerBus -> LocalSense -> ComplexEvent -> rotating cast -> scene fusion -> commentary -> expression.
+ */
+object RavenGoblinBrain {
+    data class Result(val member: RavenOfficeMember, val packet: RavenReactionPacket)
+
+    private const val CAST_PREFS = "ravenos_goblin_cast_v2"
+    private const val KEY_LAST_OWNER = "last_owner"
+
+    fun react(
+        context: Context,
+        signal: String,
+        detail: String,
+        manualOwner: String?,
+        quiet: Boolean,
+        hauntMode: RavenHauntMode,
+        record: Boolean = true,
+    ): Result {
+        val marker = RavenMarkerBus.emit(context, signal, detail)
+        val complex = RavenComplexEventOS.analyze(context, marker)
+        if (complex.occurrence <= 0) return rejected(context, marker.id, manualOwner, quiet)
+        val sense = RavenLocalSenseOS.resolve(marker)
+        val episode = RavenEpisodeOS.phase(context, marker, complex)
+        val attributedOnly = RavenMetaSceneOS.handles(marker.key)
+        val callback = if (attributedOnly) RavenCallbackMemoryOS.Callback("", "")
+            else RavenCallbackMemoryOS.observe(context, marker, complex)
+        val member = cast(context, marker, complex, manualOwner, quiet)
+        val meta = if (attributedOnly) null else RavenMetaCommentaryOS.compose(context, member, marker, complex, episode)
+        val sceneBeat = if (attributedOnly) null else RavenMetaGoblinDialogueOS.select(context, member, marker, complex, episode)
+        val fusedScene = RavenMetaSceneOS.compose(context, member, marker, complex, callback)
+        val allowed = (!attributedOnly || fusedScene.text.isNotBlank()) &&
+            RavenInterruptibilityOS.allow(context, marker, complex, hauntMode, quiet)
+        val visual = RavenVisualAtlas.resolve(member.id, marker, complex)
+        val character = if (attributedOnly) null else RavenDialogueBank.select(member, marker, complex, visual, episode)
+
+        // One compact visible beat: strongest fused phone truth first, then at most one employee stinger.
+        // Rich telemetry and causal detail stay in evidence instead of becoming a visible thesis.
+        val truth = fusedScene.text.ifBlank { sceneBeat?.text.orEmpty().ifBlank { meta?.text.orEmpty() } }.trim()
+        val spoken = if (!allowed) "" else buildString {
+            append(truth)
+            if (character != null && character.text.isNotBlank() && character.text != truth) {
+                if (isNotEmpty()) append("  ")
+                append(character.text.trim())
+            }
+        }.replace(Regex("\\s+"), " ").trim().take(196)
+
+        val authorNote = if (allowed) truth.take(176) else ""
+        val presentation = RavenEmployeePresentation.packet(member, signal, detail, spoken)
+        val dialogueFamily = if (!allowed) "SILENCE" else listOf(
+            fusedScene.family,
+            meta?.family.orEmpty(),
+            sceneBeat?.family.orEmpty(),
+            character?.family.orEmpty(),
+        ).filter { it.isNotBlank() }.distinct().joinToString("+")
+        val zone = RavenOfficeGeography.zone(member.id, marker, complex)
+        val highlight = RavenHighlightOS.score(marker, complex, episode)
+        val now = System.currentTimeMillis()
+        val proof = "${sense.route}:${marker.source}:${marker.id}:${marker.key}"
+        val packet = RavenReactionPacket(
+            markerId = marker.id,
+            owner = member.id,
+            emojiSoup = presentation.emojiSoup,
+            kaomoji = presentation.kaomoji,
+            accent = presentation.accent,
+            lane = presentation.lane,
+            signal = signal.trim().uppercase(),
+            detail = detail.take(360),
+            senseRoute = sense.route.name,
+            sourceTrusted = sense.trusted,
+            visualState = visual.state,
+            pose = visual.pose,
+            zone = zone.id,
+            dialogue = spoken,
+            authorNote = authorNote,
+            dialogueFamily = dialogueFamily,
+            occurrence = complex.occurrence,
+            complexTags = complex.tags,
+            episode = episode.name,
+            highlight = highlight.clazz.name,
+            highlightScore = highlight.value,
+            interruptible = allowed,
+            lifetimeMs = if (allowed) visual.lifetimeMs else 1200L,
+            proof = proof,
+            effectAuthority = "NONE",
+            updatedAt = now,
+        )
+        if (record) RavenEvidenceBoard.record(context, packet)
+        return Result(member, packet)
+    }
+
+    /** No narrative, cast rotation, evidence record, or event-derived visual on rejection. */
+    private fun rejected(context: Context, markerId: String, manualOwner: String?, quiet: Boolean): Result {
+        val last = context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_OWNER, null)
+        val member = if (quiet) RavenOfficeRegistry.member("NYX")!! else
+            RavenOfficeRegistry.member(manualOwner)?.takeIf { it.routable }
+                ?: RavenOfficeRegistry.member(last)?.takeIf { it.routable }
+                ?: RavenOfficeRegistry.member("NYX")!!
+        return Result(member, RavenReactionPacket(
+            markerId = markerId, owner = member.id, emojiSoup = member.emoji, kaomoji = "",
+            accent = member.accent, lane = member.lane, signal = "NONE", detail = "",
+            senseRoute = "SILENCE", sourceTrusted = false, visualState = "IDLE", pose = "PERCH",
+            zone = "", dialogue = "", authorNote = "", dialogueFamily = "SILENCE",
+            occurrence = 0, complexTags = emptySet(), episode = "", highlight = "",
+            highlightScore = 0, interruptible = false, lifetimeMs = 0L,
+            proof = "REJECTED_TEMPORAL", effectAuthority = "NONE", updatedAt = System.currentTimeMillis(),
+        ))
+    }
+
+    private fun cast(
+        context: Context,
+        marker: RavenMarkerBus.Marker,
+        complex: RavenComplexEventOS.Result,
+        manualOwner: String?,
+        quiet: Boolean,
+    ): RavenOfficeMember {
+        if (quiet) return RavenOfficeRegistry.member("NYX")!!
+        RavenOfficeRegistry.member(manualOwner)?.takeIf { it.routable }?.let { return it }
+
+        val domainIds = when {
+            marker.key == "SCREEN_TEXT" -> listOf("PAIMON", "NEO", "MYSTRA", "SYLPH", "JOKER", "KYU", "ATOM")
+            "BOUNDARY" in marker.tags -> listOf("QIRA", "KYU", "AHTI", "ERIS")
+            "ERROR" in marker.tags && complex.occurrence >= 3 -> listOf("KYU", "PAIMON", "ATOM", "THOR", "ERIS")
+            "ERROR" in marker.tags -> listOf("PAIMON", "ATOM", "THOR", "LUCIFER", "KYU")
+            "RECOVERY" in marker.tags -> listOf("LUMA", "NYX", "AYRE", "LILITH")
+            "VISION" in marker.tags -> listOf("PAIMON", "SYLPH", "NEO", "NYX", "MYSTRA", "JOKER")
+            "DISCOVERY" in marker.tags || "APP_SWITCH_BURST" in complex.tags -> listOf("SYLPH", "PAIMON", "NEO", "JOKER", "ERIS")
+            "MUSIC" in marker.tags -> listOf("LUMA", "YORI", "SYLPH", "AYRE", "LILITH", "JOKER")
+            "COMMUNICATION" in marker.tags -> listOf("QIRA", "KYU", "LILITH", "JARVIS", "JOKER")
+            "BUILD" in marker.tags -> listOf("ATOM", "EDISON", "THOR", "PAIMON", "PYTHAGORAS")
+            else -> emptyList()
+        }
+
+        val roster = RavenOfficeRegistry.routableMembers
+        val domain = domainIds.mapNotNull(RavenOfficeRegistry::member).filter { it.routable }
+        val last = context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_OWNER, null)
+
+        // Every third occurrence opens the floor to the full routable office. Other turns
+        // retain domain affinity. This keeps specialists useful without trapping the haunt in one cast.
+        val pool = when {
+            roster.isEmpty() -> domain
+            complex.occurrence % 3 == 0 -> roster
+            domain.isNotEmpty() -> domain
+            else -> roster
+        }
+        val withoutRepeat = pool.filterNot { it.id == last }.ifEmpty { pool }
+        val chosen = if (withoutRepeat.isNotEmpty()) {
+            withoutRepeat[stableIndex("${marker.key}|${marker.detail}|${complex.occurrence}|office", withoutRepeat.size)]
+        } else {
+            RavenOfficeRegistry.route(marker.key, marker.detail)
+        }
+
+        return chosen
+    }
+
+    /** Selection is provisional. The existing presentation owner acknowledges a posted beat. */
+    internal fun settlePostedCast(context: Context, packet: RavenReactionPacket, manualOwner: String?, quiet: Boolean) {
+        if (quiet || RavenOfficeRegistry.member(manualOwner)?.routable == true ||
+            packet.occurrence <= 0 || !packet.interruptible || packet.dialogue.isBlank()) return
+        val member = RavenOfficeRegistry.member(packet.owner)?.takeIf { it.routable } ?: return
+        context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_LAST_OWNER, member.id).apply()
+    }
+
+    private fun stableIndex(text: String, size: Int): Int {
+        if (size <= 1) return 0
+        var hash = 0x811C9DC5.toInt()
+        for (c in text) {
+            hash = hash xor c.code
+            hash *= 16777619
+        }
+        return (hash and Int.MAX_VALUE) % size
+    }
+}

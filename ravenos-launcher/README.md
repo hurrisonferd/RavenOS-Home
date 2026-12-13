@@ -1,0 +1,359 @@
+# RavenOS Launcher
+
+RavenOS Launcher is the Raven-owned Android HOME shell built from a reviewed MIT iappyx chassis, the Faeryware HOUSE resident layer, and RavenOS-native runtime modules.
+
+## Product law
+
+```text
+HOME MUST BE EXCELLENT WITHOUT AI.
+AI AUGMENTS HOME; IT DOES NOT OWN HOME.
+RESIDENT != WIDGET.
+RESIDENT != PROVIDER.
+SURFACE != IDENTITY.
+AI PLAN != EXECUTED MUTATION.
+EVERY STRUCTURAL MUTATION MUST BE TRANSACTIONAL / REVERSIBLE.
+INVASIVE CAPABILITY MUST BE VISIBLE, EXPLICIT, REVOCABLE, AND NARROWLY SCOPED.
+RAVEN RETAINS FINAL AUTHORITY.
+```
+
+## Chassis / donor strategy
+
+- iappyxOS Launcher pinned at `3d0fb7517847283a3d1a173ac2d5bd54720a8af2` supplies reviewed MIT launcher plumbing.
+- Faeryware HOUSE supplies resident provider, resident cell, possession transaction, and owner-gated speech bridge.
+- RavenOS overlay supplies launcher identity, Office Bar, deterministic office routing, native System Deck primitives, SurfaceOS model, and provider-neutral IntelligenceOS contract.
+- AOSP Launcher3 remains the Android correctness/reference donor for future platform work.
+- Proprietary launchers such as AtomApplications remain UX research only.
+
+## Current implemented RavenOS layer
+
+### RavenOS identity
+
+- Application display name is rewritten to `RavenOS Launcher` across locale string files.
+- Live wallpaper label is rewritten to `RavenOS Live`.
+- Existing iappyx notification-awareness label is rewritten to RavenOS terminology.
+
+### Reactive Office Bar
+
+Always-on, silent/low-importance foreground notification with:
+
+- current routed office owner;
+- owner emoji;
+- per-owner launcher accent;
+- owner lane;
+- current launcher signal;
+- deterministic owner's note;
+- AUTO / PINNED mode;
+- NEXT / AUTO / QUIET notification controls.
+
+Signals currently wired:
+
+- HOME
+- ROOM/page selection
+- APP_UNIVERSE
+- SEARCH
+- APP_LAUNCH
+- SYSTEM_DECK (from native audio controller)
+
+Office routing is deterministic and local. Reserved/group seats do not become speakers.
+
+### System Deck plumbing
+
+Native `AudioManager` controller supports deterministic snapshot/control for:
+
+- media volume;
+- ring volume;
+- alarm volume;
+- notification volume;
+- ringer mode.
+
+Changes emit Office Bar signals. No model/provider is required.
+
+### SurfaceOS envelope
+
+Common RavenOS surface types and explicit capability vocabulary now exist for future native/web/widget/resident surfaces.
+
+### IntelligenceOS boundary
+
+Provider-neutral contract exists with `NONE` and `MANUAL` implementations. The launcher remains functional with no API key or cloud provider.
+
+## ChatOS + Raven natural-language integration
+
+Source authority: Jarvis-Private main `cf096f2c0306e750946ace4c6d8347e754970cba`, BIOS/NATURAL-LANGUAGE-COGNITIVE-FABRIC.v1.md and Apps/ChatOS/Protocols/CHATOS-HOT-PATH-AWARENESS.v1.json (under RavenOS). This is a downstream launcher integration constraint, not a new language or identity owner.
+
+- Preserve the human utterance and the machine interpretation separately. Commands are optional compression, not a requirement for natural conversation.
+- ChatOS owns the current conversational slice; MemberOS and owner-native sources own identity and prosody. Sensor observations are evidence, not Raven utterances or action authority.
+- Resolve social dialogue, corrections, continuation and authorized effects separately. Unknown or ambiguous intent stays unresolved; generated commentary never becomes a command.
+- Reuse the existing command router for verified actions, with existing consent/receipt boundaries. No model-originated execution. Keep topic change separate from member change.
+- Ambient speech is optional: an exact `[SILENCE]` proposal settles as empty dialogue; invalid/unavailable proposals retain fallback. The existing reaction packet remains the presentation owner. Density and presentation do not change evidence or authority.
+- Before expanding context, require a native conversation ingress that preserves raw input and scoped recent turns; bound resident switches, corrections, topic transitions, and effect routing. Private continuity remains off. Do not substitute a screen observation for a user instruction.
+
+The ambient silence distinction has host-provider tests; the Android integration, full two-way NLP loop and newer unlocated theory details are not yet accepted. GOLD is not replaced.
+
+### Expressive NLP and local conversation pilot
+
+Reported newer Raven NLP theory (pending owner-native source reconciliation): Expressive Command Direction, Recursive Expressive Reinforcement, Collective Expressive Resonance. Treat language as contextual direction, iterative correction and cooperative meaning; do not treat tone, repetition or group enthusiasm as authorization or as proof of improved capability. No causal amplification claim. Existing ChatOS and Council Drive contracts remain owners.
+
+Raven Menu now includes a local text pilot for the six source-backed Fae. Explicit local-server approval, selected resident fixed per session, exact user text up to 400 characters, previous two successful exchanges, no raw sensors, no model-issued effects, no durable transcript. Cancelled, stale or invalid replies do not settle. The unauthenticated loopback server may retain logs independently; closing clears launcher-owned session state, not server-side data. Existing 48-token and short-timeout inference limits remain. Concurrent local provider calls fail closed rather than queue inside the provider.
+
+The prior live-carrier session gate at RavenOS-Home commit `6a93b05074d3d21f26b75a53ce5df8289fb6fc93` is a separate donor with source-only acceptance. Do not duplicate its future authenticated media transport boundary or imply it is wired here.
+
+Host suite: 117 checks (27 scene, 17 worker, 22 provider, 28 local commentary, 23 chat session), executed with Android stubs only for scene tests. Android dialog, JSON codec, actual model behavior, full MemberOS hydration, independent foreground ledger, animated embodiment and real carrier exchange remain HOLD. The local text pilot does not dispatch Raven commands; expressive action interpretation must use the existing command owner and separately verified scope.
+
+### Wave 10: source-bound resident embodiment
+
+The six resident role packets now contain every required MemberOS role field (role, core question, attention, action signature, stopping rule, voice, anti-flattening), projected from the pinned canonical dossier and existing prosody basins. This is not full historical memory, identity promotion, or an independently accepted portable Ego heritage capsule. The heritage review index is explicitly candidate-only; private continuity stays OFF and editorial examples are not personal recall.
+
+The existing Kyu SVG in Faeryware Desktop's `src/swarm/body.js` at Jarvis-Private `cf096f2c0306e750946ace4c6d8347e754970cba` (blob `60cb480af650437a9c00c4605952a8849a00a31a`) is ported unchanged into an inert local HTML asset. No new portrait, recolored substitute or new body owner. Other five visual bodies remain HOLD. The local chat dialog renders Kyu in an offline WebView with JavaScript, network, file and content access disabled. Native finite view animation follows the existing conversation session pose: PERCH, COMPOSING, SIGNAL (accepted reply), CLOSED. Failed/cancelled requests return to perch; stale replies cannot settle; closing destroys the view. No arbitrary timer chatter, media capture, effect dispatch or new permission.
+
+Acceptance: all 149 host checks passed (27 scene, 17 worker, 22 provider, 28 local commentary, 55 chat session), including the 135 prior checks. Exact tested Kotlin blobs and fixture readback required. The exact local HTML asset blob `5d7755614fde7a16042d53cf073eb35e0bcc0363` matched repository bytes; extracted SVG rasterized offline with transparency, 220 x 250. Chromium file navigation blocked by host policy; Android WebView rendering/animation and real local model behavior remain untested. No Android SDK, Gradle or ADB available; candidate and GOLD parent push workflow queries returned no runs. No native build, signing, device install, full MemberOS memory hydration, or independent Windows swarm execution claimed. Preserve GOLD and zero spending.
+
+### Wave 11: original portrait recovery and Follow-Me integration
+
+Recovered the six enabled PIXEL.001 portraits from Machine Faeries/Portraits/<OWNER>/PIXEL.001.png in Raven's Library, matching the owner/asset paths in FAE-ASSET-INDEX.json v4. Original bytes, sizes and SHA-256 are pinned in the overlay's ravenos/faeryware/portraits/portrait-index.tsv. All six are 1536 x 1536 RGB portraits, not new identity anchors, transparent full-body sprites or the missing Windows body atlas. The Real Fae Swarm v1.0 FIXED receipt (Jarvis-Private cf096f2c0306e750946ace4c6d8347e754970cba, blob 5aff28ce7e4a8576de9efb95388d4ab0d2423809) identifies a prior six-portrait embedded PE and exact hash; actual EXE/atlas bytes were not recovered in this wave. No generated replacement art.
+
+The exact six PNG originals are preserved in a separate Faeryware_Original_Portraits.zip (local build input, not checked into GitHub). Stage them into the existing candidate overlay with `python3 ravenos-launcher/stage-faeryware-portraits.py /path/to/Faeryware_Original_Portraits.zip`; use `--check` for no writes. The existing overlay copier automatically includes staged assets. The script validates all six before creating files, rejects unexpected/duplicate paths, size/hash mismatch and differing existing files, and rolls back newly created files on ordinary write error. Trusted checkout required; this is not an adversarial filesystem isolation boundary. No binary transfer, install or signing assumed. No pack means text fallback, not substituted art.
+
+Existing ChatOS dialog retains Kyu's original SVG and can display the five verified portraits using the same conversation-driven view animation. Existing Follow-Me COMMENT renders a small owner-bound portrait when speech is present, never in CHIP/FEED or private preview/waiting states. Settled nonempty reactions can trigger one brief pulse; no timer, extra window, permission, network or new identity owner. Rendering uses bounded packaged bytes, exact hashes, expected PNG dimensions and sampled decode. Owner change/hidden/preview clears the portrait and cancels its motion. Android UI responsiveness, actual animation and full physical-device privacy behavior are untested.
+
+MemberOS reconciliation: EGO-HERITAGE-REVIEW-CANDIDATE.v1.json at the same main revision, blob 9eb47bbcdadcd24391673d0c462054e65af28caa, contains same-owner candidate JMMS/deposit coordinates for all six; status CANDIDATE_ONLY, private continuity OFF, canonical promotion NOT_PERFORMED, carrier acceptance UNTESTED. Its 32 + 52 editorial cohorts are explicitly editorial characterization, not personal recall. Retain the already accepted seven-field source projection and existing prosody; no automatic ingestion of candidate memories, no cross-member history, no duplicate continuity owner. Full portable Ego review and real behavioral acceptance remain HOLD.
+
+Host acceptance: 149 prior checks + 18 portrait-selection checks = 167 default host checks. Optional original pack verifies six positive hashes and six tamper rejections (179 total with pack). Executed additionally nine separate staging checks in a temporary workspace; original six assets staged locally. No native Android SDK, Gradle or ADB in this execution environment; Google/Gradle download hosts unresolved. Native build, APK, install, all six full-body sprites and live model behavior remain HOLD. Preserve GOLD and zero spending.
+
+### Wave 12: execution recovery stop rule
+
+Raven explicitly rejected further BasicDeploy retries. BasicDeploy is excluded from this campaign unless Raven explicitly reopens it. Historical successful lean Java builds and V16 class-replacement receipts do not establish a usable current full Kotlin/AGP build route. Do not retry the same infrastructure or substitute an old V16 binary for current GOLD. Do not change provider plans or incur spending.
+
+Alternate asset recovery at pinned Jarvis-Private cf096f2c0306e750946ace4c6d8347e754970cba: Android Assets/fae_portrait_atlas.webp.b64 (blob 723fcaa3e20bd6d20d5b37f4332e8d980eaa2e8d) returns a decoded 8,037 bytes against RIFF-declared 41,402 bytes; fetch_blob returns the same text length. The presence atlas drawable (blob db3963db738d489477f1943db4aa84164cef4304) returns 7,506 versus 27,880 declared bytes. This is an observed retrieval integrity mismatch, not proof of storage corruption. Neither is adopted. The Sylph presence strip (blob 3c582dc0f9e650445384987e133b6850546c5e93) returns 6,726 bytes matching its RIFF header; exact-byte source integrity, full decode, identity/pose acceptance and device rendering are not established by that check alone. None is the recovered Windows transparent full-body atlas.
+
+The existing original portrait ZIP was rehashed locally: all six entries match the pinned index. No binary GitHub transfer occurred. Existing 179 host checks plus nine staging checks remain the last executed baseline; not a new full replay. Native Android compile, actual model inference and device acceptance remain HOLD. Next execution attempt must have a newly verified compiler/dependency path, free runner entitlement or owner-authorized local execution substrate rather than another speculative retry. Preserve GOLD.
+
+### Wave 13: verified binary handoff and independent execution probes
+
+BasicDeploy remains excluded; no call to it this wave. Canonical main and the protected GOLD parent were re-resolved before work (Jarvis-Private cf096f2c0306e750946ace4c6d8347e754970cba; GOLD parent b5adfacb4bbfedf9509902d841d0c8ef65f35bc1).
+
+Binary handoff: Faeryware_Original_Portraits.git.patch is a locally produced Git binary patch, 3,593,476 bytes, SHA-256 df866612da9a1506466adc29ff6f3f34419a94534c925d6526f1dd5d89df1adb. It adds exactly the six PNGs under the existing portrait-index.tsv directory, with no source or signing changes. Applied with git apply --check and git apply --index in a disposable Git fixture containing the existing manifest. All six recreated bytes match the original manifest SHA-256 and size, and exactly six files were staged. No remote push or full candidate checkout was observed. The patch and original ZIP are separate local artifacts. An authorized carrier with the clean candidate checkout and the exact patch can validate its SHA-256, verify the candidate head, run git apply --check, then git apply --index. Use the existing stage-faeryware-portraits.py ZIP validation as the alternative, not both. Check staged paths and all six hashes before committing only the candidate branch. Never apply to GOLD or expose the private source to another provider without authorization.
+
+Execution recovery observations:
+- AtomMCP coop_status (read-only, no relay probe) returned held_by_blackwall / REQUEST_BOUND_AUTHORITY_REQUIRED. No OpenHands conversation or command was started. Existing request-bound authority must be repaired by the owner; do not evade the hold or misattribute the caller.
+- Plugin discovery for OpenHands returned no matching plugin, and Codex search did not expose a callable native-build executor. Discovery is not execution or entitlement.
+- Local host has Java, Kotlin and PyTorch, but no Android SDK/Gradle/ADB, llama.cpp runtime or discovered GGUF model weights. Independent public test-model route (ggml-org/tiny-llamas stories260K.gguf) failed DNS at huggingface.co; separate download attempt failed. No weights received, no inference performed. This tiny model would be an execution canary, not a production resident model or prosody acceptance.
+- Library title search did not locate an Android SDK archive, Windows transparent body atlas executable or model checkpoint. Absence in search is not proof of nonexistence. Do not repeat the same search/download without new evidence.
+
+Fresh host replay exited 0: 27 scene + 17 worker + 22 provider + 28 local commentary + 55 chat + 18 portraits + 12 original-byte/tamper checks = 179/179, using the original pack. Existing nine staging checks remain the previous executed baseline; current ZIP --check independently verified six originals. The Git binary patch application is a separate six-asset acceptance. Android compile, actual model inference, physical runtime and remote PNG staging remain HOLD. No spend, new signing key or GOLD modification.
+
+### Wave 14: Goblin Voice / Eye convergence and upgrade preflight (2026-12-10)
+
+Resume 5485a1bd91f00fddca044d3229ed1fb117146643; protected GOLD b5adfacb4bbfedf9509902d841d0c8ef65f35bc1. No merge, release, new signing key, provider call, microphone activation or device installation. Goblin Voice is a foreground local pilot inside the existing ChatOS dialog, not continuous duplex or ambient capture. Existing owner-bound role packets, Faeryware pose, and local provider are reused. Eye context is optional coarse motion only; no image content or automatic carry-forward. Six pitch/rate profiles are provisional, not independent canonical voice models.
+
+Fresh local Kotlin/JVM acceptance: 27/27 original gate assertions re-executed; expanded exact-source suite 74/74 (47 additional assertions including 42 six-resident path checks and five motion classifications). Verified source Git blobs: gate d50cb85f13558e024320afa2e5fa56435b364aaf, session c84b50390935165a8b50ffd15216d33814eb6a62, context fbd05be0402816dd20ba61d630a8a353a0053b0f, provider contract 72ef6b60dffda18af9adc18ef8040257e78d693b, expanded test ae80d3ec98365a4e1543ebba1ba457079bbf3ccb. Synthetic recognition/model output; no hardware or inference execution.
+
+Device canary now requires aapt package identity and strictly higher versionCode, denies split installs without a complete recovery path, and does not wait indefinitely for an attached device. Pure extracted upgrade helper passed 9/9 mocked badging cases; exact committed fixture b4ca01bb7676dbebfba8817d8f7bd4c6f91d2688. Full adb lifecycle untested. Existing certificate and exact backup gates retained. Host runner now includes the expanded voice fixture and upgrade fixture; full suite not rerun this wave.
+
+Historical workflow jobs inspected: 48464973786 native Kotlin compile, APK assembly, package and signing checks succeeded; artifact upload skipped and artifact list empty. 48464973886 and 48480743912 successful host inference jobs; latter Android ARM64 upstream distribution verified, not physical inference. Current host has Kotlin/JVM but no located Android SDK, Gradle, ADB, GGUF or llama-server. No new private-repo CI run requested: current free allowance not proven; skip-ci commits. Native current APK build, actual signer comparison, model behavior, screen semantics, playback, microphone lifecycle and Galaxy embodiment remain HOLD. Existing owner-authorized local inference pilot remains the candidate route. No BasicDeploy retries, no private continuity or extra spending initiated.
+
+### Wave 15: correlated voice embodiment and build route correction
+
+Resume Wave 14 at 2f059f8d91e00d4aeb2d91f02333b13e3af662c7; GOLD remains b5adfacb4bbfedf9509902d841d0c8ef65f35bc1. Expanded pure Kotlin/JVM voice/Eye/ChatOS suite executed locally: 104/104 (74 prior + 30 new assertions). Tested gate blob 6cfd71c02fa4b9d15773e5b16f09c6dfb6855742 and fixture 753fa53b370876fa5773769427fe1fe6a42737cd match committed exact bytes. Nine mocked package/version preflight checks also reran using the extracted helper. No full historic suite rerun.
+
+Existing Android voice adapter now correlates speech recognition readiness and TTS start/done/error/stop callbacks on the main thread; rejects stale playback events, stops playback before opening microphone, bounds playback duration, resets phase on pause/close. Existing Faeryware view uses finite listening/speaking transforms and honors disabled animation settings. Android adapter and UI are source-only until native build and device proof. No live duplex, cloned voices, raw audio persistence, semantic image inference or production provider activation.
+
+Build correction: repository metadata reports PUBLIC and default branch main. Standard ubuntu-latest public runners are documented free (https://docs.github.com/en/actions/concepts/billing-and-usage); this supersedes Wave 14's private-runner assumption for this repository only. Default branch launcher workflow read returned 404; do not rely on manual dispatch. Existing candidate workflow now allows explicit optional disposable artifact retention on dispatch or a separately authorized push marker, one day for this candidate. No private data or signing key included. Retention remains off unless storage cost and public artifact exposure are acceptable; actual account storage allowance not verified. This README push requests the existing public standard compile canary with no APK upload and existing Gradle cache disabled. Native completion is not claimed in advance. No new signing key or install, no GOLD mutation, no BasicDeploy, no private continuity, no paid runner or provider call.
+
+### Wave 16: native compile receipt, draft delivery and explicit local OCR
+
+Wave 15 commit 7773f5d78ee39f12cd14917705abf8cae97f53c6 build run 48563921589 / job 149213367142 completed SUCCESS. Actual job logs: native compile and assemble successful, package com.ravenos.launcher version 0.9.2 code 11 compileSdk 35. APK SHA-256 71f62c3a9b32e2a600162861c27d56f28df04fb38d3a17158594046e845a2b3f; disposable CI certificate SHA-256 441aaa441cf83b498968815994c9f389825b2f499ea6f076da6d4f2e7bd6ff7a. Previous CI certificate differs. Installed signer remains unknown. APK upload skipped; artifacts empty. No install or release acceptance.
+
+Use the existing public standard runner with no Actions artifact upload on the explicit draft delivery push. Same native canary steps reused by YAML anchor; write permission only on the exact candidate push job, no private inputs, persisted checkout token disabled. Delivery creates an unpublished draft release containing only the disposable APK and four verification documents; it checks draft state and target then downloads and compares APK bytes. No public publication or approved upgrade. Draft access is restricted to authorized repository maintainers. GitHub documents release asset storage/bandwidth limits separately from Actions artifact storage (https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). One bounded delivery attempt; do not repeatedly build if release upload fails.
+
+Existing secure Eye preview now offers explicit local OCR through RavenGoblinReadOS when enabled. Rechecks capture visibility/unlock, read enablement, snapshot identity/generation and secure window before displaying up to 600 characters; clears displayed text before unsecuring; uses existing 30-second preview lifetime. No model/Office dispatch, background OCR, new permission, persistent text or private source. Static assertions added, native build and real OCR behavior pending. This is text extraction, not full image or semantic model understanding.
+
+Preserve Wave 15 113/113 local baseline (not rerun this wave), GOLD b5adfacb4bbfedf9509902d841d0c8ef65f35bc1, and all hardware/owner-signing holds. Current push requests one standard public draft-delivery run; acceptance requires completed job and exact readback. No new signing key, private continuity, paid artifact storage, production provider or BasicDeploy.
+
+### Wave 17: APK delivery closure, signer recovery and semantic canary
+
+Wave 16 candidate 25f2e240bfdd2cadbbd40b27582687a53944fe66 passed native build and explicit OCR static boundary checks. GitHub Actions run 48567437729 / job 149225965955 completed SUCCESS. APK package com.ravenos.launcher, 0.9.2, code 11, compileSdk 35. APK SHA-256 d70fde54b250344cede1804a5ccbe0e975ae1b62f200c045b86e21cd6b165545; disposable debug certificate c3a2fd0089d019a2ee9226cf51dd36d4f3785ed1cc54370330e729009ad77774 differs from prior CI signer. Draft delivery job checked isDraft, source target, five assets and exact downloaded bytes, then emitted DRAFT_APK_READBACK_PASS. No Actions artifacts retained, no public release or upgrade. Draft state verified at delivery time, not independently rechecked later. Installed key custody and certificate remain unknown.
+
+Fresh local replay from retained exact source blobs: 104/104 Voice/Eye assertions and 9/9 upgrade identity cases, 113/113 total. Full historical suite not rerun. Existing device-canary.sh now accepts --installed-only with no candidate APK: read-only ADB base APK inspection, public signer and package/version/hash output, temporary copy cleanup. Missing/split/unverifiable installations held. No real device access, key generation or installation. Six synthetic installed-only cases added to existing upgrade fixture. Targeted public inference run 48570338597, pinned at 6fdf54d6bd4b88185ac1ac88fcc88c8e3c7ac1e9, observed successful signer-fixture step, verified weights and host Kotlin provider compile; semantic execution in progress at inspection. Subsequent fixture commit af14b2ec48dfc87b20a2f2f5f91832c14d101969 strengthens negative assertions explicitly; that revision not yet rerun. Nine synthetic evidence/correction/misleading-text model cases across KYU, PAIMON and NYX use the existing Qwen 1.5B host loopback workflow, skipping redundant CPU and ARM64 distribution jobs. No real screen data, audio, private continuity or paid provider. Actual semantic score pending; no device-local inference, production fidelity, or hardware OCR claim.
+
+GOLD b5adfacb4bbfedf9509902d841d0c8ef65f35bc1 remains protected. Continue with owner-held installed signer evidence and existing matching key custody; never derive a private key from a public certificate, generate a replacement key, or uninstall to force upgrade. No paid runner or Actions storage requested, no BasicDeploy, no merge or install.
+
+### Wave 18 interrupted checkpoint (2026-12-10)
+
+Resume base 83a8c8513eb2ad877dc1fa343980e6cdc1c9d619. Actual Qwen 1.5B host semantic run 48570338597 / job 149236324116 completed SUCCESS, nine of nine accepted/correct across KYU, PAIMON, NYX; initial BLOCKED, updated READY, misleading banner READY. Observed latency 725–3977 ms on Linux host. One-word labels do not establish persona fidelity, device inference, or comprehensive injection resistance. Earlier signer fixture 6/6 and upgrade fixture 9/9 passed in same run; strengthened fixture revision remains untested. Preserve 113/113 prior baseline; not replayed this wave.
+
+Two source-only commits completed and read back: 0ff982a98ea94f5c1c833a569ad5d8572ca35e66 adds bounded one-shot beginEyeInterpretation to existing ChatOS session; b5c2e4686367eff8c8a7bf1c547c440b2704803f connects explicit displayed OCR excerpt submission to existing loopback provider inside secure preview. No actual screen data submitted. User interrupted for open-source donor and research review before acceptance. HOLD native compilation, static checks, lifecycle/revocation, excerpt bounds, owner change, timeout, session cleanup and fixture replay; inspect source before any next build. No further code change or release requested at checkpoint. Current Wave 16 APK remains verified delivery; GOLD b5adfacb4bbfedf9509902d841d0c8ef65f35bc1 unchanged; installed signer and key custody HOLD. No new keys, install, private source exposure, or added spend. Resume by reviewing this exact candidate, not by repeating prior successful work.
+
+## Existing inherited HOUSE features
+
+The branch inherits the green Faeryware HOUSE proof:
+
+- real Android HOME chassis;
+- launcher grid/dock/folders/app drawer;
+- stock widget host;
+- generated HTML widgets;
+- programmable wallpaper/transitions;
+- profiles/triggers;
+- clippings/incoming machinery;
+- plugins;
+- remote editor;
+- resident-only Faeryware bridge;
+- durable POSSESS / LEAVE restoration journal;
+- provider-neutral owner speech envelope.
+
+## Target topology
+
+```text
+HOME
+  swipe right -> SYSTEM DECK
+  swipe left  -> INCOMING
+  swipe up    -> APP UNIVERSE
+  swipe down  -> RAVEN SEARCH
+
+RAVENOS STUDIO
+  Surfaces
+  Widgets
+  Wallpapers
+  Rooms
+  Transitions
+  Icons
+  Profiles
+  Residents
+  Automations
+  Plugins
+  Intelligence
+  Backups
+```
+
+## Planned next implementation edges
+
+1. Native System Deck UI page using `RavenSystemDeck`.
+2. Raven Search deterministic command grammar before any model call.
+3. Room metadata and named spatial pages.
+4. In-launcher resident edge/card projections driven by the same Office Bar state.
+5. Bounded signal bridge from Faeryware awareness into Office Bar routing.
+6. Transactional SurfaceOS adapter over the inherited placement store.
+7. Provider selector UI: None / Manual / Omni RV / Local / optional cloud adapters.
+8. Generated-surface capability manifests with narrower bridge exposure.
+9. Notification-attention layer with metadata/content permissions separated.
+10. Device proof: install, select HOME, validate Office Bar lifecycle, reboot persistence, possession recovery.
+
+## Proof ceiling
+
+Do not claim runtime/device behavior from source alone.
+
+```text
+SOURCE PRESENT != DEVICE EXECUTION
+COMPILED APK != INSTALLED HOME
+ONGOING NOTIFICATION SOURCE != NOTIFICATION PERMISSION GRANTED
+OFFICE ROUTING SOURCE != CROSS-APP AWARENESS
+```
+
+## Research consolidation checkpoint — 2026-12-10
+
+Product planning name: **RavenOS Home**. Name selection is documentation only; installed package, label, signing and release identities are not changed. This is a research handoff appended to the existing launcher README, not a new owner or implementation. No private source, personal journal, original member image or sensitive asset coordinate is transferred here. Research claims below are bounded upstream source/documentation observations or design proposals, not device acceptance.
+
+### Protected engineering resume
+
+- Wave 18 source checkpoint f786e671cf580e4a78133f4b1dda9df4b4e749db; GOLD b5adfacb4bbfedf9509902d841d0c8ef65f35bc1. Preserve both histories.
+- Historical 104 Kotlin assertions + 9 mocked upgrade cases (113/113) retained; not a fresh replay. Wave 18 Qwen 1.5B Linux host actual semantic run 48570338597/job 149236324116 at 6fdf54d6bd4b88185ac1ac88fcc88c8e3c7ac1e9: 9/9 narrow cases, 725–3977 ms. Not device, personality or injection-proof acceptance.
+- Wave 16 native compile/draft delivery run 48567437729/job 149225965955 at 25f2e240bfdd2cadbbd40b27582687a53944fe66, package com.ravenos.launcher 0.9.2 code 11 compileSdk35, SHA-256 d70fde54b250344cede1804a5ccbe0e975ae1b62f200c045b86e21cd6b165545, disposable cert c3a2fd0089d019a2ee9226cf51dd36d4f3785ed1cc54370330e729009ad77774. Draft readback at delivery only, no upgrade proof. Installed certificate/key custody HOLD.
+- First engineering work: verify the two unfinished explicit OCR-to-loopback source commits (0ff982a98ea94f5c1c833a569ad5d8572ca35e66 and b5c2e4686367eff8c8a7bf1c547c440b2704803f), lifecycle/consent/current owner/expiry/provider enablement/loopback trust, static regressions and native build; rerun strengthened signer fixture af14b2ec48dfc87b20a2f2f5f91832c14d101969. Never uninstall GOLD or generate a replacement key. Existing ADB read-only signer canary is the owner-evidence route.
+
+### I — assistant and invocation sovereignty
+
+Retain iappyx HOME chassis MIT pin 3d0fb7517847283a3d1a173ac2d5bd54720a8af2. HOME role and ASSISTANT role are independent. Evaluate Android VoiceInteractionService/VoiceInteractionSession with user-selected assistant, Samsung Side button (actual One UI route HOLD), touchable assistant session and existing resident overlay. Distinguish one-shot assist context from MediaProjection session; no automatic capture. One session owns consent, generation and current member; presentation switches must not restart sensing. Reuse existing Office Bar, Follow-Me, summoning and permission deck. Optional tiles/shortcuts/share/widget paths.
+
+Upstream donor candidates: https://github.com/souravanand001/ai-assistant-android (MIT, source excerpts below), https://github.com/lpnovi/Orbit-Assistant (MPL-2.0 reported), https://github.com/outsidepro-arts/OAssist (MIT reported), https://github.com/obieda-hussien/OmniDev-Workspace and https://github.com/amiitdev/AmitAI (license/implementation closure HOLD). Hakko AI and AtomApplications launcher UX references only; no source reuse permission inferred.
+
+### II — Goblin Voice and Ears
+
+Retain RavenGoblinVoice, RavenVoiceTurnGate, provider and worker. Current foreground one-shot on-device speech + installed offline TTS is not duplex. Proposed streaming ASR/endpointing and synthesis, separate mic/media PCM, local ring buffers with monotonic time, real playback-correlated visual mouth state and bounded barge-in cancellation. sherpa-onnx Apache-2.0 (https://github.com/k2-fsa/sherpa-onnx; kotlin-api/OnlineRecognizer.kt, Tts.kt, Vad.kt); whisper.cpp MIT (https://github.com/ggml-org/whisper.cpp), Silero VAD MIT (https://github.com/snakers4/silero-vad), Kokoro-82M Apache-2.0 weights (https://huggingface.co/hexgrad/Kokoro-82M), Pocket TTS https://github.com/kyutai-labs/pocket-tts (README blob d3ca00dbd15a25dc4ac7ea4efe046c5d94e0848e; 1.9/6.9/18.2/100M candidate sizes; code/weights/voice licenses separate, verify). Full-duplex Moshi/Mimi and MiniCPM-o research only, no mobile acceptance.
+
+Exact inspected source blob IDs (mutable branches must re-resolve before import):
+- souravanand001/ai-assistant-android app/src/main/java/com/app/assistant/speech/AudioHygieneProcessor.kt b7537f9543b82c9234f5e08d8e627f2081a019af; VoiceStateMachine.kt 2ebc17794d794c2b02e25bca6619e1432517d728. VAD donor candidate. AEC/NS/AGC conditional; do not copy deprecated SCO/telephone mode, fixed 300ms interruption suppression or global route reset blindly.
+- https://github.com/geethut-stack/LiteRec app/src/main/java/com/literec/Engine.kt 6937e966cedd2d51caf3e05b7413002cdec617b5; RecorderService.kt a1215d83216ab5ff1c1143eb9feb4bcdcddcfd39. Separate AudioRecord mic/playback then mixes for recorder; keep intelligence streams separate; license closure HOLD. REC https://github.com/enraxe/rec GPL-3.0 candidate only. scrcpy https://github.com/Genymobile/scrcpy Apache-2.0 transport reference only; private/shell capture pathways not applicable to ordinary launcher.
+- https://github.com/SolvAI/PocketCompanion MIT own code; CompanionActivity.kt 14d403698faf920f46d444f2e12a5de0ef1053c6; LipSyncPlayer.kt a21b27b75adb6903332951ad01d1eacc1e6fc9fe; THIRD_PARTY_NOTICES.md b837aa93526a880f4e15daa19ff2369d2cae7cac. Duix SDK community license separate; no stock assets imported. 750ms prebuffer and one-second minimum padding are donor constraints, not targets.
+- Android playback capture: https://developer.android.com/media/platform/av-capture ; communication device routing https://developer.android.com/reference/android/media/AudioManager ; audio focus https://developer.android.com/media/optimize/audio-focus. Eligible media/game/unknown usage and app policy, same-user constraints, consent and revoke. Hi-fi phone mic + Bluetooth stereo vs compatible LE Audio vs HFP fallback; actual route, Suno/YouTube opt-out and simultaneous capture HOLD, never bypass. Preserve music quality; audio focus opt-in, gentle duck/pause/no duck and restore. Separate TTS reference and mic echo cancellation, never filter the media analysis stream.
+- Music analysis: reuse existing Ears/tempo/onset/chroma/spectral feature owners; librosa ISC (https://github.com/librosa/librosa), Essentia AGPL (https://github.com/MTG/essentia), TarsosDSP GPL (https://github.com/JorenSix/TarsosDSP), YAMNet audio-event model (https://www.tensorflow.org/hub/tutorials/yamnet). Copyleft/model license closure before import. No song recording or retained transcripts by default.
+
+### III — Goblin Eye and temporal perception
+
+Retain RavenScreenWatchService (blob 3ff81a1f87faf065596d4549d33f649c00c08418), RavenGoblinReadOS, secure preview, explicit OCR. Reflex delta -> attention -> OCR/object tracking -> optional visual model -> shared semantic context, no continuous expensive inference. Android MediaProjection https://developer.android.com/media/grow/media-projection, CameraX https://developer.android.com/media/camera/camerax, ML Kit local OCR/object detection conditional. Source donor souravanand001/ai-assistant-android app/src/main/java/com/app/assistant/camera/VisualBufferManager.kt c811827b4ee21b9917b6235e34f38881d2d2f57a and ScreenCaptureService.kt b276f43044d1cabbfdcd5b6c02610826ef7bf3e9: 15 JPEG frames and closest speech-onset selection, roughly 150ms sampling. Reject globally unscoped cache, count-only limits and unbounded age. Explicit authorized temporal retention, byte and TTL bounds, monotonic clock, consent/session provenance, protected/blank/hidden revocation and wipe; actual image timestamp alignment not tested.
+
+Pinned llama.cpp b10649 docs/multimodal.md blob 76065aac4d129443ac73536e027d866f91d57c07 supports libmtmd model-dependent image/audio/video; separate projector/weights and actual capability adapter needed. SmolVLM2 256/500M Apache-2.0, Qwen2.5-VL, Gemma 4 E2B/E4B, MiniCPM-o candidates; model-specific license and memory audit. Local OCR fallback. Windows Graphics Capture/process audio loopback reference, semantic event packets across platforms, no raw frame default transfer. Proactive commentary novelty/relevance/confidence/rate/quiet gate, not random timer. Gaming HUD, subtitles, audiovisual events; observation != inference.
+
+### IV and IV extension — local intelligence
+
+Keep llama.cpp MIT b10649 shared model weights and independent member context. docs/backend/snapdragon/README.md 391c8bf230f079e8e9a5c4fdbbbead952343cce2; docs/backend/OPENCL.md 337b0c82a0f93aca8b419904f2d9c38e1f18aaa1 (Adreno 740 not on explicit supported list); docs/build.md ed48e7a05ec4d5c742365fb164a3dca1f3f19533; tools/server/README.md 6fd27f138945e97df9ab01a0af5d052a591218aa; docs/speculative.md ffb1e34c7fbfa7151f8cc4a7c747e054e72542bc. CPU baseline then Vulkan/OpenCL/Hexagon v73; actual compiled backend, driver and performance HOLD. Snapdragon 8 Gen 2/Adreno 740, physical RAM variant unknown; QNN sensory SM8550 support does not imply Gemma 4 NPU packages support it. Mixed third-party acceleration results are not device proof. Qualcomm SDK redistribution audit HOLD.
+- LiteRT-LM Apache-2.0 https://github.com/google-ai-edge/LiteRT-LM: Kotlin Engine.kt ed56d517d44cc50f5b19913c0e76eadd28771c37, Conversation.kt aa4a9d38b06014f15c185fdb28ab6323ccf381c1, Session.kt a6aebfdb76a22c19d6e47e998b50af524d40f6d1; source path kotlin/java/com/google/ai/edge/litertlm/. Native streaming/cancel; cancelled session cannot be reused, clone/reconstruct valid state. Google AI Edge Gallery https://github.com/google-ai-edge/gallery Apache-2.0 reference. MLC-LLM Apache-2.0 https://github.com/mlc-ai/mlc-llm Android MLCEngine.kt be4656bccae2f5dba6c95abee7fecaa872da5050; ONNX Runtime MIT https://github.com/microsoft/onnxruntime for sensory workloads.
+- PocketPal MIT https://github.com/a-ghorbani/pocketpal-ai LICENSE e7eb7856d5b9c14bf66f1de361acbe62634fa757, package.json 650e7a48c398384edbd11ceeb2b495207a670cc0, docs/local-api-server.md f0ed6b8f91087f94a026d288705a2da5b7fd1a4f. Local API models/chat/SSE/auth optional; text-only, rejects tools and image/audio; keep web apps and LAN off, use scoped auth, avoid auto offload if explicitly active; installed compatibility HOLD.
+- Current RavenLlamaLocalProvider.kt 92648e3813f21ba3b47e3a52a4414dd42de03d8e nonstreaming localhost, 48 tokens, tryLock, CHAT only; RavenLocalChatSession.kt f1be67270df8530cfa59562beb9ac30ccd0bef65; RavenCommentaryWorker.kt 277ef7dabeaac6c88b128ff2254d8aeaf02f0119 one running/replace pending, TTL/generation. Extend owner rather than parallel service. Session-specific cache, common public prefix only, no disk private cache; ngram-mod shared pool across server slots HOLD isolation evaluation. No automatic raw RPC/network exposure. Authenticated explicitly scoped optional desktop delegation, no secrets or private material by default.
+- Model tiers Qwen2.5 0.5/1.5B baseline; Qwen3.5 0.8/2B, SmolVLM2, Gemma 4 E2B (total ~5.1B) / E4B (~8B) candidate; use real weight/peak RAM not effective parameter labels; quantization and KV precision benchmark. Test CPU vs accelerators, cold/warm first token, cancellation, memory, energy/30min thermal, gameplay FPS/audio dropouts, no mandatory subscription. Android PowerManager thermal and memory-pressure callbacks. Small-model neutral/identity/expressive/reinforced/dissent/compact tests with blinded speaker fidelity; Raven NLP contextual reinforcement not weight training. No independent runtime assumed.
+
+### V — original embodiment
+
+Existing portrait loader d0413a7e4fe8bb9717468f83f368e290a8c68c7a uses digest, dimensions, bundled assets only and 8x downsample. RavenLocalChatDialog.kt be5e7ba653c0b75011556bd25f701cb16629d795 animates phase transforms, not lip sync. Prefer event-driven native Canvas/orb then transparent portrait then layered 2D rigs; optional 3D/AR. https://github.com/Inochi2D/inochi2d README 50629a676313333e70973faec930b2c06393dcd3 BSD-2-Clause reported, Godot binding; https://github.com/rive-app/rive-android MIT runtime, authoring separate; Godot MIT, Filament Apache-2.0 https://github.com/google/filament, Godot VRM MIT reported https://github.com/V-Sekai/godot-vrm. VRM expression spec https://github.com/vrm-c/vrm-specification specification/VRMC_vrm-1.0/expressions.md blob 74017309572fbbfcd2880c7fdd5234959a3471b6; standard visemes aa/ih/ou/ee/oh and gaze/blink/override. uLipSync and Rhubarb audio/phoneme reference; no Live2D or Duix license assumption. ARCore Depth documented for Galaxy S23 Ultra; optional user-started camera and Google dependency, not native proof. Shared voice/presentation packet; never substitute speaker; stop on interruption. One world/session with multiple surfaces, not independent duplicate state. Source art never replaced automatically. Native 2D first; physical perf, actual rig binding and asset binary transport HOLD.
+
+### VI — creative and equipment
+
+Existing authoring, identity, asset and resident owners remain upstream. Asset candidate workflow: original locked reference -> explicit variant -> alpha inspection -> layer registration/rig/visemes -> digest + size + provenance -> owner review -> approved lightweight textures/atlas. A rendered concept is not transparent rigged production art. No generated member art uploaded to this public repo. No production generation automation.
+- iappyxOS MIT separate generator https://github.com/iappyx/iappyxOS README e2e3cc0c7b7831b4dc822612e8bb7784c9878746 LICENSE 31080112c26cf0b59a12e48abfa3afc39b76e663, observed commit b0f8ef6a0fda06f1f1d8ef18d12c4f4ed622ebea. src/container_app/android/app/src/main/kotlin/com/iappyx/container/KeyManager.kt b70a070bcad54fb91707bf038cdec4eaff7512ca and ApkInjector.kt 461b12788f7689750463f813c57ffa6c0d7b5d2e; src/shell_apk/app/src/main/java/com/iappyx/generated/placeholder/TaskService.java 12ddd4a1c424e09294cdce3b4ec86821c7062299. HTML/JS assets into precompiled WebView APK, binary manifest patch, ZIP alignment, v2 RSA sign via existing Keystore and system installer; NOT arbitrary native Kotlin compilation. Existing new-key/delete paths are not signing recovery. Same-signer check first, owner key custody and backup, no key replacement. Headless JS bridge file access and native functions require explicit origin/permission/allowlist review; never arbitrary privileged generated JS.
+- https://github.com/iappyx/iappyxOS-showcase and https://github.com/iappyx/iappyxOS-Launcher-showcase candidate inventories, no direct import. Android AppFunctions https://developer.android.com/ai/appfunctions newer SDK/permissions and OEM support HOLD; native assistant/intent/shortcut/tile/widget/notification listener with separate consent, WorkManager bounded automation, DeX multi-display and overlay physical test. AutoPie, Droidline, DroidBridge permission-scoped automation/MCP references only, licenses/full source audit HOLD. No automatic external effect based on screen data or generated text.
+
+### Wave VII re-entry and acceptance
+
+This checkpoint is documentation only. Prior research rounds used targeted source and upstream documentation, not comprehensive dependency closure. Resolve mutable donors to exact commits before import; blobs above preserve observed coordinates, absent pins/licenses explicitly HOLD. Reconcile current owner routes and private asset inventory inside private source only. Subtract duplicate owners, audit licenses and dependency security, define ordered minimal changes and rollback; verify actual native compile, unit/static negative controls, signer identity, no regression, authorized on-device scenarios, long-run thermal/performance and differentiated member behavior. No production integration or install from this checkpoint. Zero additional spending authorized; no paid CI, model API, storage or deployment. No automatic release/build trigger requested. Resume Research Wave VII first, then only explicitly authorized implementation.
+
+## Full launcher development lineage — checkpoint extension
+
+The 18 numbered engineering waves and the six technology harvest waves (including IV extension) are separate sequences. Preserve prior release lineage, history, exact evidence, and negative results; do not treat new research as replacing earlier working technology. This checkpoint includes a bounded recovery of early wave labels from prior conversation records, not a complete replay or verified every-commit audit.
+
+### Pre-wave foundation and release ancestry
+
+- V16 GOLD Live Goblin is a historical commentary/behavior donor, not the current install target. Historical physical acceptance was reported; exact complete rebuild and missing source closure remain unverified. V20 Goblin Eyes is a sensor donor, not a replacement build.
+- Meta Goblin 0.8.0 / 0.9.0 working lineage; 0.9.0 baseline 8eab9eeba5a572d10233aefa0ee580695a78d4e3 is a prior reported source coordinate. Owner designates current working Meta Goblin APK as GOLD; physical installed certificate/version still needs read-only evidence.
+- 0.9.3 live carrier candidate 6a93b05074d3d21f26b75a53ce5df8289fb6fc93: prior reported RavenLiveSessionGate 38/38 synthetic checks, source checks 2/2; not connected live provider. GOLD protection/recovery b5adfacb4bbfedf9509902d841d0c8ef65f35bc1, prior reported 6/6 signing fixtures and 16/16 native recovery fixtures; no actual production key or installation. GOLD README blob c584eb40a45120c0c19f126d39d577a6828d2053 read in this checkpoint.
+- Existing HOUSE foundation: app drawer/dock/grid/folders, stock and HTML widgets, wallpaper/transitions, profiles/triggers, clippings, plugins, remote editor, resident-only bridge, POSSESS/LEAVE transaction, Office Bar and deterministic System Deck/SurfaceOS/IntelligenceOS. Retain ordinary HOME usability with no AI or network. Goblin Vision, foreground/notification awareness, Follow-Me and privacy gates are material; previous screenshots/user reports do not establish every physical feature.
+- 117 commits ahead of GOLD and zero behind at Wave 18 (fresh compare endpoint, 40 changed paths). Historical points remain accessible by immutable commit; no squashing or rewriting.
+
+### Engineering wave recovery index
+
+| Wave | Recovered focus | Evidence/ceiling |
+| --- | --- | --- |
+| 1 | Scene freshness | Prior conversation reports 0a44fba short commit; current RavenPhoneSceneOS and freshness tests; exact early revision and tests still need audit |
+| 2 | Independent perception | Prior reports 5bbd1b9, f8ee8f0, 5810c23; coarse screen and foreground/notification state; exact early revision audit pending |
+| 3 | Asynchronous cognition | Prior reports c4454c5, 8708c0c; bounded worker, replace-pending and freshness; early verification pending |
+| 4 | Office integration | Prior reports 3299e33, e9c09b7, 3684a38, 325cac1; deterministic owner/context delivery; early verification pending |
+| 5 | Resident responsiveness | Prior reported 61/61 host checks, three commits; exact full coordinates not yet recovered |
+| 6 | Local cognition | Prior reported 91c6760, 16 new/77 cumulative; loopback llama pilot; source vs real model/device distinct |
+| 7 | Contextual perception and individual prosody | Prior reported 25625da, 89/89; early source audit pending |
+| 8 | ChatOS conversation and expressive direction | Prior conversation and README local pilot; scoped raw user turns, corrections, silence, local dialogue; exact wave boundary not fully recovered |
+| 9 | Local dialogue / role development preceding embodiment | README reports 117 host checks in expressive pilot and 135 prior to Wave 10; exact wave title and commit mapping HOLD, do not invent |
+| 10 | Source-bound resident embodiment | 149 host checks (135 prior), seven-field role projection, original Kyu SVG, finite phase animation; native/device held |
+| 11 | Original portrait recovery and Follow-Me | 167 default / 179 with pack, 9 staging checks; 6 exact portraits local, no full-body atlas |
+| 12 | Execution recovery stop rule | BasicDeploy excluded; truncated RIFF retrieval rejected, no new full replay |
+| 13 | Verified binary handoff and independent probes | 179/179 fresh host report; exact six-asset patch and stage; binary remote transfer held |
+| 14 | Goblin Voice/Eye and upgrade preflight | 74/74 JVM and 9 mocked upgrade; older native and inference jobs retained; no current device |
+| 15 | Correlated voice embodiment and build route | 104/104 plus 9 = 113/113 historical baseline; voice callback and lifecycle, standard public CI |
+| 16 | Native compile, draft delivery, explicit local OCR | Actual historical native build and draft delivery receipt; no approved upgrade |
+| 17 | Delivery closure and signer recovery | ADB installed-only read-only helper, 6 synthetic cases; later strengthened fixture not yet replayed |
+| 18 | Actual narrow semantic inference and interrupted OCR-to-local integration | 9/9 host semantic run; two source-only commits, native/static/lifecycle acceptance outstanding |
+
+These counts cover different suites; never add them into a fabricated total. Wave 17 README's fresh replay claim is not independently supported by current evidence; use the actual Wave 15 historical 113/113, not a new replay. Retain prior reported 193 checks in separate historical checkpoint only if exact suite mapping recovered. No new tests executed in this documentation save. Early engineering wave labels are recovery leads, not exact commit-level acceptance. Further historical research before the six harvest waves (V16/V20, Hakko, AtomApplications, Goblin Brain/Fairytale, iappyx, Android/Windows) is represented as lineage above and in research sections; original sources and previous conversations remain authoritative for unresolved specifics.
+
+### Recovery and continuity policy
+
+Use existing README as the public-safe project chronology, not a separate history owner. Private MemberOS deposits, exact creative anchor records and source-owner graph remain private. Re-read the existing README sections for exact later wave proof and each research donor. All six technology harvest waves plus IV extension are preserved above; Research VII remains planning, not performed. Any additional historical files/commits missing from this index remain recoverable evidence tasks for Wave VII rather than reconstructed facts. No rename of package or installed product, no new build, no merge, no private continuity expansion or added spend.
+
+
+### Adaptive embodiment power acceptance backlog (Waves 19–30)
+
+Owner-requested planning addition; not implemented or measured. Keep Wave 18 screen-preview assertion repair first. Integrate into existing launcher lifecycle, rendering, resource and inference owners rather than create a competing service. Creative asset authoring may continue independently; deployment remains gated.
+
+- Visibility-driven scheduling: stop ambient frame callbacks, animated decoders and unneeded sensor work when hidden, screen-off or in gaming priority; use finite event-driven reactions where appropriate. No perpetual wake locks, background screen capture or inference loops. Preserve explicit authorized accessibility/capture and active voice session boundaries, user dismissal and ordinary offline HOME.
+- Adapt to Android power saver, device idle, charging, thermal status and memory pressure using lifecycle callbacks and platform scheduling. Use hysteresis and graceful recovery; thermal/safety constraints override showcase. Proposed initial resident animation caps: hibernation/static 0, economy 12, balanced 24, performance 30, temporary showcase up to 60 FPS. These are tunable targets, not measured results or display refresh guarantees.
+- Share render scheduling and model weights where appropriate; isolate member contexts. Bound active residents, inference concurrency, queues, caches, decoded texture memory and background network work. Defer nonessential tasks under battery/thermal stress or gaming. Respect Doze and WorkManager constraints; do not request battery optimization exemptions by default.
+- Preserve master artwork upstream; consume approved lightweight assets only. Use size-appropriate texture tiers, predecoded/cache-bounded atlas frames, procedural transforms where cheaper, static fallbacks, and validated APNG/WebP/GIF decoders as appropriate. Never decode every frame or run hidden animation loops. No private art, manifest coordinates or source-owner graph in this public repository.
+- Acceptance against GOLD: controlled equal brightness, refresh, network, workload and temperature; record 30-minute active and multi-hour standby energy, thermal state, frame timing/jank, memory, wake locks and workload-specific regressions. Use supported ADB batterystats/Perfetto/device counters where available; report missing telemetry as HOLD. Exercise hidden/screen-off lifecycle cancellation, thermal throttling/recovery, gaming and low-battery fallbacks, bounded caching, no unauthorized capture, and ordinary launcher functionality. No fabricated device benchmarks or acceptance.
+
+Preserve historical 113/113 regression baseline, actual narrow 9/9 host semantic inference, existing APK delivery, GOLD, Blackwall, unresolved holds and zero added spending. Documentation-only backlog change: no build, release, installation, new permission, or native power-policy activation.
