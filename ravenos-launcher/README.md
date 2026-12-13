@@ -405,3 +405,18 @@ Raven requested beautiful Home and Studio surfaces with no fifty-button interfac
 Prior MAX VIII–X candidate 769824c8e8c787e10f4b6d9c3d965b45cc976175 passed complete native canary 49145611958 and was integrated into main at 83ae7ef9b5a2734c49db583d8f70f3ee099f175a: nine changed paths, 266 exact leaf entries, zero conflicts, preserved README. Fresh combined main run 49146318426. Visual changes remain on the named companion candidate until their own native acceptance. No APK retained. Private asset assembly, signing continuity, Samsung device acceptance, real multimodal inference and continuous voice remain HOLD.
 
 Build evidence: https://github.com/hurrisonferd/RavenOS-Home/actions/runs/49145611958 ; https://github.com/hurrisonferd/RavenOS-Home/actions/runs/49146234990 ; https://github.com/hurrisonferd/RavenOS-Home/actions/runs/49146318426 .
+
+## MAX XII — Raven-approved visual acceptance and test delivery
+
+Raven approved the two-screen Home/Studio schematic on 2026-12-13 and requested actual launcher fidelity followed by testing/debugging. The schematic is a design reference, not device evidence. Keep original wallpaper/customization and Kyu's private original orb rather than baking the schematic artwork into the APK.
+
+Visual acceptance targets:
+1. Home: system insets, upper-left lightweight clock/date, wallpaper-first open middle, eight favorites in two rows of four, compact search, one rounded dock with Apps/Sound/Studio/Menu. No permanent Raven Deck or duplicate resident/Chat cards.
+2. Studio: native tab strip, Studio title/subtitle, Haunt intensity selector card, local intelligence card, four inline expandable rows (Awareness & permissions, Launcher & Office, Audio controls, Advanced diagnostics). No default expansion, nested menu maze or lost controls; permission scopes remain explicit. Short visible local-server disclosure remains deliberately present.
+3. Orb: one compact draggable host when separately enabled, original verified private hover/expression assets, distinct speaker identity, quiet routine transitions. Public canary cannot certify this private-art target.
+4. Physical acceptance: capture real Home/Studio screenshots at ordinary and enlarged font sizes; compare clipping, touch targets, layout, readability on light/dark wallpapers and action reachability; exercise app launch/search, Sound, Studio, menu, expansions, orb taps/drag/lock and permissions. Preserve existing settings, signer and GOLD. No test-install over an incompatible signer.
+
+Native visual candidate c75c8539513ce77a295971e5f3ee51326da2417b failed Kotlin compile in run 49146234990 at RavenSystemDeckPane.kt:49: read-only popupBackground assignment. Fixed using setPopupBackgroundDrawable, compacted Studio front-card copy, preserved technical routing details under readiness and permission information under Awareness. Repaired candidate a1575eea331001e6cf12f55aa6d807fe3eff1bd0; 12 source invariants and exact two-file readback verified. New run 49146762319, last observed in_progress/pending. Explicit one-day disposable canary retention on the named candidate branch only when the existing retain marker is present; no release publication; fail if either private orb file appears in public APK. This is a debug/test artifact, not a signed upgrade. No added Home controls.
+Prior integrated main native run 49146318426: in_progress/pending at 83ae7ef9b5a2734c49db583d8f70f3ee099f175a. Do not claim physical acceptance or completed visual promotion until evidence. Private asset staging and matching installed signer remain held.
+
+Build: https://github.com/hurrisonferd/RavenOS-Home/actions/runs/49146762319
