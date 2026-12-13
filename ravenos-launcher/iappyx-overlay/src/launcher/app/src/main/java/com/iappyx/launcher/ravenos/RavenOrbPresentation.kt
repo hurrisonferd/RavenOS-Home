@@ -7,6 +7,19 @@ internal object RavenOrbPresentation {
         animationsEnabled: Boolean, powerSave: Boolean, preview: Boolean): Boolean =
         attached && visible && interactive && unlocked && animationsEnabled && !powerSave && !preview
 
+    // Row-major atlas order from the two original MemberOS expression sheets.
+    fun expressionCell(owner: String, state: String, hasDialogue: Boolean): Int? {
+        if (owner != "KYU" || !hasDialogue) return null
+        return when (state) {
+            "HI" -> 1 // happy greeting
+            "ON_IT" -> 13 // determined, not a victory claim
+            "BONK" -> 8 // annoyed presentation, not a claim of anger
+            "SUS" -> 9 // confused / attention
+            "HEHE" -> 12 // laughing
+            else -> 0 // neutral, no invented emotional event
+        }
+    }
+
     // Pilot 006 conservatively maps unconfirmed LETS_GO, BONK and SUS to attention.
     // A reaction packet does not carry the canonical ChatOS claim class: never infer victory.
     fun attentionPulse(owner: String, state: String, hasDialogue: Boolean): Boolean =

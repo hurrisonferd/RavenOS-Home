@@ -18,5 +18,10 @@ fun main() {
     }
     expect(!RavenOrbPresentation.attentionPulse("KYU", "UNKNOWN", true))
     expect(!RavenOrbPresentation.attentionPulse("KYU", "HEHE", true))
+    for ((state, cell) in mapOf("HI" to 1, "ON_IT" to 13, "BONK" to 8, "SUS" to 9, "HEHE" to 12, "LETS_GO" to 0, "UNKNOWN" to 0)) {
+        expect(RavenOrbPresentation.expressionCell("KYU", state, true) == cell)
+        expect(RavenOrbPresentation.expressionCell("KYU", state, false) == null)
+        expect(RavenOrbPresentation.expressionCell("NYX", state, true) == null)
+    }
     println("$checks checks passed")
 }
