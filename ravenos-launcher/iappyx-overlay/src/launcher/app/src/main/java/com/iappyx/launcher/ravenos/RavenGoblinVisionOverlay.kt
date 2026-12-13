@@ -570,7 +570,7 @@ object RavenGoblinVisionOverlay {
         }
         if (idleOrb && style == RavenOrbPresentation.FollowStyle.ORB && !orbMounted && !eyeActive) {
             statusView?.apply {
-                text = "Orb artwork unavailable"
+                text = "Orb not included in this source-only canary"
                 visibility = View.VISIBLE
             }
         }
@@ -648,21 +648,9 @@ object RavenGoblinVisionOverlay {
     private fun loadKyuOrb(context: Context): android.graphics.drawable.Drawable? {
         if (android.os.Build.VERSION.SDK_INT < 28) return null
         return try {
-            val bytes = RavenVisualAssetStore.openOrb(context, "kyu-orb-hover.webp").use { input ->
-                val output = java.io.ByteArrayOutputStream(307604)
-                val buffer = ByteArray(8192)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (output.size() + count > 307604) return null
-                    output.write(buffer, 0, count)
-                }
-                output.toByteArray()
+            val bytes = RavenVisualAssetStore.openOrb(context, "kyu-orb-hover.webp").use {
+                RavenOrbPack.readAsset("kyu-orb-hover.webp", it)
             }
-            if (bytes.size != 307604) return null
-            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
-                .joinToString("") { "%02x".format(it.toInt() and 255) }
-            if (digest != "6393ff3322585c91b3204cbfbc3cfe2a4b975753e00e6791a5ea1bc1c679874a") return null
             val decoded = android.graphics.ImageDecoder.decodeDrawable(
                 android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
             ) { _, info, _ ->
@@ -675,21 +663,9 @@ object RavenGoblinVisionOverlay {
     private fun loadKyuExpression(context: Context, cell: Int): android.graphics.drawable.Drawable? {
         if (cell !in 0..15 || expressionUnavailable) return null
         val atlas = expressionAtlas ?: try {
-            val bytes = RavenVisualAssetStore.openOrb(context, "kyu-orb-expressions.png").use { input ->
-                val output = java.io.ByteArrayOutputStream(405696)
-                val buffer = ByteArray(8192)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (output.size() + count > 405696) throw IllegalArgumentException("orb atlas size")
-                    output.write(buffer, 0, count)
-                }
-                output.toByteArray()
+            val bytes = RavenVisualAssetStore.openOrb(context, "kyu-orb-expressions.png").use {
+                RavenOrbPack.readAsset("kyu-orb-expressions.png", it)
             }
-            require(bytes.size == 405696)
-            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
-                .joinToString("") { "%02x".format(it.toInt() and 255) }
-            require(digest == "4adbbdcf97f48db7b4ce2428c1961d482d44c68979597cc896d327d228c046cb")
             val bitmap = requireNotNull(android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
             require(bitmap.width == 512 && bitmap.height == 512)
             expressionAtlas = bitmap

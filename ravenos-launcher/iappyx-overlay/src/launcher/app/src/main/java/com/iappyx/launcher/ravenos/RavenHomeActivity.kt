@@ -59,22 +59,6 @@ class RavenHomeActivity : AppCompatActivity() {
 
     private var favoritesFingerprint = ""
     private var assistPending = false
-    private val importOrb = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@registerForActivityResult
-        val app = applicationContext
-        Thread {
-            val result = runCatching { RavenVisualAssetStore.importOrb(app, uri) }
-            mainHandler.post {
-                if (result.isSuccess) RavenGoblinVisionOverlay.reloadOrbAssets(app)
-                if (!isDestroyed && !isFinishing) {
-                    android.widget.Toast.makeText(this,
-                        if (result.isSuccess) "Kyu's original orb imported. Enable Follow-Me to see her."
-                        else "Orb import failed verification. No new artwork activated.",
-                        android.widget.Toast.LENGTH_LONG).show()
-                }
-            }
-        }.start()
-    }
 
     private val clockTick = object : Runnable {
         override fun run() {
@@ -426,7 +410,6 @@ class RavenHomeActivity : AppCompatActivity() {
         val actions: List<Pair<String, () -> Unit>> = listOf(
             "ChatOS" to { RavenLocalChatDialog.choose(this); Unit },
             "Summon member" to { RavenSummoningWheel.show(this); Unit },
-            "Import Kyu’s orb" to { importOrb.launch(arrayOf("*/*")); Unit },
             "Recent hauntings" to { RavenOfficeFeed.show(this); Unit },
             "Whole-phone senses" to { RavenWholePhonePanel.show(this); Unit },
             "Command palette" to { RavenCommandPalette.show(this); Unit },
