@@ -26,9 +26,9 @@ object RavenGhostHotspots {
         contentRef = WeakReference(content)
         val prefs = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_INITIALIZED, false)) {
-            prefs.edit().putBoolean(KEY_INITIALIZED, true).putBoolean(KEY_ENABLED, true).apply()
+            prefs.edit().putBoolean(KEY_INITIALIZED, true).putBoolean(KEY_ENABLED, false).apply()
         }
-        if (!prefs.getBoolean(KEY_ENABLED, true)) {
+        if (!prefs.getBoolean(KEY_ENABLED, false)) {
             remove(content)
             return
         }
@@ -42,7 +42,7 @@ object RavenGhostHotspots {
 
     fun toggle(activity: Activity): Boolean {
         val prefs = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
-        val enabled = !prefs.getBoolean(KEY_ENABLED, true)
+        val enabled = !prefs.getBoolean(KEY_ENABLED, false)
         prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
         val content = activity.findViewById<ViewGroup>(android.R.id.content)
         if (content != null) {
@@ -53,7 +53,7 @@ object RavenGhostHotspots {
     }
 
     fun enabled(activity: Activity): Boolean = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
-        .getBoolean(KEY_ENABLED, true)
+        .getBoolean(KEY_ENABLED, false)
 
     private fun add(activity: Activity, content: ViewGroup, id: String, glyph: String, gravity: Int, action: () -> Unit) {
         val density = activity.resources.displayMetrics.density

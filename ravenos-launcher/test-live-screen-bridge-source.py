@@ -17,7 +17,7 @@ assert "createScreenCaptureIntent()" in activity
 assert "RavenGoblinReadOS.submit" not in service
 assert "RavenOfficeBarService.signal" not in ocr
 assert 'putString("last_text"' not in ocr and "putString(KEY_TEXT" not in ocr
-assert "Mode.CHIP -> if (lastNote.isBlank() && !RavenScreenWatchService.isActive(context)) Mode.FEED else Mode.COMMENT" in overlay
+assert "Mode.CHIP -> Mode.COMMENT" in overlay
 assert "Mode.COMMENT -> Mode.FEED" in overlay and "Mode.FEED -> Mode.CHIP" in overlay
 assert "Destination: none (provider not connected)" in overlay
 assert "RavenOfficeBarService.signal" not in overlay

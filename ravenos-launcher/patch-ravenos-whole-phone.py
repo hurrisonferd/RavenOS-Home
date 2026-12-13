@@ -68,19 +68,7 @@ replace_once(
     '''    override fun onNotificationRemoved(sbn: StatusBarNotification?) {\n        scheduleRecount()\n        // RAVENOS WHOLE PHONE: notification removal payoff.\n        if (sbn != null) com.iappyx.launcher.ravenos.RavenNotificationSenseOS.onRemoved(this, sbn)\n    }''',
 )
 
-replace_once(
-    home,
-    "RAVENOS WHOLE PHONE: native Home senses menu",
-    '''        val items = arrayOf(\n            "Summoning Wheel",\n            "Command Palette",\n            "Apps",\n            "Sound Deck",\n            "Office Feed",\n            "Ghost Hotspots",\n            "Tasker / Automation",\n            "RavenOS Studio",\n            "Office Auto",\n            "Cycle Haunt",\n            "Sleep Office",\n        ) // RAVENOS ECOLOGY: menu entries''',
-    '''        val items = arrayOf(\n            "👁 Whole-phone senses",\n            "Summoning Wheel",\n            "Command Palette",\n            "Apps",\n            "Sound Deck",\n            "Office Feed",\n            "Ghost Hotspots",\n            "Tasker / Automation",\n            "RavenOS Studio",\n            "Office Auto",\n            "Cycle Haunt",\n            "Sleep Office",\n        ) // RAVENOS ECOLOGY: menu entries\n          // RAVENOS WHOLE PHONE: native Home senses menu''',
-)
-
-replace_once(
-    home,
-    "RAVENOS WHOLE PHONE: native Home senses routing",
-    '''                when (which) {\n                    0 -> RavenSummoningWheel.show(this)\n                    1 -> RavenCommandPalette.show(this)\n                    2 -> showAppUniverse(false)\n                    3 -> showSoundDeck()\n                    4 -> RavenOfficeFeed.show(this)\n                    5 -> RavenGhostHotspots.toggle(this)\n                    6 -> RavenTaskerBridge.showSetup(this)\n                    7 -> openStudio()\n                    8 -> RavenOfficeBarService.auto(this)\n                    9 -> RavenOfficeBarService.cycleHaunt(this)\n                    10 -> RavenOfficeBarService.disable(this)\n                } // RAVENOS ECOLOGY: menu routing''',
-    '''                when (which) {\n                    0 -> RavenWholePhonePanel.show(this)\n                    1 -> RavenSummoningWheel.show(this)\n                    2 -> RavenCommandPalette.show(this)\n                    3 -> showAppUniverse(false)\n                    4 -> showSoundDeck()\n                    5 -> RavenOfficeFeed.show(this)\n                    6 -> RavenGhostHotspots.toggle(this)\n                    7 -> RavenTaskerBridge.showSetup(this)\n                    8 -> openStudio()\n                    9 -> RavenOfficeBarService.auto(this)\n                    10 -> RavenOfficeBarService.cycleHaunt(this)\n                    11 -> RavenOfficeBarService.disable(this)\n                } // RAVENOS ECOLOGY: menu routing\n                  // RAVENOS WHOLE PHONE: native Home senses routing''',
-)
+# Native Home owns the explicit senses entry. Do not rewrite its menu indices.
 
 # Fail closed if the overlay copied an incomplete capability stack.
 require_file("RavenNotificationSenseOS.kt", ("enum class PrivacyMode", "NOTIFICATION_SENSE", "RankingMap"))

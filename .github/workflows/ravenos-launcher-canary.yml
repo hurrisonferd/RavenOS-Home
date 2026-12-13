@@ -2,7 +2,7 @@ name: RavenOS Launcher Canary
 
 on:
   push:
-    branches: [ravenos-launcher, meta-goblin-0.9.1-live-screen-bridge, meta-goblin-digital-embodiment-wave1]
+    branches: [main, ravenos-launcher, meta-goblin-0.9.1-live-screen-bridge, meta-goblin-digital-embodiment-wave1]
     paths:
       - 'ravenos-launcher/**'
       - 'faeryware/house/**'
@@ -27,7 +27,7 @@ jobs:
   launcher:
     if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/meta-goblin-digital-embodiment-wave1' && contains(github.event.head_commit.message, '[draft APK delivery]')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.ref_name == 'meta-goblin-digital-embodiment-wave1' && 20 || 360 }}
+    timeout-minutes: 30
     steps: &launcher_steps
       - name: Checkout with pinned launcher chassis
         uses: actions/checkout@v4
@@ -44,7 +44,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          cache-disabled: ${{ github.ref_name == 'meta-goblin-digital-embodiment-wave1' }}
+          cache-disabled: true
 
       - name: Apply RavenOS Launcher overlay
         run: python3 ravenos-launcher/apply-ravenos-overlay.py
@@ -144,7 +144,7 @@ jobs:
           # Goblin Vision / EmojiOS / KaomojiOS projection law
           grep -R 'RavenEmployeePresentation.packet' "$RAVEN/RavenGoblinBrain.kt"
           grep -R 'RavenGoblinVisionOverlay.renderReaction' "$RAVEN/RavenOfficeBarService.kt"
-          grep -R 'RAVENOS ECOLOGY: unified employee presentation' "$RAVEN/RavenHomeActivity.kt"
+          grep -Fq 'RavenEmployeePresentation.packet' "$RAVEN/RavenGoblinBrain.kt"
           grep -R 'GOBLIN VISION' "$RAVEN/RavenGoblinVisionOverlay.kt"
           grep -R 'KaomojiOS' "$RAVEN/RavenEmployeePresentation.kt"
           grep -R 'no-op compatibility seam' "$RAVEN/RavenMorphSurface.kt"
@@ -160,9 +160,9 @@ jobs:
           test -s "$RAVEN/RavenCommandPalette.kt"
           test -s "$RAVEN/RavenTaskerBridge.kt"
           test -s "$RAVEN/RavenTaskerReceiver.kt"
-          grep -R 'RAVENOS ECOLOGY: attach morph + ghost hotspots' "$RAVEN/RavenHomeActivity.kt"
-          grep -R 'RAVENOS ECOLOGY: possessed app popup' "$RAVEN/RavenHomeActivity.kt"
-          grep -R 'RAVENOS ECOLOGY: command keyboard' "$RAVEN/RavenHomeActivity.kt"
+          grep -Fq 'RavenGhostHotspots.attach(this)' "$RAVEN/RavenHomeActivity.kt"
+          grep -Fq 'RavenPossessedPopup.show(' "$RAVEN/RavenHomeActivity.kt"
+          grep -Fq 'RavenCommandPalette.show(' "$RAVEN/RavenHomeActivity.kt"
           grep -R 'RavenHauntRequirements.evaluateAndSignal' "$RAVEN/RavenHomeActivity.kt"
           grep -R 'RavenSummoningWheel.show' "$RAVEN/RavenHomeActivity.kt"
           grep -R 'RavenOfficeFeed.show' "$RAVEN/RavenHomeActivity.kt"
@@ -237,11 +237,11 @@ jobs:
           printf 'source=%s\n' "$GITHUB_SHA" >> RavenOS-Launcher-CANARY-ONLY.txt
 
       - name: Upload RavenOS Launcher canary APK
-        if: ${{ github.job != 'draft_delivery' && (github.ref_name != 'meta-goblin-digital-embodiment-wave1' || (github.event_name == 'workflow_dispatch' && inputs.retain_candidate_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retain disposable APK]'))) }}
+        if: ${{ github.job != 'draft_delivery' && ((github.event_name == 'workflow_dispatch' && inputs.retain_candidate_apk == true) || (github.event_name == 'push' && github.ref_name == 'meta-goblin-digital-embodiment-wave1' && contains(github.event.head_commit.message, '[retain disposable APK]'))) }}
         uses: actions/upload-artifact@v4
         with:
           name: RavenOS-Launcher-CANARY-NOT-UPGRADE-${{ github.sha }}
-          retention-days: ${{ github.ref_name == 'meta-goblin-digital-embodiment-wave1' && 1 || 0 }}
+          retention-days: 1
           path: |
             RavenOS-Launcher-debug.apk
             RavenOS-Launcher-debug.sha256

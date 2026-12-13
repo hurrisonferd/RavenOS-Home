@@ -76,6 +76,7 @@ class RavenHomeActivity : AppCompatActivity() {
         setContentView(buildHome())
 
         RavenHomeAura.attach(this)
+        RavenGhostHotspots.attach(this)
 
         // First paint is intentionally cheap. Expensive app discovery happens afterward.
         renderClock()
@@ -92,6 +93,7 @@ class RavenHomeActivity : AppCompatActivity() {
         super.onResume()
         renderClock()
         requestAppCatalog()
+        mainHandler.post { RavenHauntRequirements.evaluateAndSignal(this) }
         // Let the HOME frame win the race; Office service work is never on the critical first draw.
         mainHandler.post { signalHomeIfNeeded() }
     }
@@ -152,6 +154,7 @@ class RavenHomeActivity : AppCompatActivity() {
             setPadding(dp(18), 0, dp(18), 0)
             background = rounded(0xC6282730.toInt(), 28, 0x55FFFFFF)
             setOnClickListener { showAppUniverse(true) }
+            setOnLongClickListener { RavenCommandPalette.show(this@RavenHomeActivity); true }
         }
         column.addView(
             search,
@@ -373,22 +376,21 @@ class RavenHomeActivity : AppCompatActivity() {
     }
 
     private fun showRavenMenu() {
-        val items = arrayOf(
-            "ChatOS",
-            "Office Auto",
-            "Cycle Haunt",
-            "Sleep Office",
+        val actions: List<Pair<String, () -> Unit>> = listOf(
+            "ChatOS" to { RavenLocalChatDialog.choose(this); Unit },
+            "Summon member" to { RavenSummoningWheel.show(this); Unit },
+            "Recent hauntings" to { RavenOfficeFeed.show(this); Unit },
+            "Whole-phone senses" to { RavenWholePhonePanel.show(this); Unit },
+            "Command palette" to { RavenCommandPalette.show(this); Unit },
+            "Ghost hotspots (optional)" to { RavenGhostHotspots.toggle(this); Unit },
+            "Tasker / Automation" to { RavenTaskerBridge.showSetup(this); Unit },
+            "Office auto" to { RavenOfficeBarService.auto(this); Unit },
+            "Cycle haunt" to { RavenOfficeBarService.cycleHaunt(this); Unit },
+            "Sleep office" to { RavenOfficeBarService.disable(this); Unit },
         )
         AlertDialog.Builder(this)
             .setTitle("RavenOS")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> RavenLocalChatDialog.choose(this)
-                    1 -> RavenOfficeBarService.auto(this)
-                    2 -> RavenOfficeBarService.cycleHaunt(this)
-                    3 -> RavenOfficeBarService.disable(this)
-                }
-            }
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second.invoke() }
             .show()
     }
 
@@ -433,6 +435,7 @@ class RavenHomeActivity : AppCompatActivity() {
                 },
                 top(4),
             )
+            setOnLongClickListener { RavenPossessedPopup.show(this@RavenHomeActivity, entry); true }
             setOnClickListener {
                 launch(entry)
                 afterLaunch?.invoke()
