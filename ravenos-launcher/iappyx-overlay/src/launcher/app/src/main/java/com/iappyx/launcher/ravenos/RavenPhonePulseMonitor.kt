@@ -1,6 +1,14 @@
 package com.iappyx.launcher.ravenos
 
+import android.content.ComponentName
 import android.content.Context
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.SystemClock
+import com.iappyx.launcher.notify.NotificationBadgeListener
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
@@ -17,6 +25,104 @@ object RavenPhonePulseMonitor {
     private var app: Context? = null
     private var last: Snapshot? = null
     private var running = false
+    private var mediaManager: MediaSessionManager? = null
+    private var mediaListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
+    private val controllerCallbacks = linkedMapOf<MediaSession.Token,Pair<MediaController,MediaController.Callback>>()
+    private val mediaGate = RavenMediaCallbackGate()
+    private var lastMedia = RavenMediaSessionSenseOS.offline()
+    private var nextProbeAt = 0L
+
+    private fun mediaGranted(context: Context): Boolean =
+        running && RavenMediaSessionSenseOS.canUseAmbientReport(context)
+
+    private fun releaseControllers() {
+        controllerCallbacks.values.forEach { (controller,callback) ->
+            try { controller.unregisterCallback(callback) } catch (_: Exception) {}
+        }
+        controllerCallbacks.clear()
+    }
+
+    private fun releaseMedia(clear: Boolean) {
+        val manager = mediaManager
+        val listener = mediaListener
+        mediaManager = null
+        mediaListener = null
+        if (manager != null && listener != null)
+            try { manager.removeOnActiveSessionsChangedListener(listener) } catch (_: Exception) {}
+        releaseControllers()
+        if (clear) {
+            mediaGate.clear()
+            lastMedia = RavenMediaSessionSenseOS.offline()
+            nextProbeAt = 0L
+        }
+    }
+
+    private fun publishMedia(context: Context) {
+        if (!mediaGranted(context)) { releaseMedia(true); return }
+        val current = RavenMediaSessionSenseOS.ambientSnapshot(context)
+        if (!mediaGranted(context)) { releaseMedia(true); return }
+        lastMedia = current
+        if (mediaGate.observe(current.available,current.semanticKey(),current.playing))
+            RavenOfficeBarService.signal(context,"MEDIA_SESSION",RavenMediaSessionSenseOS.signalDetail(current))
+    }
+
+    // The existing heartbeat checks grants and heals missed callbacks, without continuously
+    // reading metadata when the Android listener is healthy. Registration failure uses polling.
+    private fun reconcileMedia(context: Context, force: Boolean = false) {
+        if (!mediaGranted(context)) { releaseMedia(true); return }
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now < nextProbeAt) {
+            if (mediaListener == null) publishMedia(context)
+            return
+        }
+        nextProbeAt = now + 60_000L
+        try {
+            val manager = context.getSystemService(MediaSessionManager::class.java)
+                ?: throw IllegalStateException("No media manager")
+            val component = ComponentName(context,NotificationBadgeListener::class.java)
+            if (mediaListener == null) {
+                lateinit var listener: MediaSessionManager.OnActiveSessionsChangedListener
+                listener = MediaSessionManager.OnActiveSessionsChangedListener {
+                    if (mediaListener === listener && running) reconcileMedia(context,true)
+                }
+                manager.addOnActiveSessionsChangedListener(listener,component,handler)
+                mediaManager = manager
+                mediaListener = listener
+            }
+            val active = manager.getActiveSessions(component)
+            if (active.size > 8) throw IllegalStateException("Media observer capacity")
+            val tokens = active.map { it.sessionToken }.toSet()
+            for (token in controllerCallbacks.keys.toList()) {
+                if (token !in tokens) controllerCallbacks.remove(token)?.let { (controller,callback) ->
+                    controller.unregisterCallback(callback)
+                }
+            }
+            for (controller in active) {
+                val token = controller.sessionToken
+                if (token in controllerCallbacks) continue
+                val callback = object : MediaController.Callback() {
+                    private fun current() = running && controllerCallbacks[token]?.second === this
+                    override fun onMetadataChanged(metadata: MediaMetadata?) {
+                        if (current()) publishMedia(context)
+                    }
+                    override fun onPlaybackStateChanged(state: PlaybackState?) {
+                        if (current()) publishMedia(context)
+                    }
+                    override fun onSessionDestroyed() {
+                        if (current()) reconcileMedia(context,true)
+                    }
+                }
+                controller.registerCallback(callback,handler)
+                controllerCallbacks[token] = controller to callback
+            }
+        } catch (_: Exception) { releaseMedia(false) }
+        publishMedia(context)
+    }
+
+    internal fun mediaBoundaryChanged(context: Context) {
+        if (!mediaGranted(context)) releaseMedia(true)
+        else reconcileMedia(context,true)
+    }
 
     data class Snapshot(
         val music: Boolean,
@@ -33,7 +139,8 @@ object RavenPhonePulseMonitor {
         override fun run() {
             val context = app ?: return
             if (!running) return
-            val now = snapshot(context)
+            reconcileMedia(context)
+            val now = snapshot(context,lastMedia)
             val before = last
             last = now
             if (before != null) emitChanges(context, before, now)
@@ -45,7 +152,10 @@ object RavenPhonePulseMonitor {
     fun start(context: Context) {
         if (running) return
         app = context.applicationContext
-        last = snapshot(context.applicationContext)
+        mediaGate.clear()
+        lastMedia = RavenMediaSessionSenseOS.offline()
+        nextProbeAt = 0L
+        last = snapshot(context.applicationContext,lastMedia)
         running = true
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, 1200L)
@@ -55,12 +165,13 @@ object RavenPhonePulseMonitor {
     fun stop() {
         running = false
         handler.removeCallbacks(tick)
+        releaseMedia(true)
         app = null
         last = null
     }
 
     fun compact(context: Context): String {
-        val s = snapshot(context.applicationContext)
+        val s = snapshot(context.applicationContext,RavenMediaSessionSenseOS.ambientSnapshot(context))
         return buildString {
             append("MUSIC=").append(if (s.music) "ON" else "OFF")
             append(" · MEDIA=").append(s.media).append('%')
@@ -92,14 +203,10 @@ object RavenPhonePulseMonitor {
             RavenOfficeBarService.signal(context, "BATTERY", "${if (crossedLow) "low" else "recovered"}:${new.battery}%")
         }
 
-        val oldSession = old.mediaSession
-        val newSession = new.mediaSession
-        if (newSession.available && oldSession.semanticKey() != newSession.semanticKey()) {
-            RavenOfficeBarService.signal(context, "MEDIA_SESSION", RavenMediaSessionSenseOS.signalDetail(newSession))
-        }
+        // Media events are emitted by the single callback/fallback owner above.
     }
 
-    private fun snapshot(context: Context): Snapshot {
+    private fun snapshot(context: Context, mediaReport: RavenMediaSessionSenseOS.Snapshot): Snapshot {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val batteryIntent = try { context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) } catch (_: Throwable) { null }
         val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -115,7 +222,7 @@ object RavenPhonePulseMonitor {
             ringer = audio.ringerMode,
             battery = battery,
             charging = charging,
-            mediaSession = RavenMediaSessionSenseOS.snapshot(context),
+            mediaSession = mediaReport,
         )
     }
 

@@ -19,12 +19,16 @@ object RavenScreenMonitor {
             override fun onReceive(ctx: Context, intent: Intent?) {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
+                        RavenPhonePulseMonitor.mediaBoundaryChanged(ctx)
                         RavenCommentaryContext.windowObservation.clear()
                         RavenGoblinVisionOverlay.hide()
                         RavenOfficeBarService.signal(ctx, "NIGHT", "screen:off")
                     }
                     Intent.ACTION_SCREEN_ON -> RavenOfficeBarService.signal(ctx, "DEVICE", "screen:on")
-                    Intent.ACTION_USER_PRESENT -> RavenOfficeBarService.signal(ctx, "USER_PRESENT", "user:present")
+                    Intent.ACTION_USER_PRESENT -> {
+                        RavenPhonePulseMonitor.mediaBoundaryChanged(ctx)
+                        RavenOfficeBarService.signal(ctx, "USER_PRESENT", "user:present")
+                    }
                 }
             }
         }

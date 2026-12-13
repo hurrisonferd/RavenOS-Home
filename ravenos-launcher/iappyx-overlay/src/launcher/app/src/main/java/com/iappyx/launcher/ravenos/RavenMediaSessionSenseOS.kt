@@ -74,6 +74,26 @@ object RavenMediaSessionSenseOS {
         } catch (_: Exception) { null }
     }
 
+    /** A fresh, consent-bounded report. Multiple playing sessions are ambiguous. */
+    internal fun ambientSnapshot(context: Context): Snapshot {
+        if (!canUseAmbientReport(context)) return offline()
+        return try {
+            val manager = context.getSystemService(MediaSessionManager::class.java) ?: return offline()
+            val component = ComponentName(context,NotificationBadgeListener::class.java)
+            val active = manager.getActiveSessions(component)
+            val playing = active.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            val chosen = when {
+                playing.size == 1 -> playing.single()
+                playing.size > 1 -> return offline()
+                active.isEmpty() -> return if (canUseAmbientReport(context))
+                    Snapshot(true,"",PlaybackState.STATE_NONE,"","","",0L,0L) else offline()
+                else -> active.singleOrNull() ?: return offline()
+            }
+            val value = fromController(chosen)
+            if (canUseAmbientReport(context)) value else offline()
+        } catch (_: Exception) { offline() }
+    }
+
     fun snapshot(context: Context): Snapshot {
         val manager = context.getSystemService(MediaSessionManager::class.java)
             ?: return offline()
@@ -119,7 +139,7 @@ object RavenMediaSessionSenseOS {
     private fun text(metadata: MediaMetadata?, key: String): String =
         metadata?.getText(key)?.toString()?.trim().orEmpty()
 
-    private fun offline() = Snapshot(false, "", PlaybackState.STATE_NONE, "", "", "", 0L, 0L)
+    internal fun offline() = Snapshot(false, "", PlaybackState.STATE_NONE, "", "", "", 0L, 0L)
 
     private fun clean(raw: String, max: Int): String = raw.replace('|', ' ').replace('\n', ' ').trim().take(max)
 }
