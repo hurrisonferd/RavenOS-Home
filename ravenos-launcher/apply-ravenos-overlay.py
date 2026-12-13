@@ -154,17 +154,18 @@ def main() -> None:
     )
 
     # Keep the preserved Meta Goblin package identity while issuing a real upgrade version.
+    current_gradle = build_gradle.read_text(encoding="utf-8")
     replace_once(
         build_gradle,
-        'versionName "0.9.2"',
-        'versionName "0.8.0"',
-        'versionName "0.9.2"',
+        'versionName "0.9.3"',
+        'versionName "0.9.2"' if 'versionName "0.9.2"' in current_gradle else 'versionName "0.8.0"',
+        'versionName "0.9.3"',
     )
     replace_once(
         build_gradle,
-        'versionCode 11',
-        'versionCode 8',
-        'versionCode 11',
+        'versionCode 12',
+        'versionCode 11' if 'versionCode 11' in current_gradle else 'versionCode 8',
+        'versionCode 12',
     )
 
     manifest = UPSTREAM / "src/launcher/app/src/main/AndroidManifest.xml"
