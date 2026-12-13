@@ -8,9 +8,9 @@ internal object RavenOrbPresentation {
         attached && visible && interactive && unlocked && animationsEnabled && !powerSave && !preview && !thermalPressure
 
     // Ambient presentation budget is distinct from sensing and explicit user actions.
-    const val AMBIENT_GAP_MS = 18_000L
+    const val AMBIENT_GAP_MS = 10_000L
     fun commentDwellMs(lifetimeMs: Long, visibleChars: Int): Long =
-        maxOf(lifetimeMs.coerceIn(8_000L, 14_000L), 8_000L + visibleChars.coerceIn(0, 200) * 30L)
+        maxOf(lifetimeMs.coerceIn(8_000L, 9_500L), 8_000L + visibleChars.coerceIn(0, 200) * 7L)
 
     // The idle Kyu body and the last speaking member are separate identities.
     fun chipOwnerLine(ownerLine: String, orbMounted: Boolean, speaker: String): String =
