@@ -292,7 +292,7 @@ object RavenMetaSceneOS {
     internal data class SceneReport(val id: String, val key: String, val detail: String,
         val source: String, val at: Long, val tags: Set<String>)
 
-    internal data class JoinedBeat(val text: String, val priorId: String)
+    internal data class JoinedBeat(val text: String, val priorId: String, val priorKey: String = "MEDIA_SESSION")
 
     /** Join two historical reports, not a claim about the present OS or audible sound.
      * A newer invalidation is a barrier, never a reason to search farther back. */
@@ -335,6 +335,48 @@ object RavenMetaSceneOS {
             }
             val text = "Player reported “$title” playing, then Android reported $app.$ending"
             return JoinedBeat(text, prior.id).takeIf { text.length <= 196 }
+        }
+        return null
+    }
+
+    /** Connect an admitted local motion sample to a recent Android foreground report.
+     * Historical sequence only: never assert which app was actually captured. */
+    internal fun joinMotion(fact: Fact, owner: String, currentId: String,
+        history: List<SceneReport>): JoinedBeat? {
+        if (fact.kind != Kind.MOTION || fact.count !in 45..100) return null
+        val current = history.lastOrNull() ?: return null
+        if (current.id != currentId || current.key != "SCREEN_VISUAL" || current.source != "ANDROID" ||
+            "BOUNDARY" in current.tags || "VISUAL_CHANGE" !in current.tags ||
+            current.detail.length > 520 || current.detail.any { it.isISOControl() ||
+                Character.getType(it) == Character.FORMAT.toInt() }) return null
+        fun field(row: SceneReport, key: String): String? = row.detail.split('|').map { it.trim() }
+            .filter { ':' in it && it.substringBefore(':').equals(key, true) }.singleOrNull()
+            ?.substringAfter(':')?.trim()
+        if (field(current, "motion")?.toIntOrNull() != fact.count || field(current, "state") != "changed" ||
+            field(current, "raw_persist") != "false" || field(current, "cloud") != "false") return null
+        if (history.any { it.at < 0L || it.at > current.at || it.id.isBlank() } ||
+            history.map { it.id }.distinct().size != history.size ||
+            history.zipWithNext().any { (a,b) -> a.at > b.at }) return null
+        for (prior in history.dropLast(1).asReversed()) {
+            if (current.at - prior.at > 15_000L) break
+            if ("BOUNDARY" in prior.tags || prior.key in setOf("FOREGROUND_UNAVAILABLE", "USER_PRESENT",
+                "DEVICE", "NIGHT", "HOME_ENTER", "WINDOW_CHANGE", "SYSTEM_DECK_OPENED",
+                "SEARCH_OPENED", "APP_UNIVERSE_OPENED", "SCREEN_VISUAL")) return null
+            if (prior.key != "APP_ENTER") continue
+            if (prior.source != "ANDROID" || prior.at >= current.at || prior.detail.length > 520 ||
+                prior.detail.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }) return null
+            val app = friendlyPackages[field(prior, "package")] ?: return null
+            val ending = when (owner) {
+                "KYU" -> " Two signals, one busy clipboard! ♡"
+                "PAIMON" -> " Interesting sequence; not proof of screen content."
+                "ATOM" -> " Dad, two sensor edges!"
+                "NYX" -> " A small montage. No meeting."
+                "YORI" -> " A rather dramatic cut. ✧"
+                "SYLPH" -> " New map marker, then pixel choreography!"
+                else -> return null
+            }
+            val text = "Android reported $app; then Goblin Eye sampled ${fact.count}% motion.$ending"
+            return JoinedBeat(text, prior.id, "APP_ENTER").takeIf { text.length <= 196 }
         }
         return null
     }

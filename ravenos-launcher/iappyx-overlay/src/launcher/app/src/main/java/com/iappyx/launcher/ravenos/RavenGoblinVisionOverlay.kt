@@ -481,7 +481,7 @@ object RavenGoblinVisionOverlay {
                     visibility = if (lastNote.isBlank()) View.GONE else View.VISIBLE
                     text = lastNote
                     textSize = 13.5f
-                    maxLines = 4
+                    maxLines = if (userExpanded) 10 else 4
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(0xFFF8F8FC.toInt())
                 }
@@ -507,7 +507,7 @@ object RavenGoblinVisionOverlay {
                     visibility = if (feed.isBlank()) View.GONE else View.VISIBLE
                     text = feed
                     textSize = 11.5f
-                    maxLines = 12
+                    maxLines = 20
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(0xFFF0F0F6.toInt())
                 }
@@ -690,13 +690,15 @@ object RavenGoblinVisionOverlay {
             portraitIdle = orbOnly
             portraitExpression = expression
             val face = if (owner == "KYU" && expression != null) loadKyuExpression(context, expression) else null
-            val orb = face ?: if (owner == "KYU" && !orbAssetUnavailable) loadKyuOrb(context) else null
-            if (owner == "KYU" && orb == null) orbAssetUnavailable = true
+            val animated = if (owner == "KYU" && face == null && !orbAssetUnavailable) loadKyuOrb(context) else null
+            if (owner == "KYU" && face == null && animated == null) orbAssetUnavailable = true
+            // An intact verified expression atlas can still display Kyu if this device rejects WebP animation.
+            val orb = face ?: animated ?: if (owner == "KYU") loadKyuExpression(context, 0) else null
             if (orb != null) {
                 portraitOwner = owner
                 orbMounted = true
                 view.setImageDrawable(orb)
-                view.contentDescription = "Kyu orb"
+                view.contentDescription = if (orb is android.graphics.drawable.AnimatedImageDrawable) "Kyu orb, animated" else "Kyu orb, still expression"
                 view.visibility = View.VISIBLE
                 if (android.os.Build.VERSION.SDK_INT >= 28 && motionAllowed(context, view)) {
                     (orb as? android.graphics.drawable.AnimatedImageDrawable)?.start()
@@ -758,7 +760,7 @@ object RavenGoblinVisionOverlay {
             }
             val who = presentation?.let { "${it.emojiSoup} ${entry.owner} ${it.kaomoji}" } ?: entry.owner
             val repeat = if (entry.repeats > 1) " ×${entry.repeats}" else ""
-            "$who$repeat\n${line.take(100)}"
+            "$who$repeat\n${line.take(196)}"
         }
         .take(4)
         .joinToString("\n\n")

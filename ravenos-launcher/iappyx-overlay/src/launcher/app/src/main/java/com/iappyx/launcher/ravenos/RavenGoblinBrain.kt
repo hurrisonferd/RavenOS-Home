@@ -36,15 +36,18 @@ object RavenGoblinBrain {
         val allowed = (!attributedOnly || baseScene.text.isNotBlank()) &&
             RavenInterruptibilityOS.allow(context, marker, complex, hauntMode, quiet)
         val joined = if (allowed && attributedOnly && sense.trusted && !quiet &&
-            marker.key in setOf("APP_ENTER", "HOME_ENTER") &&
-            RavenMediaSessionSenseOS.canUseAmbientReport(context)) {
+            ((marker.key in setOf("APP_ENTER", "HOME_ENTER") &&
+                RavenMediaSessionSenseOS.canUseAmbientReport(context)) ||
+                (marker.key == "SCREEN_VISUAL" && RavenScreenWatchService.isActive(context)))) {
             val admitted = RavenMarkerBus.recent(context, 64)
             val fact = RavenMetaSceneOS.observe(marker, complex)
-            if (fact != null && admitted.lastOrNull() == marker)
-                RavenMetaSceneOS.joinReports(fact, member.id, marker.id, admitted.map {
+            if (fact != null && admitted.lastOrNull() == marker) {
+                val reports = admitted.map {
                     RavenMetaSceneOS.SceneReport(it.id, it.key, it.detail, it.source, it.at, it.tags)
-                })
-            else null
+                }
+                if (marker.key == "SCREEN_VISUAL") RavenMetaSceneOS.joinMotion(fact, member.id, marker.id, reports)
+                else RavenMetaSceneOS.joinReports(fact, member.id, marker.id, reports)
+            } else null
         } else null
         val fusedScene = joined?.let { RavenMetaSceneOS.Beat(it.text, "META_ATTRIBUTED_SCENE_JOIN") }
             ?: baseScene
@@ -74,7 +77,7 @@ object RavenGoblinBrain {
         val highlight = RavenHighlightOS.score(marker, complex, episode)
         val now = System.currentTimeMillis()
         val proof = "${sense.route}:${marker.source}:${marker.id}:${marker.key}" +
-            (joined?.let { "|prior:MEDIA_SESSION:${it.priorId}" } ?: "")
+            (joined?.let { "|prior:${it.priorKey}:${it.priorId}" } ?: "")
         val packet = RavenReactionPacket(
             markerId = marker.id,
             owner = member.id,
