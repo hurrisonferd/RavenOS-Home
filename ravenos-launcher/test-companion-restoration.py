@@ -60,6 +60,13 @@ fun main(args:Array<String>) {
    expect(beat(owner,"APP_ENTER","package:com.example.unknown").text.isEmpty(),"unknown app stays silent")
    expect(beat(owner,"SCREEN_VISUAL","motion:12").text.isEmpty(),"low motion stays silent")
    expect(beat(owner,"MEDIA_ACTIVE","").text.isEmpty(),"unattributed media stays silent")
+   for(state in listOf("BUFFERING","CONNECTING")) expect(beat(owner,"MEDIA_SESSION","state:$state|title:Inside The TV").text.isEmpty(),"transient playback stays quiet")
+   for ((key,detail,expected) in scenarios.filter{it.first in setOf("APP_ENTER","MEDIA_SESSION","SCREEN_VISUAL")}) {
+    val first=beat(owner,key,detail).text
+    val second=beat(owner,key,detail,occurrence=2).text
+    expect(second.isNotBlank() && second!=first && expected in second && second.length<=196,"grounded variation $owner $key")
+    expect(beat(owner,key,detail,setOf("BOUNDARY"),occurrence=2).text.isEmpty(),"variant cannot reopen boundary")
+   }
   }
  }
  val detail="package:com.openai.chatgpt"

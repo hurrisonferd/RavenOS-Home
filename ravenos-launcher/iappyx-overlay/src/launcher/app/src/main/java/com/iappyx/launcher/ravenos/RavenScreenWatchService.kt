@@ -277,13 +277,11 @@ class RavenScreenWatchService : Service() {
     private fun analyze(image: Image) {
         if (stopping) return
         val now = SystemClock.elapsedRealtime()
-        val interval = when (RavenHauntModeStore.get(this)) {
-            RavenHauntMode.CALM -> 3000L
-            RavenHauntMode.LIVED_IN -> 2200L
-            RavenHauntMode.HAUNTED -> 1500L
-            RavenHauntMode.FERAL -> 1500L
-            RavenHauntMode.APOCALYPSE -> 1500L
-        }
+        val power = getSystemService(android.os.PowerManager::class.java)
+        val constrained = power == null || power.isPowerSaveMode ||
+            (android.os.Build.VERSION.SDK_INT >= 29 &&
+                power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE)
+        val interval = RavenOrbPresentation.captureIntervalMs(RavenHauntModeStore.get(this).name, constrained)
         if (now - lastAnalyzeAt < interval) return
         lastAnalyzeAt = now
         if (ignoreFrames > 0) {

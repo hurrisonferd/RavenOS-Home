@@ -31,6 +31,11 @@ fun main() {
     expect(RavenOrbPresentation.idleDelayMs("FERAL") == 12_000L)
     expect(RavenOrbPresentation.idleDelayMs("APOCALYPSE") == 8_000L)
     expect(RavenOrbPresentation.idleDelayMs("UNKNOWN") == 20_000L)
+    for ((haunt, normal) in mapOf("CALM" to 3000L, "LIVED_IN" to 2200L, "HAUNTED" to 1500L,
+        "FERAL" to 1500L, "APOCALYPSE" to 1500L)) {
+        expect(RavenOrbPresentation.captureIntervalMs(haunt, false) == normal)
+        expect(RavenOrbPresentation.captureIntervalMs(haunt, true) == 5000L)
+    }
     for (first in listOf(false,true)) for (dialogue in listOf(false,true))
         for (expanded in listOf(false,true)) for (age in listOf(-1L,0L,9999L,10000L,60000L))
             expect(RavenOrbPresentation.admitAmbient(dialogue,first,expanded,age) ==

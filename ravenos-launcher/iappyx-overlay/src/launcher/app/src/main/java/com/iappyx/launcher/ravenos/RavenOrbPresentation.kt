@@ -24,6 +24,16 @@ internal object RavenOrbPresentation {
         return (width * scale).toInt().coerceAtLeast(1) to (height * scale).toInt().coerceAtLeast(1)
     }
 
+    /** Keep ambient capture responsive at normal power; reduce analysis work under pressure. */
+    fun captureIntervalMs(haunt: String, constrained: Boolean): Long {
+        val normal = when (haunt) {
+            "CALM" -> 3_000L
+            "LIVED_IN" -> 2_200L
+            else -> 1_500L
+        }
+        return if (constrained) maxOf(normal, 5_000L) else normal
+    }
+
     fun idleDelayMs(haunt: String): Long = when (haunt) {
         "APOCALYPSE" -> 8_000L
         "FERAL" -> 12_000L

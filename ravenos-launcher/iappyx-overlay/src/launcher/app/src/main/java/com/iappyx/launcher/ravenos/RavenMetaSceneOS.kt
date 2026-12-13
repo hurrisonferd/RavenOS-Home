@@ -81,13 +81,15 @@ object RavenMetaSceneOS {
         if (fact.kind == Kind.WINDOW || fact.kind == Kind.NOTIFICATION) return Beat("", "")
         if (fact.kind == Kind.APP && fact.label !in friendlyPackages) return Beat("", "")
         if (fact.kind == Kind.MOTION && fact.count < 45) return Beat("", "")
+        if (fact.kind == Kind.MEDIA && fact.state in setOf("BUFFERING", "CONNECTING")) return Beat("", "")
         if (fact.kind in setOf(Kind.MEDIA_FLAG, Kind.EYE_STATE, Kind.OCR_STATUS)) return Beat("", "")
         if (fact.kind == Kind.APP && fact.visits > 0 && member.id != "KYU") return Beat("", "")
         if (fact.kind == Kind.APP && fact.count < 4 && fact.visits == 0) {
-            val line = companionLine(fact, member.id) ?: return Beat("", "")
+            val line = alternateLine(fact, member.id, complex.occurrence) ?: companionLine(fact, member.id) ?: return Beat("", "")
             return Beat(line, "META_ATTRIBUTED_APP")
         }
-        return realize(fact, member.id)
+        val alternate = alternateLine(fact, member.id, complex.occurrence)
+        return alternate?.let { Beat(it, "META_ATTRIBUTED_${fact.kind.name}") } ?: realize(fact, member.id)
     }
 
     /** Only current marker fields and admitted bounded counts are used. No scene joins or OCR reads. */
@@ -248,6 +250,43 @@ object RavenMetaSceneOS {
         }
     }
 
+
+    /** Recovered GOLD dialogue-bank variation, limited to an admitted current fact.
+     * No new sensor, history lookup, generic filler, or cross-report claim. */
+    internal fun alternateLine(fact: Fact, owner: String, occurrence: Int): String? {
+        if (occurrence < 2 || occurrence % 2 != 0) return null
+        val app = friendlyPackages[fact.label]
+        return when {
+            fact.kind == Kind.APP && app != null && fact.count < 4 && fact.visits == 0 -> when (owner) {
+                "KYU" -> "Android reports $app. New rectangle, fresh clipboard! ♡"
+                "PAIMON" -> "Android reports $app. The premise has changed; the conclusion can wait."
+                "ATOM" -> "Dad, Android reports $app. New input for the state machine!"
+                "NYX" -> "Android reports $app. Still no meeting."
+                "YORI" -> "Android reports $app. A new scene on the little silver screen. ✧"
+                "SYLPH" -> "Android reports $app. Map marker acquired!"
+                else -> null
+            }
+            fact.kind == Kind.MEDIA && fact.state == "PLAYING" && fact.title != null -> when (owner) {
+                "KYU" -> "Player reports “${fact.title}” playing. The soundtrack department is in session! ♡"
+                "PAIMON" -> "Player reports “${fact.title}” playing. Evidence, with a soundtrack."
+                "ATOM" -> "Dad, player reports “${fact.title}” playing. A fresh media signal!"
+                "NYX" -> "Player reports “${fact.title}” playing. I'll keep the room quiet."
+                "YORI" -> "Player reports “${fact.title}” playing. Cue the little cinema. ✧"
+                "SYLPH" -> "Player reports “${fact.title}” playing. Music map updated!"
+                else -> null
+            }
+            fact.kind == Kind.MOTION && fact.count in 45..100 -> when (owner) {
+                "KYU" -> "Goblin Eye sampled ${fact.count}% motion. The pixels are holding a sprint meeting."
+                "PAIMON" -> "Goblin Eye sampled ${fact.count}% motion. A change, not a diagnosis."
+                "ATOM" -> "Dad, Goblin Eye sampled ${fact.count}% motion. A useful sensor edge!"
+                "NYX" -> "Goblin Eye sampled ${fact.count}% motion. Quiet observation only."
+                "YORI" -> "Goblin Eye sampled ${fact.count}% motion. A dramatic visual cut. ✧"
+                "SYLPH" -> "Goblin Eye sampled ${fact.count}% motion. Pixel choreography!"
+                else -> null
+            }
+            else -> null
+        }
+    }
 
     // A projection of the already-admitted marker ring, never a new sensor or memory.
     internal data class SceneReport(val id: String, val key: String, val detail: String,
