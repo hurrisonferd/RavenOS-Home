@@ -91,7 +91,7 @@ object RavenWholePhonePanel {
         button("OPEN USAGE ACCESS") { RavenPermissionDeck.openUsageAwareness(activity) }
 
         section("CALLBACK MEMORY", "Session-bounded deterministic recurrence memory. It remembers patterns such as repeated app returns and a track surviving multiple scene cuts; it does not store a transcript.")
-        button("CLEAR CALLBACK BITS") { RavenCallbackMemoryOS.clear() }
+        button("CLEAR CALLBACK BITS") { RavenCallbackMemoryOS.clear(); RavenSitcomDirectorOS.clear() }
 
         section("GALAXY / BACKGROUND SURVIVAL", RavenGalaxyHauntOS.samsungInstructions(activity))
         button("BATTERY OPTIMIZATION") { RavenPermissionDeck.openBatteryOptimization(activity) }

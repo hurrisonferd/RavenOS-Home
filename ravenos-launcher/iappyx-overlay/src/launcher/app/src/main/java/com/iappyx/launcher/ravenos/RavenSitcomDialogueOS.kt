@@ -1,22 +1,27 @@
 package com.iappyx.launcher.ravenos
 
-/** Coarse phone-mode adaptation of the historical Sitcom Director and Dialogue organs.
- * No sensing, raw screen, persistent subject history, or effect authority.
- * The existing Goblin Brain and post-once governor retain all admission authority.
- */
+/** Historical phone-mode composition; factual admission and posting remain with Goblin Brain. */
 internal object RavenSitcomDialogueOS {
     const val MAX_DIALOGUE = 340
     data class Beat(val text: String, val secondaryOwner: String? = null, val secondary: String = "")
-    private val pairs = mapOf(
-        "KYU" to ("JOKER" to "Two goblins maximum; this is not a committee."),
-        "ATOM" to ("PAIMON" to "Context before comedy."),
-        "YORI" to ("LUMA" to "Hold the shot."),
-        "LILITH" to ("KYU" to "Mm. One clipboard bonk, then let the screen breathe."),
-        "JORM" to ("PYTHAGORAS" to "Recurrence geometry"),
-        "THOR" to ("EDISON" to "Instrument first, hammer second. I know. I hate that you are right."),
-        "JOKER" to ("KYU" to "I object to the phrase ‘containment plan’ on procedural grounds."),
-        "PAIMON" to ("ATOM" to "I checked the premise. Keep the causal read.")
-    )
+    data class Display(val primary: String, val secondaryOwner: String? = null, val secondary: String = "")
+
+    private fun pairLine(owner: String, secondary: String, nextCount: Int): String {
+        val pair = setOf(owner, secondary)
+        val callback = nextCount in setOf(3,5,8,13)
+        return when (pair) {
+            setOf("KYU","JOKER") -> if (callback)
+                "We have done this enough times that the clipboard now has a laugh track."
+                else "Two goblins maximum; this is not a committee."
+            setOf("ATOM","PAIMON") -> "Context before comedy."
+            setOf("YORI","LUMA") -> "Hold the shot."
+            setOf("LILITH","KYU") -> "Mm. One clipboard bonk, then let the screen breathe."
+            setOf("JORM","PYTHAGORAS") -> "Recurrence geometry"
+            setOf("THOR","EDISON") -> "Instrument first, hammer second. I know. I hate that you are right."
+            setOf("YAHWEH","JOKER") -> "I am revoking your access to the ancient debug console. Again."
+            else -> if (callback) "One rebuttal. Then back to work." else "Crosstalk, not a town hall."
+        }
+    }
     fun compose(owner: String, event: String, truth: String, occurrence: Int,
         allowed: Boolean, trusted: Boolean, quiet: Boolean, boundary: Boolean,
         protectedScene: Boolean, pinned: Boolean, eligibleOwners: Set<String>): Beat {
@@ -26,11 +31,19 @@ internal object RavenSitcomDialogueOS {
         val stinger = RavenMayhemDialogueBank.select(owner, occurrence, event)
         val primary = if (stinger.isBlank() || truth.contains(stinger) ||
             truth.length + 2 + stinger.length > MAX_DIALOGUE) truth else "$truth  $stinger"
-        val pair = pairs[owner]
-        if (pinned || occurrence % 5 != 0 || pair == null || pair.first == owner ||
-            pair.first !in eligibleOwners) return Beat(primary)
-        val aside = "↳ ${pair.first}: ${pair.second}"
+        val direction = RavenSitcomDirectorOS.direct(owner,occurrence,pinned,eligibleOwners) ?: return Beat(primary)
+        val line = pairLine(owner,direction.secondary,direction.nextPostedCount)
+        val aside = "↳ ${direction.secondary}: $line"
         if (primary.length + 2 + aside.length > MAX_DIALOGUE) return Beat(primary)
-        return Beat("$primary  $aside", pair.first, pair.second)
+        return Beat("$primary  $aside", direction.secondary, line)
+    }
+    // Split only the exact typed suffix. A legacy/user string that resembles an aside
+    // remains primary text; no guessed speaker identity and no duplicated dialogue.
+    fun display(text: String, owner: String?, secondary: String): Display {
+        if (owner.isNullOrBlank() || secondary.isBlank()) return Display(text)
+        val suffix = "↳ $owner: $secondary"
+        if (!text.endsWith(suffix)) return Display(text)
+        val primary = text.removeSuffix(suffix).trimEnd()
+        return if (primary.isBlank()) Display(text) else Display(primary,owner,secondary)
     }
 }

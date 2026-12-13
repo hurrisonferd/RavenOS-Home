@@ -54,6 +54,7 @@ object RavenGoblinVisionOverlay {
     private var expressionUnavailable = false
     private var idleMotion: Runnable? = null
     private var noteView: TextView? = null
+    private var secondaryView: TextView? = null
     private var contextView: TextView? = null
     private var askView: Button? = null
     private var stopView: Button? = null
@@ -148,6 +149,7 @@ object RavenGoblinVisionOverlay {
         clearPortrait()
         portraitView = null
         noteView = null
+        secondaryView = null
         contextView = null
         askView = null
         stopView = null
@@ -311,6 +313,8 @@ object RavenGoblinVisionOverlay {
     private var lastMember: RavenOfficeMember? = null
     private var lastOwnerLine: String = ""
     private var lastNote: String = ""
+    private var lastSecondaryOwner: String? = null
+    private var lastSecondaryNote: String = ""
     private var lastSignal: String = ""
     private var lastDetail: String = ""
     private var lastHaunt: RavenHauntMode = RavenHauntMode.HAUNTED
@@ -355,7 +359,10 @@ object RavenGoblinVisionOverlay {
     private fun presentReaction(context: Context, reaction: RavenReactionPacket, hauntMode: RavenHauntMode) {
         val member = RavenOfficeRegistry.member(reaction.owner) ?: return
         val spoken = cleanVisible(reaction.dialogue)
-        remember(context, member, reaction.ownerLine, spoken, reaction.signal, reaction.detail, hauntMode)
+        val display = RavenSitcomDialogueOS.display(spoken,reaction.secondaryOwner,cleanVisible(reaction.secondaryDialogue))
+        remember(context, member, reaction.ownerLine, display.primary, reaction.signal, reaction.detail, hauntMode)
+        lastSecondaryOwner = display.secondaryOwner
+        lastSecondaryNote = display.secondary
         lastMarkerId = reaction.markerId
         lastVisualState = reaction.visualState
         mode = if (spoken.isBlank()) Mode.CHIP else Mode.COMMENT
@@ -398,6 +405,8 @@ object RavenGoblinVisionOverlay {
         lastMember = member
         lastOwnerLine = ownerLine
         lastNote = note
+        lastSecondaryOwner = null
+        lastSecondaryNote = ""
         lastSignal = signal
         lastDetail = detail
         lastHaunt = hauntMode
@@ -480,7 +489,7 @@ object RavenGoblinVisionOverlay {
             Mode.COMMENT -> {
                 statusView?.apply {
                     visibility = View.VISIBLE
-                    text = if (RavenScreenWatchService.isActive(context)) "👁 " + RavenScreenWatchService.status(context) else listOf("👁 META GOBLIN", eventGlyph).filter { it.isNotBlank() }.joinToString("  ")
+                    text = if (RavenScreenWatchService.isActive(context)) "👁 " + RavenScreenWatchService.status(context) else listOf(if (office) "👁 OFFICE" else "👁 META GOBLIN", eventGlyph).filter { it.isNotBlank() }.joinToString("  ")
                     setTextColor(0xFFBFC0CC.toInt())
                 }
                 ownerView?.apply {
@@ -530,6 +539,18 @@ object RavenGoblinVisionOverlay {
 
         val comment = mode == Mode.COMMENT
         val privatePreview = waitingPreview || previewBitmap != null || previewMessage.isNotBlank()
+        val secondary = RavenOfficeRegistry.member(lastSecondaryOwner)?.takeIf { it.routable }
+        secondaryView?.apply {
+            val visibleAside = !privatePreview && (comment || (office && mode == Mode.CHIP)) &&
+                secondary != null && lastSecondaryNote.isNotBlank()
+            visibility = if (visibleAside) View.VISIBLE else View.GONE
+            if (visibleAside && secondary != null) {
+                val presentation = RavenEmployeePresentation.packet(secondary,lastSignal,lastDetail,lastSecondaryNote)
+                text = presentation.ownerLine + "\n" + lastSecondaryNote
+                setTextColor(readableAccent(secondary.accent))
+                maxLines = if (userExpanded || office) 6 else 3
+            } else text = ""
+        }
         val idleOrb = mode == Mode.CHIP
         val bodyOwner = RavenOrbPresentation.bodyOwner(idleOrb, member.id, style)
         renderPortrait(context, bodyOwner, !office && !privatePreview &&
@@ -797,7 +818,7 @@ object RavenGoblinVisionOverlay {
             }
         }
         collapseRunnable = runnable
-        handler.postDelayed(runnable, RavenOrbPresentation.commentDwellMs(reaction.lifetimeMs, lastNote.length))
+        handler.postDelayed(runnable, RavenOrbPresentation.commentDwellMs(reaction.lifetimeMs, reaction.dialogue.length))
     }
 
     fun hide() {
@@ -848,6 +869,13 @@ object RavenGoblinVisionOverlay {
             textSize = 13.5f
             setLineSpacing(dp(context, 1).toFloat(), 1.03f)
             setPadding(0, dp(context, 5), 0, 0)
+        }.also(box::addView)
+        secondaryView = TextView(context).apply {
+            textSize = 12f
+            setLineSpacing(dp(context, 1).toFloat(), 1.03f)
+            setPadding(0, dp(context, 6), 0, 0)
+            ellipsize = TextUtils.TruncateAt.END
+            visibility = View.GONE
         }.also(box::addView)
         contextView = TextView(context).apply {
             textSize = 11.5f

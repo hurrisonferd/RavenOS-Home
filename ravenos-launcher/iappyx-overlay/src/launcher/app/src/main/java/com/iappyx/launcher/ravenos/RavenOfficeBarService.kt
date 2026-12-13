@@ -50,6 +50,7 @@ class RavenOfficeBarService : Service() {
     }
 
     override fun onDestroy() {
+        RavenSitcomDirectorOS.clear()
         RavenMetaSceneOS.clearPostedBit()
         invalidateCommentary()
         commentary.close()

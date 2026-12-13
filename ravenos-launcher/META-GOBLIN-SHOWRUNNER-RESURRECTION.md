@@ -11,3 +11,7 @@ Acceptance: run TestRavenShowrunner and existing scene, screen-bridge, cadence, 
 ## Second slice
 
 Office, Meta Goblin and Orb are selectable views of the same existing overlay. Office holds the most recent comment while idle; it never reruns sensing or manufactures dialogue. Expanded display remains bounded. The private, explicitly requested secure OCR preview now uses a stateless historical topic vocabulary and exact donor punchlines; the derived aside stays inside the preview and is neither sent nor recorded. Ambient OCR, semantic subject persistence, implicit screen-reading and full historical screen memory remain held. Additional donor lines and reverse chemistry pairs are admitted in the phone lane; the full historical donor remains the source of record.
+
+## Third slice
+
+The complete historical Mayhem ownerLines function is recovered verbatim apart from its unused event parameter/name: 36 owner pools, three options per owner. The separate admission table selects only lines whose premises fit current coarse evidence. Fault, multi-witness, recovery, and screen-content-dependent assertions stay inactive unless their actual evidence route exists. Original chemistry table restored; pair counts are session-only, bounded, and settled only after existing post-once acknowledgement. Secondary speakers render independently in their own accent/owner line; flattened history retains the exact attributed suffix. No additional sensing, persistence or effect authority.

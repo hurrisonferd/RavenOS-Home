@@ -195,6 +195,10 @@ object RavenGoblinBrain {
         val member = RavenOfficeRegistry.member(packet.owner)?.takeIf { it.routable } ?: return
         context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_LAST_OWNER, member.id).apply()
+        packet.secondaryOwner?.let { secondary ->
+            if (packet.secondaryDialogue.isNotBlank() && RavenOfficeRegistry.member(secondary)?.routable == true)
+                RavenSitcomDirectorOS.markPosted(packet.markerId,member.id,secondary)
+        }
     }
 
     private fun stableIndex(text: String, size: Int): Int {
