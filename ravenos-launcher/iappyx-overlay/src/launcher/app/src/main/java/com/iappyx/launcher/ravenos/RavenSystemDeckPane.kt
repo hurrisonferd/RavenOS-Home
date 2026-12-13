@@ -30,23 +30,35 @@ class RavenSystemDeckPane(
     init {
         isFillViewport = true
         root.orientation = LinearLayout.VERTICAL
-        root.setPadding(px(22), px(24), px(22), px(40))
+        root.setPadding(px(16), px(20), px(16), px(32))
+        root.setBackgroundColor(RavenSurfaceStyle.ink)
         addView(root, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
-        root.addView(text("RavenOS Studio", 22f, Color.WHITE, true))
-        root.addView(text("native controls first · intelligence optional", 12f, Color.LTGRAY, false), top(3))
-        root.addView(text("Raven Menu makes gestures optional. AI / Widgets / Wallpapers / Transitions / Icons stay in the tabs above.", 12f, 0xFFB8B8C8.toInt(), false), top(12))
+        root.addView(text("RavenOS Studio", 28f, RavenSurfaceStyle.pearl, true))
+        root.addView(text("Your home. Your haunting.", 14f, RavenSurfaceStyle.muted, false), top(3))
+        root.addView(text("Use the tabs above for AI, widgets, wallpaper, transitions and icons.", 12f, RavenSurfaceStyle.muted, false), top(8))
 
-        root.addView(section("HAUNT INTENSITY"), top(28))
+        val hauntCard = card()
+        hauntCard.addView(section("Haunt intensity"), top(0))
         hauntView = text(hauntText(), 13f, 0xFFD5D5DF.toInt(), true)
-        root.addView(hauntView, top(8))
-        root.addView(text("Presentation intensity never grants permissions. CALM/LIVED-IN suppress Follow-Me; HAUNTED and above may project it only if Raven separately enabled overlay access and Follow-Me Office.", 11f, 0xFFAAAABA.toInt(), false), top(4))
+        hauntCard.addView(hauntView, top(8))
+        hauntCard.addView(text("Presentation intensity never grants permissions. CALM/LIVED-IN suppress Follow-Me; HAUNTED and above may project it only if Raven separately enabled overlay access and Follow-Me Office.", 11f, 0xFFAAAABA.toInt(), false), top(4))
         val modes = RavenHauntMode.entries
         hauntSelector = Spinner(activity).apply {
             contentDescription = "Haunt intensity"
-            adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, modes.map { it.label }).apply {
-                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            }
+            popupBackground = RavenSurfaceStyle.surface(activity, RavenSurfaceStyle.ink, 16)
+            adapter = object : ArrayAdapter<String>(activity, android.R.layout.simple_spinner_item, modes.map { it.label }) {
+                override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                    super.getView(position, convertView, parent).apply {
+                        (this as TextView).setTextColor(RavenSurfaceStyle.pearl)
+                        setPadding(px(14), px(10), px(14), px(10))
+                    }
+                override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                    super.getDropDownView(position, convertView, parent).apply {
+                        (this as TextView).setTextColor(RavenSurfaceStyle.pearl)
+                        setPadding(px(16), px(12), px(16), px(12))
+                    }
+            }.apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
             setSelection(RavenHauntModeStore.get(activity).ordinal, false)
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: AdapterView<*>?) = Unit
@@ -56,9 +68,10 @@ class RavenSystemDeckPane(
                 }
             }
         }
-        root.addView(hauntSelector, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, px(52)))
+        hauntCard.addView(hauntSelector, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, px(52)))
 
-        root.addView(section("LOCAL COMMENTARY PILOT"), top(28))
+        val modelCard = card()
+        modelCard.addView(section("Local intelligence"), top(0))
         val localStatus = text("", 12f, 0xFFD5D5DF.toInt(), true)
         fun refreshLocalStatus() {
             localStatus.text = if (RavenCommentaryProvider.current() == null)
@@ -66,32 +79,33 @@ class RavenSystemDeckPane(
             else "CONFIGURED · local runtime health not verified"
         }
         refreshLocalStatus()
-        root.addView(localStatus, top(8))
-        root.addView(text("Optional session-only llama-server on this device (127.0.0.1:9931). Only resident, event type, role, bounded style notes and coarse screen/audio/motion facts are sent. No screenshots, notification bodies or private memory. If unavailable, normal commentary remains. Reopening the app process defaults to OFF.", 11f, 0xFFAAAABA.toInt(), false), top(4))
+        modelCard.addView(localStatus, top(8))
+        modelCard.addView(text("Optional session-only llama-server on this device (127.0.0.1:9931). Only resident, event type, role, bounded style notes and coarse screen/audio/motion facts are sent. No screenshots, notification bodies or private memory. If unavailable, normal commentary remains. Reopening the app process defaults to OFF.", 11f, 0xFFAAAABA.toInt(), false), top(4))
         fun localActionLabel() = if (RavenCommentaryProvider.current() == null) "Enable local model" else "Disable local model"
-        root.addView(button(localActionLabel()) { view ->
+        modelCard.addView(button(localActionLabel()) { view ->
             RavenLocalCommentary.install(if (RavenCommentaryProvider.current() == null) RavenLlamaLocalProvider else null)
             refreshLocalStatus()
             (view as Button).text = localActionLabel()
         }, top(8))
 
-        root.addView(section("MAX AWARENESS · EXPLICIT AND REVOCABLE"), top(28))
-        root.addView(text("RavenOS can become aggressively context-aware without hiding what it can see. Each Android special-access lane is granted separately and can be revoked in Settings.", 13f, 0xFFD5D5DF.toInt(), false), top(8))
-        root.addView(button("INSPECT OMNI AWARENESS") {
+        val awareness = expandable("Awareness and permissions")
+        awareness.addView(section("Explicit and revocable"), top(0))
+        awareness.addView(text("RavenOS can become aggressively context-aware without hiding what it can see. Each Android special-access lane is granted separately and can be revoked in Settings.", 13f, 0xFFD5D5DF.toInt(), false), top(8))
+        awareness.addView(button("INSPECT OMNI AWARENESS") {
             RavenPermissionDeck.showOmniAwareness(activity)
         }, top(10))
-        root.addView(button("FOREGROUND APP AWARENESS") {
+        awareness.addView(button("FOREGROUND APP AWARENESS") {
             RavenPermissionDeck.openForegroundAwareness(activity)
         }, top(10))
-        root.addView(text("Package/window transitions only. The RavenOS service is configured with canRetrieveWindowContent=false; it does not read page text or typed input.", 11f, 0xFFAAAABA.toInt(), false), top(3))
-        root.addView(button("NOTIFICATION SOURCE AWARENESS") {
+        awareness.addView(text("Package/window transitions only. The RavenOS service is configured with canRetrieveWindowContent=false; it does not read page text or typed input.", 11f, 0xFFAAAABA.toInt(), false), top(3))
+        awareness.addView(button("NOTIFICATION SOURCE AWARENESS") {
             RavenPermissionDeck.openNotificationAwareness(activity)
         }, top(8))
-        root.addView(text("Lets RavenOS route from notification source metadata. Office Bar does not consume title/body text in this path.", 11f, 0xFFAAAABA.toInt(), false), top(3))
-        root.addView(button("OVERLAY / FOLLOW-ME ACCESS") {
+        awareness.addView(text("Lets RavenOS route from notification source metadata. Office Bar does not consume title/body text in this path.", 11f, 0xFFAAAABA.toInt(), false), top(3))
+        awareness.addView(button("OVERLAY / FOLLOW-ME ACCESS") {
             RavenPermissionDeck.openOverlayAccess(activity)
         }, top(8))
-        root.addView(button("ENABLE FOLLOW-ME OFFICE") {
+        awareness.addView(button("ENABLE FOLLOW-ME OFFICE") {
             if (RavenFollowMeOverlay.enable(activity)) {
                 RavenOfficeBarService.enable(activity)
                 RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "follow-me-enabled")
@@ -101,14 +115,14 @@ class RavenSystemDeckPane(
                 RavenPermissionDeck.openOverlayAccess(activity)
             }
         }, top(6))
-        root.addView(text("Projects the routed office member as a small draggable overlay across apps. It sees only the already-routed Office state; it does not read the app underneath it.", 11f, 0xFFAAAABA.toInt(), false), top(3))
-        root.addView(button("HIDE FOLLOW-ME OFFICE") {
+        awareness.addView(text("Projects the routed office member as a small draggable overlay across apps. It sees only the already-routed Office state; it does not read the app underneath it.", 11f, 0xFFAAAABA.toInt(), false), top(3))
+        awareness.addView(button("HIDE FOLLOW-ME OFFICE") {
             RavenFollowMeOverlay.disable(activity)
             RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "follow-me-disabled")
             updateReadiness()
             updateIntegrity()
         }, top(6))
-        root.addView(button("APP PERMISSION DETAILS") {
+        awareness.addView(button("APP PERMISSION DETAILS") {
             RavenPermissionDeck.openAppDetails(activity)
         }, top(8))
 
@@ -302,22 +316,37 @@ class RavenSystemDeckPane(
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
+            background = RavenSurfaceStyle.surface(activity)
+            setPadding(px(14), px(14), px(14), px(14))
         }
         root.addView(button("$label ▸") { view ->
             val opening = panel.visibility != View.VISIBLE
             panel.visibility = if (opening) View.VISIBLE else View.GONE
             (view as Button).text = "$label " + if (opening) "▾" else "▸"
         }, top(12))
-        root.addView(panel, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        root.addView(panel, top(6))
         return panel
     }
 
-    private fun section(label: String): TextView = text(label, 15f, 0xFFFF5AAE.toInt(), true)
+    private fun card(): LinearLayout = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        background = RavenSurfaceStyle.surface(activity)
+        setPadding(px(14), px(16), px(14), px(14))
+        root.addView(this, top(14))
+    }
+
+    private fun section(label: String): TextView = text(label, 16f, RavenSurfaceStyle.rose, true)
 
     private fun button(label: String, click: (View) -> Unit): Button = Button(activity).apply {
-        text = label
+        text = if (label == label.uppercase()) label.lowercase().replaceFirstChar { it.uppercase() } else label
         isAllCaps = false
-        setTextColor(Color.WHITE)
+        textSize = 14f
+        gravity = Gravity.CENTER
+        minHeight = px(48)
+        minimumHeight = px(48)
+        setPadding(px(8), px(8), px(8), px(8))
+        setTextColor(RavenSurfaceStyle.pearl)
+        background = RavenSurfaceStyle.touch(activity)
         setOnClickListener(click)
     }
 
