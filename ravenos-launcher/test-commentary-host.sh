@@ -19,4 +19,6 @@ java -jar "$WORK/voice.jar"
 bash "$HERE/tests/test-upgrade-identity.sh"
 kotlinc "$SRC/RavenResidentPortraits.kt" "$HERE/tests/RavenResidentPortraitsTest.kt" -include-runtime -d "$WORK/portraits.jar"
 java -jar "$WORK/portraits.jar" "$HERE/iappyx-overlay/src/launcher/app/src/main/assets/ravenos/faeryware/portraits/portrait-index.tsv" "$@"
+kotlinc "$SRC/RavenOrbPresentation.kt" "$HERE/tests/TestRavenOrbPresentation.kt" -include-runtime -d "$WORK/orb-presentation.jar"
+java -jar "$WORK/orb-presentation.jar"
 printf '%s\n' 'HOST SUITE COMPLETE; native Android, JSON codec, real model and device acceptance NOT TESTED.'

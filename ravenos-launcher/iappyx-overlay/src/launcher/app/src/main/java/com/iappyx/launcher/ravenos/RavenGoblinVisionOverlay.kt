@@ -47,6 +47,7 @@ object RavenGoblinVisionOverlay {
     private var portraitOwner: String? = null
     private var orbMounted = false
     private var orbAssetUnavailable = false
+    private var portraitIdle = false
     private var noteView: TextView? = null
     private var contextView: TextView? = null
     private var askView: Button? = null
@@ -308,7 +309,17 @@ object RavenGoblinVisionOverlay {
     }
 
     fun renderReaction(context: Context, reaction: RavenReactionPacket, hauntMode: RavenHauntMode) {
-        if (reaction.markerId == lastMarkerId || mode == Mode.FEED) return
+        if (!hauntMode.followMe || !RavenFollowMeOverlay.isEnabled(context) || !Settings.canDrawOverlays(context)) {
+            lastHaunt = hauntMode
+            renderCurrent(context)
+            return
+        }
+        if (mode == Mode.FEED) {
+            lastHaunt = hauntMode
+            renderCurrent(context)
+            return
+        }
+        if (reaction.markerId == lastMarkerId) return
         if (waitingPreview || previewBitmap != null || previewMessage.isNotBlank()) return
         val spoken = cleanVisible(reaction.dialogue)
         if (mode == Mode.COMMENT) {
@@ -559,6 +570,7 @@ object RavenGoblinVisionOverlay {
 
     private fun clearPortrait() {
         portraitOwner = null
+        portraitIdle = false
         orbMounted = false
         portraitView?.apply {
             if (android.os.Build.VERSION.SDK_INT >= 28) {
@@ -610,8 +622,10 @@ object RavenGoblinVisionOverlay {
             clearPortrait()
             return
         }
-        if (portraitOwner != owner || (orbOnly && !orbMounted && !orbAssetUnavailable)) {
+        if (portraitOwner != owner || (!orbMounted && portraitIdle != orbOnly)) {
             clearPortrait()
+            portraitOwner = owner
+            portraitIdle = orbOnly
             val orb = if (owner == "KYU" && !orbAssetUnavailable) loadKyuOrb(context) else null
             if (owner == "KYU" && orb == null) orbAssetUnavailable = true
             if (orb != null) {
@@ -696,6 +710,8 @@ object RavenGoblinVisionOverlay {
     }
 
     fun hide() {
+        mode = Mode.CHIP
+        lastMarkerId = ""
         clearPreview()
         collapseRunnable?.let(handler::removeCallbacks)
         collapseRunnable = null
