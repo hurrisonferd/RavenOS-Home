@@ -19,8 +19,8 @@ object RavenMenu {
     private var tabRef: WeakReference<TextView>? = null
 
     fun attach(activity: LauncherActivity) {
-        attachChat(activity)
         val content = activity.findViewById<FrameLayout>(android.R.id.content) ?: return
+        content.findViewWithTag<View>(CHAT_TAG)?.let { content.removeView(it) }
         val existing = content.findViewWithTag<View>(TAG) as? TextView
         if (existing != null) {
             tabRef = WeakReference(existing)
@@ -96,10 +96,7 @@ object RavenMenu {
             "☾  Sleep office",
             "✦  ChatOS · local text pilot",
         )
-        AlertDialog.Builder(activity)
-            .setTitle("RavenOS")
-            .setMessage(RavenGesturePrefs.summary(activity))
-            .setItems(items) { _, which ->
+        RavenSurfaceStyle.menu(activity, "RavenOS", items.toList()) { which ->
                 when (which) {
                     0 -> RavenWholePhonePanel.show(activity)
                     1 -> RavenQuickControls.show(activity)
@@ -114,8 +111,6 @@ object RavenMenu {
                     10 -> RavenLocalChatDialog.choose(activity)
                 }
             }
-            .setNegativeButton("Close", null)
-            .show()
         RavenOfficeBarService.signal(activity, "NAVIGATION", "raven-menu")
     }
 }

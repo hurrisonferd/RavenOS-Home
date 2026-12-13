@@ -152,13 +152,19 @@ class RavenHomeActivity : AppCompatActivity() {
             gravity = Gravity.TOP
         }
         val timeColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        clockView = text("--:--", 39f, Color.WHITE, true)
-        dateView = text("", 15f, 0xFFD8D8E4.toInt(), false)
+        clockView = text("--:--", 52f, RavenSurfaceStyle.pearl, false).apply {
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            includeFontPadding = false
+            setShadowLayer(dp(4).toFloat(), 0f, dp(2).toFloat(), 0xCC16131E.toInt())
+        }
+        dateView = text("", 15f, RavenSurfaceStyle.pearl, false).apply {
+            setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), 0xDD16131E.toInt())
+        }
         timeColumn.addView(clockView)
         timeColumn.addView(dateView)
         top.addView(timeColumn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        column.addView(top)
+        column.addView(top, top(8))
 
         column.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
 
@@ -170,29 +176,31 @@ class RavenHomeActivity : AppCompatActivity() {
         column.addView(favoritesGrid, top(5))
 
         val search = TextView(this).apply {
-            text = "⌕  Search apps and RavenOS"
+            text = "⌕  Search apps"
             textSize = 16f
             gravity = Gravity.CENTER_VERTICAL
             setTextColor(Color.WHITE)
             setPadding(dp(18), 0, dp(18), 0)
-            background = rounded(0xC6282730.toInt(), 28, 0x55FFFFFF)
+            background = RavenSurfaceStyle.touch(this@RavenHomeActivity, 0xD9241F2D.toInt(), 24, 0x66504356)
             setOnClickListener { showAppUniverse(true) }
             setOnLongClickListener { RavenCommandPalette.show(this@RavenHomeActivity); true }
         }
         column.addView(
             search,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply { topMargin = dp(10) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(12) },
         )
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = RavenSurfaceStyle.surface(this@RavenHomeActivity, 0xE616131E.toInt(), 24, 0x66504356)
         }
         nav.addView(navButton("▦\nApps") { showAppUniverse(false) }, weight())
         nav.addView(navButton("♫\nSound") { showSoundDeck() }, weight())
         nav.addView(navButton("✦\nStudio") { openStudio() }, weight())
         nav.addView(navButton("R\nMenu") { showRavenMenu() }, weight())
-        column.addView(nav, top(10))
+        column.addView(nav, top(8))
 
         return root
     }
@@ -266,14 +274,14 @@ class RavenHomeActivity : AppCompatActivity() {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(42), dp(18), dp(18))
-            setBackgroundColor(0xF515141A.toInt())
+            setBackgroundColor(RavenSurfaceStyle.ink)
         }
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         titleRow.addView(
-            text("APP UNIVERSE", 28f, Color.WHITE, true),
+            text("Apps", 26f, RavenSurfaceStyle.pearl, true),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         titleRow.addView(smallButton("×") { dialog.dismiss() })
@@ -286,7 +294,7 @@ class RavenHomeActivity : AppCompatActivity() {
             textSize = 16f
             setSingleLine(true)
             setPadding(dp(16), 0, dp(16), 0)
-            background = rounded(0xFF2A2931.toInt(), 22, 0x55FFFFFF)
+            background = RavenSurfaceStyle.surface(this@RavenHomeActivity, RavenSurfaceStyle.panel, 20)
         }
         shell.addView(
             search,
@@ -391,7 +399,7 @@ class RavenHomeActivity : AppCompatActivity() {
         modes.addView(modeButton("Silent", AudioManager.RINGER_MODE_SILENT), weight(6))
         box.addView(modes, top(8))
         AlertDialog.Builder(this)
-            .setTitle("Raven Sound Deck")
+            .setTitle("Sound")
             .setView(box)
             .setPositiveButton("Done", null)
             .show()
@@ -411,10 +419,9 @@ class RavenHomeActivity : AppCompatActivity() {
             "Cycle haunt" to { RavenOfficeBarService.cycleHaunt(this); Unit },
             "Sleep office" to { RavenOfficeBarService.disable(this); Unit },
         )
-        AlertDialog.Builder(this)
-            .setTitle("RavenOS")
-            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second.invoke() }
-            .show()
+        RavenSurfaceStyle.menu(this, "RavenOS", actions.map { it.first }) { which ->
+            actions[which].second.invoke()
+        }
     }
 
     private fun openStudio() {
@@ -452,9 +459,11 @@ class RavenHomeActivity : AppCompatActivity() {
             }
             addView(icon, LinearLayout.LayoutParams(dp(if (compact) 48 else 54), dp(if (compact) 48 else 54)))
             addView(
-                text(entry.label, if (compact) 10f else 11f, Color.WHITE, false).apply {
+                text(entry.label, 12f, RavenSurfaceStyle.pearl, false).apply {
                     gravity = Gravity.CENTER
                     maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    if (compact) setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), 0xEE16131E.toInt())
                 },
                 top(4),
             )
@@ -471,11 +480,24 @@ class RavenHomeActivity : AppCompatActivity() {
     }
 
     private fun navButton(label: String, click: () -> Unit): Button = Button(this).apply {
-        text = label
+        text = android.text.SpannableString(label).apply {
+            val end = label.indexOf('\n')
+            if (end > 0) {
+                setSpan(android.text.style.RelativeSizeSpan(1.5f), 0, end, 33)
+                setSpan(android.text.style.ForegroundColorSpan(RavenSurfaceStyle.rose), 0, end, 33)
+            }
+        }
+        contentDescription = label.substringAfter('\n')
         isAllCaps = false
-        textSize = 11f
-        setTextColor(Color.WHITE)
-        background = ColorDrawable(Color.TRANSPARENT)
+        textSize = 12f
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = 0
+        minimumHeight = 0
+        setPadding(0, 0, 0, 0)
+        gravity = Gravity.CENTER
+        setTextColor(RavenSurfaceStyle.pearl)
+        background = RavenSurfaceStyle.touch(this@RavenHomeActivity, Color.TRANSPARENT, 18, 0)
         setOnClickListener { click() }
     }
 
@@ -486,7 +508,7 @@ class RavenHomeActivity : AppCompatActivity() {
         minWidth = 0
         minimumWidth = 0
         setTextColor(Color.WHITE)
-        background = rounded(0x662D2A34, 16, 0x44FFFFFF)
+        background = RavenSurfaceStyle.touch(this@RavenHomeActivity)
         setPadding(dp(10), 0, dp(10), 0)
         setOnClickListener { click() }
     }
@@ -523,7 +545,7 @@ class RavenHomeActivity : AppCompatActivity() {
 
     private fun weight(startMargin: Int = 0): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
         0,
-        dp(42),
+        dp(56),
         1f,
     ).apply { marginStart = dp(startMargin) }
 
