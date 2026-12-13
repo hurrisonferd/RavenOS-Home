@@ -14,6 +14,12 @@ python3 "$HERE/apply-ravenos-overlay.py"
 printf 'RavenOS Launcher: apply ergonomics + haunted ecology\n'
 python3 "$HERE/patch-ravenos-ergonomics.py" "$UPSTREAM"
 
+# Private inputs stay in an owner-controlled donor checkout, never in public CI.
+if [[ -n "${RAVENOS_ORB_PACK:-}" ]]; then
+  python3 "$HERE/stage-faeryware-orb.py" "$RAVENOS_ORB_PACK" \
+    --root "$UPSTREAM/src/launcher/app/src/main/assets/ravenos/faeryware"
+fi
+
 printf 'RavenOS Launcher: build Android debug APK\n'
 (
   cd "$UPSTREAM/src/launcher"

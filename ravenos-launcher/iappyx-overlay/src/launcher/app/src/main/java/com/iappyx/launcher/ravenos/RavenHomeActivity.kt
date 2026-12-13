@@ -1,11 +1,9 @@
 package com.iappyx.launcher.ravenos
 
 import android.app.Dialog
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -31,7 +29,6 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -58,21 +55,9 @@ class RavenHomeActivity : AppCompatActivity() {
 
     private lateinit var clockView: TextView
     private lateinit var dateView: TextView
-    private lateinit var residentOwner: TextView
-    private lateinit var residentNote: TextView
-    private lateinit var residentCard: LinearLayout
     private lateinit var favoritesGrid: GridLayout
-    private lateinit var mediaLabel: TextView
-    private lateinit var mediaSeek: SeekBar
 
-    private var lastResidentAt = Long.MIN_VALUE
     private var favoritesFingerprint = ""
-
-    private val officeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            renderResident(force = false)
-        }
-    }
 
     private val clockTick = object : Runnable {
         override fun run() {
@@ -90,19 +75,11 @@ class RavenHomeActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(buildHome())
 
-        RavenMenu.attachChat(this)
         RavenHomeAura.attach(this)
-        ContextCompat.registerReceiver(
-            this,
-            officeReceiver,
-            IntentFilter(RavenOfficeStateStore.ACTION_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
+        RavenGhostHotspots.attach(this)
 
         // First paint is intentionally cheap. Expensive app discovery happens afterward.
         renderClock()
-        renderResident(force = true)
-        refreshAudio()
         requestAppCatalog()
         mainHandler.post { signalHomeIfNeeded() }
     }
@@ -115,9 +92,8 @@ class RavenHomeActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         renderClock()
-        renderResident(force = false)
-        refreshAudio()
         requestAppCatalog()
+        mainHandler.post { RavenHauntRequirements.evaluateAndSignal(this) }
         // Let the HOME frame win the race; Office service work is never on the critical first draw.
         mainHandler.post { signalHomeIfNeeded() }
     }
@@ -129,7 +105,6 @@ class RavenHomeActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(clockTick)
-        try { unregisterReceiver(officeReceiver) } catch (_: Throwable) {}
         super.onDestroy()
     }
 
@@ -160,62 +135,10 @@ class RavenHomeActivity : AppCompatActivity() {
         timeColumn.addView(dateView)
         top.addView(timeColumn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        residentCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            elevation = dp(6).toFloat()
-        }
-        residentOwner = text("♡ RAVENOS", 16f, Color.WHITE, true)
-        residentNote = text("office waking…", 11f, Color.WHITE, false).apply { maxLines = 2 }
-        residentCard.addView(residentOwner)
-        residentCard.addView(residentNote, top(4))
-        top.addView(residentCard, LinearLayout.LayoutParams(dp(220), ViewGroup.LayoutParams.WRAP_CONTENT))
         column.addView(top)
 
         column.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
 
-        val utility = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(10))
-            background = rounded(0x9A15121B.toInt(), 24, 0x55FFFFFF)
-        }
-        val utilityTitle = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        utilityTitle.addView(
-            text("RAVEN DECK", 13f, 0xFFFF64B4.toInt(), true),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
-        utilityTitle.addView(smallButton("Apps") { showAppUniverse(true) })
-        utilityTitle.addView(smallButton("Studio") { openStudio() }, left(6))
-        utility.addView(utilityTitle)
-
-        mediaLabel = text("MEDIA", 12f, Color.WHITE, true)
-        utility.addView(mediaLabel, top(8))
-        mediaSeek = SeekBar(this).apply {
-            max = 100
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    mediaLabel.text = "MEDIA  $progress%"
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                    RavenSystemDeck.setMediaPercent(this@RavenHomeActivity, progress)
-                    RavenOfficeBarService.signal(this@RavenHomeActivity, "SYSTEM_DECK", "media:$progress")
-                }
-            })
-        }
-        utility.addView(mediaSeek)
-
-        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        modes.addView(modeButton("Normal", AudioManager.RINGER_MODE_NORMAL), weight())
-        modes.addView(modeButton("Vibrate", AudioManager.RINGER_MODE_VIBRATE), weight(6))
-        modes.addView(modeButton("Silent", AudioManager.RINGER_MODE_SILENT), weight(6))
-        utility.addView(modes, top(3))
-        column.addView(utility)
-
-        column.addView(text("FAVORITES", 11f, 0xFFD8D8E4.toInt(), true), top(14))
         favoritesGrid = GridLayout(this).apply {
             columnCount = 4
             alignmentMode = GridLayout.ALIGN_BOUNDS
@@ -231,6 +154,7 @@ class RavenHomeActivity : AppCompatActivity() {
             setPadding(dp(18), 0, dp(18), 0)
             background = rounded(0xC6282730.toInt(), 28, 0x55FFFFFF)
             setOnClickListener { showAppUniverse(true) }
+            setOnLongClickListener { RavenCommandPalette.show(this@RavenHomeActivity); true }
         }
         column.addView(
             search,
@@ -265,42 +189,10 @@ class RavenHomeActivity : AppCompatActivity() {
         mainHandler.postDelayed(clockTick, delay)
     }
 
-    private fun renderResident(force: Boolean) {
-        val snapshot = RavenOfficeStateStore.read(this)
-        if (snapshot == null) {
-            if (!force && lastResidentAt == -1L) return
-            lastResidentAt = -1L
-            residentOwner.text = "♡ RAVENOS"
-            residentNote.text = "office waking…"
-            residentCard.background = rounded(0xB3241A2A.toInt(), 22, 0x55FFFFFF)
-            return
-        }
-        if (!force && snapshot.updatedAt == lastResidentAt) return
-        lastResidentAt = snapshot.updatedAt
-        residentOwner.text = "${snapshot.emoji} ${snapshot.owner}"
-        residentNote.text = snapshot.note
-        val color = Color.argb(
-            205,
-            Color.red(snapshot.accent),
-            Color.green(snapshot.accent),
-            Color.blue(snapshot.accent),
-        )
-        residentCard.background = rounded(color, 22, 0x66FFFFFF)
-        val textColor = contrastText(snapshot.accent)
-        residentOwner.setTextColor(textColor)
-        residentNote.setTextColor(textColor)
-    }
-
     private fun signalHomeIfNeeded() {
         val snapshot = RavenOfficeStateStore.read(this)
         if (snapshot?.signal == "HOME" && snapshot.detail == "raven-native-home") return
         RavenOfficeBarService.signal(this, "HOME", "raven-native-home")
-    }
-
-    private fun refreshAudio() {
-        val state = RavenSystemDeck.snapshot(this)
-        if (mediaSeek.progress != state.media.percent) mediaSeek.progress = state.media.percent
-        mediaLabel.text = "MEDIA  ${state.media.percent}%"
     }
 
     private fun requestAppCatalog() {
@@ -469,6 +361,12 @@ class RavenHomeActivity : AppCompatActivity() {
         addSlider("MEDIA", state.media.percent) { RavenSystemDeck.setMediaPercent(this, it) }
         addSlider("RING", state.ring.percent) { RavenSystemDeck.setRingPercent(this, it) }
         addSlider("ALARM", state.alarm.percent) { RavenSystemDeck.setAlarmPercent(this, it) }
+        addSlider("NOTIFICATIONS", state.notification.percent) { RavenSystemDeck.setNotificationPercent(this, it) }
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        modes.addView(modeButton("Normal", AudioManager.RINGER_MODE_NORMAL), weight())
+        modes.addView(modeButton("Vibrate", AudioManager.RINGER_MODE_VIBRATE), weight(6))
+        modes.addView(modeButton("Silent", AudioManager.RINGER_MODE_SILENT), weight(6))
+        box.addView(modes, top(8))
         AlertDialog.Builder(this)
             .setTitle("Raven Sound Deck")
             .setView(box)
@@ -478,26 +376,21 @@ class RavenHomeActivity : AppCompatActivity() {
     }
 
     private fun showRavenMenu() {
-        val items = arrayOf(
-            "Apps",
-            "Sound Deck",
-            "RavenOS Studio",
-            "Office Auto",
-            "Cycle Haunt",
-            "Sleep Office",
+        val actions: List<Pair<String, () -> Unit>> = listOf(
+            "ChatOS" to { RavenLocalChatDialog.choose(this); Unit },
+            "Summon member" to { RavenSummoningWheel.show(this); Unit },
+            "Recent hauntings" to { RavenOfficeFeed.show(this); Unit },
+            "Whole-phone senses" to { RavenWholePhonePanel.show(this); Unit },
+            "Command palette" to { RavenCommandPalette.show(this); Unit },
+            "Ghost hotspots (optional)" to { RavenGhostHotspots.toggle(this); Unit },
+            "Tasker / Automation" to { RavenTaskerBridge.showSetup(this); Unit },
+            "Office auto" to { RavenOfficeBarService.auto(this); Unit },
+            "Cycle haunt" to { RavenOfficeBarService.cycleHaunt(this); Unit },
+            "Sleep office" to { RavenOfficeBarService.disable(this); Unit },
         )
         AlertDialog.Builder(this)
             .setTitle("RavenOS")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> showAppUniverse(false)
-                    1 -> showSoundDeck()
-                    2 -> openStudio()
-                    3 -> RavenOfficeBarService.auto(this)
-                    4 -> RavenOfficeBarService.cycleHaunt(this)
-                    5 -> RavenOfficeBarService.disable(this)
-                }
-            }
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second.invoke() }
             .show()
     }
 
@@ -542,6 +435,7 @@ class RavenHomeActivity : AppCompatActivity() {
                 },
                 top(4),
             )
+            setOnLongClickListener { RavenPossessedPopup.show(this@RavenHomeActivity, entry); true }
             setOnClickListener {
                 launch(entry)
                 afterLaunch?.invoke()
@@ -551,7 +445,6 @@ class RavenHomeActivity : AppCompatActivity() {
 
     private fun modeButton(label: String, mode: Int): Button = smallButton(label) {
         RavenSystemDeck.setRingerMode(this, mode)
-        RavenOfficeBarService.signal(this, "SYSTEM_DECK", "ringer:$label")
     }
 
     private fun navButton(label: String, click: () -> Unit): Button = Button(this).apply {
@@ -612,11 +505,6 @@ class RavenHomeActivity : AppCompatActivity() {
     ).apply { marginStart = dp(startMargin) }
 
     private fun dp(value: Int): Int = (value * density).toInt()
-
-    private fun contrastText(color: Int): Int {
-        val perceived = (Color.red(color) * 299 + Color.green(color) * 587 + Color.blue(color) * 114) / 1000
-        return if (perceived >= 175) Color.BLACK else Color.WHITE
-    }
 
     companion object {
         const val EXTRA_OPEN_STUDIO = "RAVEN_OPEN_STUDIO"

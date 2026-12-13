@@ -2,7 +2,7 @@ name: RavenOS Launcher Canary
 
 on:
   push:
-    branches: [main, ravenos-launcher, meta-goblin-0.9.1-live-screen-bridge, meta-goblin-digital-embodiment-wave1]
+    branches: [main, ravenos-launcher, meta-goblin-0.9.1-live-screen-bridge, meta-goblin-digital-embodiment-wave1, haunted-companion-resurrection-max]
     paths:
       - 'ravenos-launcher/**'
       - 'faeryware/house/**'
@@ -144,7 +144,7 @@ jobs:
           # Goblin Vision / EmojiOS / KaomojiOS projection law
           grep -R 'RavenEmployeePresentation.packet' "$RAVEN/RavenGoblinBrain.kt"
           grep -R 'RavenGoblinVisionOverlay.renderReaction' "$RAVEN/RavenOfficeBarService.kt"
-          grep -R 'RAVENOS ECOLOGY: unified employee presentation' "$RAVEN/RavenHomeActivity.kt"
+          grep -Fq 'RavenEmployeePresentation.packet' "$RAVEN/RavenGoblinBrain.kt"
           grep -R 'GOBLIN VISION' "$RAVEN/RavenGoblinVisionOverlay.kt"
           grep -R 'KaomojiOS' "$RAVEN/RavenEmployeePresentation.kt"
           grep -R 'no-op compatibility seam' "$RAVEN/RavenMorphSurface.kt"
@@ -160,9 +160,9 @@ jobs:
           test -s "$RAVEN/RavenCommandPalette.kt"
           test -s "$RAVEN/RavenTaskerBridge.kt"
           test -s "$RAVEN/RavenTaskerReceiver.kt"
-          grep -R 'RAVENOS ECOLOGY: attach morph + ghost hotspots' "$RAVEN/RavenHomeActivity.kt"
-          grep -R 'RAVENOS ECOLOGY: possessed app popup' "$RAVEN/RavenHomeActivity.kt"
-          grep -R 'RAVENOS ECOLOGY: command keyboard' "$RAVEN/RavenHomeActivity.kt"
+          grep -Fq 'RavenGhostHotspots.attach(this)' "$RAVEN/RavenHomeActivity.kt"
+          grep -Fq 'RavenPossessedPopup.show(' "$RAVEN/RavenHomeActivity.kt"
+          grep -Fq 'RavenCommandPalette.show(' "$RAVEN/RavenHomeActivity.kt"
           grep -R 'RavenHauntRequirements.evaluateAndSignal' "$RAVEN/RavenHomeActivity.kt"
           grep -R 'RavenSummoningWheel.show' "$RAVEN/RavenHomeActivity.kt"
           grep -R 'RavenOfficeFeed.show' "$RAVEN/RavenHomeActivity.kt"
@@ -197,6 +197,16 @@ jobs:
       - name: Verify local screen bridge boundaries
         run: |
           python3 ravenos-launcher/test-live-screen-bridge-source.py
+
+      - name: Companion behavior regressions (JVM)
+        run: |
+          set -euo pipefail
+          command -v kotlinc
+          python3 ravenos-launcher/test-companion-restoration.py
+          python3 ravenos-launcher/test-scene-join.py
+          SRC=ravenos-launcher/iappyx-overlay/src/launcher/app/src/main/java/com/iappyx/launcher/ravenos
+          kotlinc "$SRC/RavenOrbPresentation.kt" ravenos-launcher/tests/TestRavenOrbPresentation.kt -include-runtime -d "$RUNNER_TEMP/orb-policy.jar"
+          java -jar "$RUNNER_TEMP/orb-policy.jar"
 
       - name: Fast Kotlin compile gate
         working-directory: faeryware/house/iappyxOS-Launcher/src/launcher

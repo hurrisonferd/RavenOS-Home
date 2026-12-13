@@ -60,7 +60,7 @@ object RavenMetaSceneOS {
         return dialogue.removeSuffix(KYU_APP_STINGER)
     }
 
-    /** These lanes must not fall back to cross-sensor narrative or legacy stingers. */
+    /** These lanes require an admitted fact; only the bounded report join may enrich them. */
     internal fun handles(key: String): Boolean = key in setOf("APP_ENTER", "WINDOW_CHANGE", "HOME_ENTER",
         "MEDIA_SESSION", "MEDIA_ACTIVE", "MEDIA_IDLE", "SCREEN_VISUAL", "SCREEN_TEXT",
         "NOTIFICATION_POSTED", "NOTIFICATION_REMOVED", "FOREGROUND_UNAVAILABLE", "USER_PRESENT")
@@ -77,7 +77,15 @@ object RavenMetaSceneOS {
         val fact = observe(marker, complex) ?: return Beat("", "")
         // Transient OS chrome is still observed and retained as marker evidence, but does not earn a spoken beat.
         if (fact.kind in setOf(Kind.APP, Kind.WINDOW) && fact.label in transientPackages) return Beat("", "")
-        if (fact.kind == Kind.NOTIFICATION && fact.label == null) return Beat("", "")
+        // A routine observation is evidence, not an obligation to interrupt.
+        if (fact.kind == Kind.WINDOW || fact.kind == Kind.NOTIFICATION) return Beat("", "")
+        if (fact.kind == Kind.APP && fact.label !in friendlyPackages) return Beat("", "")
+        if (fact.kind == Kind.MOTION && fact.count < 45) return Beat("", "")
+        if (fact.kind == Kind.MEDIA_FLAG) return Beat("", "")
+        if (fact.kind == Kind.APP && fact.count < 4 && fact.visits == 0) {
+            val line = companionLine(fact, member.id) ?: return Beat("", "")
+            return Beat(line, "META_ATTRIBUTED_APP")
+        }
         return realize(fact, member.id)
     }
 
@@ -174,7 +182,117 @@ object RavenMetaSceneOS {
             "JOKER" -> " The curtain rises at Home!"
             else -> ""
         } else ""
-        return Beat(base + expression, "META_ATTRIBUTED_${fact.kind.name}")
+        // The admitted fact is the boundary, not the voice. Preserve the exact KYU
+        // app-burst retirement protocol and all unsupported/unknown-owner fallbacks.
+        if (fact.kind == Kind.HOME) return Beat(expression.trim(), "META_ATTRIBUTED_HOME")
+        val natural = companionLine(fact, owner)
+        return Beat(natural ?: (base + expression), "META_ATTRIBUTED_${fact.kind.name}")
+    }
+
+    /** GOLD-style expression from admitted facts only. No extra sensor, inferred task,
+     * audio recognition, live foreground assertion or cross-session memory. */
+    internal fun companionLine(fact: Fact, owner: String): String? {
+        val app = friendlyPackages[fact.label]
+        return when {
+            fact.kind == Kind.APP && app != null && fact.count < 4 && fact.visits == 0 -> when (owner) {
+                "KYU" -> "$app popped up. Clipboard standing by! ♡"
+                "PAIMON" -> "$app. New scene, not necessarily a new task."
+                "ATOM" -> "Dad, $app just took the foreground. I have the app label, not the whole story."
+                "NYX" -> "$app. Another room; no meeting required."
+                "YORI" -> "$app enters the scene. Camera ready. ✧"
+                "SYLPH" -> "$app! Another stop on the map."
+                else -> null
+            }
+            fact.kind == Kind.WINDOW && app != null -> when (owner) {
+                "KYU" -> "Window change in $app reported. Same app label, new paperwork."
+                "PAIMON" -> "$app window-change report. A new window isn't necessarily a new task."
+                "ATOM" -> "Dad, Android reported a window change in $app. A useful state boundary."
+                "NYX" -> "$app window changed, according to Android. No meeting needed."
+                "YORI" -> "$app window-change report. An interior cut. ✧"
+                "SYLPH" -> "$app window-change report. Bonus corridor!"
+                else -> null
+            }
+            fact.kind == Kind.MEDIA && fact.state == "PLAYING" && fact.title != null -> when (owner) {
+                "KYU" -> "The player says “${fact.title}” is playing. Soundtrack paperwork approved! ♡"
+                "PAIMON" -> "Player report: “${fact.title}” is playing. Soundtrack evidence joined the party."
+                "ATOM" -> "Dad, the player reports “${fact.title}” playing. A named media observation!"
+                "NYX" -> "The player says “${fact.title}” is playing. I'll leave the soundtrack alone."
+                "YORI" -> "The player says “${fact.title}” is playing. Soundtrack department, reporting in. ✧"
+                "SYLPH" -> "The player reports “${fact.title}” playing. Soundtrack acquired!"
+                else -> null
+            }
+            fact.kind == Kind.MOTION && fact.count >= 45 -> when (owner) {
+                "KYU" -> "Goblin Eye sampled ${fact.count}% motion. Pixels doing paperwork at speed!"
+                "PAIMON" -> "Goblin Eye sampled ${fact.count}% motion. Pixels did a backflip."
+                "ATOM" -> "Dad, ${fact.count}% sampled motion. A measurable change, not a task diagnosis."
+                "NYX" -> "Goblin Eye sampled ${fact.count}% motion. Quietly haunted."
+                "YORI" -> "Goblin Eye sampled ${fact.count}% motion. Quite the visual cut."
+                "SYLPH" -> "Goblin Eye sampled ${fact.count}% motion. ZOOM.exe!"
+                else -> null
+            }
+            fact.kind == Kind.NOTIFICATION && fact.state == "posted" && app != null -> when (owner) {
+                "KYU" -> "A notification from $app was reported. The tray has opinions."
+                "PAIMON" -> "$app notification report. A signal, not yet a conclusion."
+                "ATOM" -> "Dad, a notification from $app was reported. Another observed edge."
+                "NYX" -> "$app notification report. No committee required."
+                "YORI" -> "$app notification report. A cameo from the notification tray."
+                "SYLPH" -> "$app notification report. A little ping on the map!"
+                else -> null
+            }
+            else -> null
+        }
+    }
+
+
+    // A projection of the already-admitted marker ring, never a new sensor or memory.
+    internal data class SceneReport(val id: String, val key: String, val detail: String,
+        val source: String, val at: Long, val tags: Set<String>)
+
+    internal data class JoinedBeat(val text: String, val priorId: String)
+
+    /** Join two historical reports, not a claim about the present OS or audible sound.
+     * A newer invalidation is a barrier, never a reason to search farther back. */
+    internal fun joinReports(fact: Fact, owner: String, currentId: String,
+        history: List<SceneReport>): JoinedBeat? {
+        if (fact.kind !in setOf(Kind.APP, Kind.HOME) || fact.count >= 4 || fact.visits != 0) return null
+        val app = if (fact.kind == Kind.HOME) "RavenOS Home" else friendlyPackages[fact.label] ?: return null
+        val current = history.lastOrNull() ?: return null
+        if (current.id != currentId || current.id.isBlank() || current.at < 0L ||
+            current.source != "ANDROID" || "BOUNDARY" in current.tags) return null
+        if (current.key != (if (fact.kind == Kind.APP) "APP_ENTER" else "HOME_ENTER")) return null
+        if (fact.kind == Kind.APP && current.detail.split('|').map { it.trim() }
+                .filter { it.substringBefore(':').equals("package", true) && ':' in it }
+                .singleOrNull()?.substringAfter(':')?.trim() != fact.label) return null
+        if (history.any { it.at < 0L || it.at > current.at || it.id.isBlank() } ||
+            history.map { it.id }.distinct().size != history.size ||
+            history.zipWithNext().any { (a,b) -> a.at > b.at }) return null
+        for (prior in history.dropLast(1).asReversed()) {
+            if (current.at - prior.at > 30_000L) break
+            if ("BOUNDARY" in prior.tags || prior.key in setOf("FOREGROUND_UNAVAILABLE", "USER_PRESENT",
+                    "DEVICE", "NIGHT", "MEDIA_IDLE", "MEDIA_ACTIVE")) return null
+            if (prior.key != "MEDIA_SESSION") continue
+            if (prior.at >= current.at || prior.source != "ANDROID" || "MEDIA_STOP" in prior.tags ||
+                prior.detail.length > 520 || prior.detail.any { it.isISOControl() ||
+                    Character.getType(it) == Character.FORMAT.toInt() }) return null
+            fun field(name: String): String? = prior.detail.split('|').map { it.trim() }
+                .filter { ':' in it && it.substringBefore(':').equals(name, true) }.singleOrNull()
+                ?.substringAfter(':')?.trim()?.takeIf { it.isNotBlank() }
+            if (field("state")?.uppercase(java.util.Locale.ROOT) != "PLAYING") return null
+            if (field("package")?.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) != true) return null
+            val title = field("title")?.takeIf { it.length <= 48 } ?: return null
+            val ending = when (owner) {
+                "KYU" -> " Two departments, one clipboard! ♡"
+                "PAIMON" -> " Two reports, one interesting sequence."
+                "ATOM" -> " Dad, two observed edges!"
+                "NYX" -> " A quiet little montage."
+                "YORI" -> " A scene cut with a soundtrack report. ✧"
+                "SYLPH" -> " New destination, soundtrack on the map!"
+                else -> return null
+            }
+            val text = "Player reported “$title” playing, then Android reported $app.$ending"
+            return JoinedBeat(text, prior.id).takeIf { text.length <= 196 }
+        }
+        return null
     }
 
     internal fun namedMediaBeat(detail: String, tags: Set<String>, owner: String): Beat? {

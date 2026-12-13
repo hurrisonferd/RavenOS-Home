@@ -44,6 +44,18 @@ object RavenMediaSessionSenseOS {
         }
     }
 
+    /** Recheck the existing ambient permission and visible-device boundary without reading media. */
+    internal fun canUseAmbientReport(context: Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 27) return false
+        return try {
+            RavenOfficeBarService.isEnabled(context) &&
+                context.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
+                context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == false &&
+                context.getSystemService(android.app.NotificationManager::class.java)
+                    ?.isNotificationListenerAccessGranted(ComponentName(context, NotificationBadgeListener::class.java)) == true
+        } catch (_: Exception) { false }
+    }
+
     fun snapshot(context: Context): Snapshot {
         val manager = context.getSystemService(MediaSessionManager::class.java)
             ?: return offline()
