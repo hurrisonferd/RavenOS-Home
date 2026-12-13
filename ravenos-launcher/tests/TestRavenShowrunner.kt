@@ -68,5 +68,19 @@ fun main() {
     expect(RavenSitcomDialogueOS.display(callback.text,null,callback.secondary).primary == callback.text)
     RavenSitcomDirectorOS.clear()
     expect(RavenSitcomDirectorOS.direct("KYU",5,false,owners)?.nextPostedCount == 1)
+    for (owner in owners) for (event in listOf("APP_ENTER","HOME_ENTER","MEDIA_SESSION","SCREEN_VISUAL")) {
+        val loot = RavenSitcomDialogueOS.lootOptions(owner,event,truth,10)
+        val base = RavenMayhemDialogueBank.options(owner,event,10).distinct()
+        expect(loot.isNotEmpty())
+        expect(loot.size > base.size)
+        expect(loot.size <= 36 && loot.distinct()==loot)
+        expect(loot.all { truth.length + 2 + it.length <= 340 })
+        expect(loot == RavenSitcomDialogueOS.lootOptions(owner,event,truth,10))
+    }
+    expect(RavenSitcomDialogueOS.lootOptions("UNKNOWN","APP_ENTER",truth,10).isEmpty())
+    expect(RavenSitcomDialogueOS.lootOptions("KYU","SCREEN_TEXT",truth,10).isEmpty())
+    expect(RavenSitcomDialogueOS.lootOptions("KYU","APP_ENTER","x".repeat(340),10).isEmpty())
+    expect(RavenDialogueContextOS.topicsForSnapshot("video subtitles") == listOf("Video"))
+    expect(RavenDialogueContextOS.topicsForSnapshot("email message") == listOf("Communication"))
     println("$checks Showrunner checks passed")
 }

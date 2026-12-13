@@ -6,6 +6,41 @@ internal object RavenSitcomDialogueOS {
     data class Beat(val text: String, val secondaryOwner: String? = null, val secondary: String = "")
     data class Display(val primary: String, val secondaryOwner: String? = null, val secondary: String = "")
 
+    // Dialogue Loot adaptation: an admitted owner stinger is the receiver; an optional
+    // fictional, owner-specific scene coda is the second slot. No raw context enters
+    // selection, and the current admission and posting owners remain unchanged.
+    private fun codas(owner: String, event: String): List<String> {
+        val scene = when(event) {
+            "APP_ENTER" -> "scene cut"
+            "HOME_ENTER" -> "homecoming"
+            "MEDIA_SESSION" -> "soundtrack"
+            "SCREEN_VISUAL" -> "pixel choreography"
+            else -> return emptyList()
+        }
+        return when(owner) {
+            "KYU" -> listOf("Clipboard department presents: $scene. ♡", "The $scene has been assigned an imaginary HR form.")
+            "PAIMON" -> listOf("File the $scene under observation, not prophecy.", "A $scene is not a causal proof.")
+            "ATOM" -> listOf("Dad, keep the $scene and the explanation separate.", "One $scene, one evidence boundary.")
+            "YORI" -> listOf("Let the $scene carry the little cinema. ✧", "The $scene gets its own imaginary title card.")
+            "SYLPH" -> listOf("Next imaginary map marker: $scene!", "The $scene can have a little flag.")
+            "NYX" -> listOf("A $scene, then quiet.", "No meeting required for the $scene.")
+            "LUMA" -> listOf("A little room for the $scene.", "Let the $scene breathe.")
+            "QIRA" -> listOf("The $scene grants no extra authority.", "Context for the $scene, not an obligation.")
+            "JOKER" -> listOf("The fictional credits list one $scene.", "The $scene has requested a comedy budget of zero.")
+            "LILITH" -> listOf("Mm. Let the $scene have its moment.", "The $scene can wait for attention.")
+            else -> emptyList()
+        }
+    }
+
+    internal fun lootOptions(owner: String, event: String, truth: String, occurrence: Int): List<String> {
+        if (occurrence <= 0 || truth.isBlank() || event !in setOf("APP_ENTER","HOME_ENTER","MEDIA_SESSION","SCREEN_VISUAL")) return emptyList()
+        val receivers = RavenMayhemDialogueBank.options(owner,event,occurrence).distinct().filter(String::isNotBlank).take(12)
+        val tags = listOf("") + codas(owner,event)
+        return tags.flatMap { tag -> receivers.map { receiver ->
+            listOf(receiver,tag).filter(String::isNotBlank).distinct().joinToString(" ")
+        } }.distinct().filter { !truth.contains(it) && truth.length + 2 + it.length <= MAX_DIALOGUE }
+    }
+
     private fun pairLine(owner: String, secondary: String, nextCount: Int): String {
         val pair = setOf(owner, secondary)
         val callback = nextCount in setOf(3,5,8,13)
@@ -28,7 +63,8 @@ internal object RavenSitcomDialogueOS {
         if (!allowed || truth.isBlank()) return Beat("")
         if (!trusted || quiet || boundary || protectedScene || occurrence <= 0 ||
             event !in setOf("APP_ENTER", "HOME_ENTER", "MEDIA_SESSION", "SCREEN_VISUAL")) return Beat(truth)
-        val stinger = RavenMayhemDialogueBank.select(owner, occurrence, event)
+        val loot = lootOptions(owner,event,truth,occurrence)
+        val stinger = if (loot.isEmpty()) "" else loot[(occurrence - 1) % loot.size]
         val primary = if (stinger.isBlank() || truth.contains(stinger) ||
             truth.length + 2 + stinger.length > MAX_DIALOGUE) truth else "$truth  $stinger"
         val direction = RavenSitcomDirectorOS.direct(owner,occurrence,pinned,eligibleOwners) ?: return Beat(primary)

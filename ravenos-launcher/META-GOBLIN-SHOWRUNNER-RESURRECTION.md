@@ -19,3 +19,7 @@ The complete historical Mayhem ownerLines function is recovered verbatim apart f
 ## Fourth slice — awareness revalidation
 
 Corrected the current native settlement defect: all scene joins were revalidated against media permission, even the independently permitted Eye-motion route. Revalidation now uses the exact latest admitted marker and the appropriate current grant; Eye must still be active, visible and unlocked. Fused scenes can receive safe historical commentary without changing their factual prefix or their exact freshness family. Forty exhaustive permission/freshness combinations are added to the existing join regression. No OCR or capture authority is expanded.
+
+## Dialogue Loot adaptation
+
+The existing Showrunner composer now combines an admitted owner-specific Mayhem receiver with up to two fictional scene codas across app, Home, media and visual-motion routes. The Windows Dialogue Loot slot principle is adapted rather than publishing private Windows text; the new codas are original Android lines. Selection is bounded and deterministic by occurrence, with no raw detail, new sensing, history, effect or timing authority. Explicit secure OCR topic vocabulary also expands and precompiles keyword regexes. Full Windows rarity, gene decay, feedback, narrative and set-bonus behavior remains donor work, not implemented by this slice.
