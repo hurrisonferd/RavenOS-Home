@@ -183,7 +183,9 @@ object RavenGoblinBrain {
         }
         val withoutRepeat = pool.filterNot { it.id == last }.ifEmpty { pool }
         val chosen = if (withoutRepeat.isNotEmpty()) {
-            withoutRepeat[stableIndex("${marker.key}|${marker.detail}|${complex.occurrence}|office", withoutRepeat.size)]
+            val offset = stableIndex("${marker.key}|${marker.detail}|${complex.occurrence}|office", withoutRepeat.size)
+            val id = RavenSitcomDirectorOS.chooseCast(withoutRepeat.map { it.id },offset)
+            withoutRepeat.firstOrNull { it.id==id } ?: withoutRepeat[offset]
         } else {
             RavenOfficeRegistry.route(marker.key, marker.detail)
         }
@@ -200,6 +202,7 @@ object RavenGoblinBrain {
             RavenSitcomDirectorOS.markGenePosted(packet.markerId,member.id,packet.lootEvent,
                 packet.lootReceiver,packet.lootGene)
         if (RavenOfficeRegistry.member(manualOwner)?.routable == true) return
+        RavenSitcomDirectorOS.markCastPosted(packet.markerId,member.id)
         context.getSharedPreferences(CAST_PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_LAST_OWNER, member.id).apply()
         packet.secondaryOwner?.let { secondary ->

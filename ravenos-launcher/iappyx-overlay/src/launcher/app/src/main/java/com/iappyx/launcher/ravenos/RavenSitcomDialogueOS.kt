@@ -33,13 +33,21 @@ internal object RavenSitcomDialogueOS {
         }
     }
 
+    // V15 owner pacing is applied to optional codas only, not factual text.
+    private fun codaBudget(owner: String): Int = when(owner) {
+        "NYX" -> 45
+        "ATOM","QIRA","PAIMON" -> 85
+        "YORI","LUMA" -> 100
+        "KYU","SYLPH","JOKER" -> 125
+        else -> 100
+    }
     internal fun lootOptions(owner: String, event: String, truth: String, occurrence: Int): List<String> =
         lootGenes(owner,event,truth,occurrence).map { it.second }
 
     private fun lootGenes(owner: String, event: String, truth: String, occurrence: Int): List<Pair<String,String>> {
         if (occurrence <= 0 || truth.isBlank() || event !in setOf("APP_ENTER","HOME_ENTER","MEDIA_SESSION","SCREEN_VISUAL")) return emptyList()
         val receivers = RavenMayhemDialogueBank.options(owner,event,occurrence).distinct().filter(String::isNotBlank).take(12)
-        val tags = listOf("") + codas(owner,event)
+        val tags = listOf("") + codas(owner,event).filter { it.length <= codaBudget(owner) }
         return tags.flatMap { tag -> receivers.map { receiver ->
             receiver to listOf(receiver,tag).filter(String::isNotBlank).distinct().joinToString(" ")
         } }.distinctBy { it.second }.filter { !truth.contains(it.second) && truth.length + 2 + it.second.length <= MAX_DIALOGUE }

@@ -29,10 +29,50 @@ internal object RavenSitcomDirectorOS {
     }
     // BitOS + dialogue gene decay: only acknowledged fictional parts, never app names,
     // OCR, raw event detail or new observations. The 24-post window follows the donor.
-    private data class Gene(val owner: String, val event: String, val receiver: String, val text: String)
+    private data class Gene(val owner: String, val event: String, val receiver: String, val text: String,
+        val template: String, val receiverTemplate: String, val trick: String)
     private val genes = ArrayDeque<Gene>()
     private val geneMarkers = LinkedHashSet<String>()
-    private val motifs = LinkedHashMap<Pair<String,String>,Int>()
+    private data class Motif(val count: Int,val lastOrdinal: Long)
+    private val motifs = LinkedHashMap<Pair<String,String>,Motif>()
+    private var geneOrdinal = 0L
+    private val castHistory = ArrayDeque<String>()
+    private val castMarkers = LinkedHashSet<String>()
+    private val digits = Regex("\\d+")
+    private fun template(text: String) = digits.replace(text.lowercase(java.util.Locale.ROOT),"#")
+    // V15 rhetorical fatigue adaptation, applied only to static admitted comedy.
+    private fun trick(text: String): String {
+        val v = text.lowercase(java.util.Locale.ROOT)
+        return when {
+            listOf("consent","boundary","authority","obligation").any(v::contains) -> "BOUNDARY"
+            listOf("clipboard","office","hr form","meeting","paperwork","management").any(v::contains) -> "OFFICE"
+            listOf("evidence","receipt","proof","observation").any(v::contains) -> "EVIDENCE"
+            listOf("state","route","scene","frame","branch").any(v::contains) -> "STATE"
+            listOf("screen","glass","pixel","rectangle").any(v::contains) -> "OBSERVE"
+            else -> "PLAIN"
+        }
+    }
+    private fun trickBudget(owner: String,family: String): Int = when {
+        owner == "KYU" && family == "OFFICE" -> 2
+        owner == "JOKER" && family == "OFFICE" -> 3
+        owner == "NYX" -> 2
+        owner in setOf("ATOM","PAIMON") && family == "EVIDENCE" -> 3
+        owner == "QIRA" && family == "BOUNDARY" -> 3
+        else -> 5
+    }
+    @Synchronized fun chooseCast(pool: List<String>,offset: Int): String? {
+        if (pool.isEmpty()) return null
+        val start = Math.floorMod(offset,pool.size)
+        return pool.indices.minWithOrNull(compareBy<Int> { i ->
+            castHistory.count { it==pool[i] }
+        }.thenBy { (it-start+pool.size)%pool.size })?.let(pool::get)
+    }
+    @Synchronized fun markCastPosted(marker: String,owner: String) {
+        if (marker.isBlank() || owner.isBlank() || !castMarkers.add(marker)) return
+        while (castMarkers.size>96) castMarkers.remove(castMarkers.first())
+        castHistory.addLast(owner)
+        while(castHistory.size>24) castHistory.removeFirst()
+    }
     private val events = setOf("APP_ENTER","HOME_ENTER","MEDIA_SESSION","SCREEN_VISUAL")
     private val milestones = setOf(3,5,8,13,21,34)
 
@@ -44,9 +84,15 @@ internal object RavenSitcomDirectorOS {
         // carry additional weight. Ties retain the deterministic original rotation.
         return options.indices.minWithOrNull(compareBy<Int> { index ->
             val option = options[index]
-            genes.withIndex().sumOf { (age, old) ->
-                if (old.owner != owner) 0 else if (old.text == option.second) 100 + age
-                else if (old.receiver == option.first) 20 + age else 0
+            val t = template(option.second)
+            val receiver = template(option.first)
+            val form = trick(option.second)
+            val fatigue = genes.count { it.owner==owner && it.trick==form }
+            val budget = maxOf(0,fatigue-trickBudget(owner,form)+1)*22
+            budget + genes.withIndex().sumOf { (age, old) ->
+                if (old.owner != owner) 0 else if (old.template == t) 100 + age
+                else if (old.receiverTemplate == receiver) 20 + age
+                else if (old.trick == form) 4 else 0
             }
         }.thenBy { (it - offset + options.size) % options.size })?.let(options::get)
     }
@@ -57,15 +103,20 @@ internal object RavenSitcomDirectorOS {
             receiver.isBlank() || text.length > 340 || !text.startsWith(receiver) ||
             !geneMarkers.add(marker)) return
         while (geneMarkers.size > 96) geneMarkers.remove(geneMarkers.first())
-        genes.addLast(Gene(owner,event,receiver,text))
+        genes.addLast(Gene(owner,event,receiver,text,template(text),template(receiver),trick(text)))
         while (genes.size > 24) genes.removeFirst()
         val k = owner to event
-        motifs[k] = ((motifs.remove(k) ?: 0) + 1).coerceAtMost(1000)
+        val count = motifCount(owner,event)
+        geneOrdinal++
+        motifs.remove(k)
+        motifs[k] = Motif((count+1).coerceAtMost(1000),geneOrdinal)
+        motifs.entries.removeAll { geneOrdinal-it.value.lastOrdinal>=30 }
         while (motifs.size > 64) motifs.remove(motifs.keys.first())
     }
 
-    @Synchronized fun motifCount(owner: String, event: String): Int = motifs[owner to event] ?: 0
-    @Synchronized fun memorySizes(): List<Int> = listOf(genes.size,geneMarkers.size,motifs.size,pairCounts.size,seenMarkers.size)
+    @Synchronized fun motifCount(owner: String, event: String): Int =
+        motifs[owner to event]?.takeIf { geneOrdinal-it.lastOrdinal<30 }?.count ?: 0
+    @Synchronized fun memorySizes(): List<Int> = listOf(genes.size,geneMarkers.size,motifs.size,pairCounts.size,seenMarkers.size,castHistory.size,castMarkers.size)
     fun episodePhase(count: Int): String = when {
         count <= 1 -> "COLD_OPEN"
         count < 3 -> "SETUP"
@@ -107,7 +158,8 @@ internal object RavenSitcomDirectorOS {
     }
     @Synchronized fun clear() {
         pairCounts.clear(); seenMarkers.clear()
-        genes.clear(); geneMarkers.clear(); motifs.clear()
+        genes.clear(); geneMarkers.clear(); motifs.clear(); geneOrdinal=0L
+        castHistory.clear(); castMarkers.clear()
     }
     private fun chemistry(id: String): List<String> = when (id) {
         "KYU" -> listOf("JOKER", "ATOM", "PAIMON", "YAHWEH", "LILITH", "TIM")
