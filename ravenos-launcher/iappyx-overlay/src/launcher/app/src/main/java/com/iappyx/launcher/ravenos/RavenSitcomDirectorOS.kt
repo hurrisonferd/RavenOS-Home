@@ -76,24 +76,59 @@ internal object RavenSitcomDirectorOS {
     private val events = setOf("APP_ENTER","HOME_ENTER","MEDIA_SESSION","SCREEN_VISUAL")
     private val milestones = setOf(3,5,8,13,21,34)
 
+    // Donor gene-decay feedback: bounded session-only fictional keys. Dynamic subjects,
+    // screen text and track titles are never feedback keys.
+    enum class Feedback(val weight: Double, val retireEvents: Int) {
+        LAUGH(1.20,0), KEEP(1.20,0), STALE(0.10,4), ANNOYING(0.02,8), WRONG(0.0,0)
+    }
+    private data class Style(val owner: String,val event: String,val gene: String?)
+    private data class Rating(val choice: Feedback,val at: Long)
+    private data class Target(val marker: String,val style: Style)
+    private val ratings = LinkedHashMap<Style,Rating>()
+    private var lastTarget: Target? = null
+    private var ratedMarker: String? = null
+    @Synchronized fun feedbackAvailable(marker: String): Boolean =
+        marker.isNotBlank() && lastTarget?.marker == marker && ratedMarker != marker
+    @Synchronized fun ratePosted(marker: String,choice: Feedback): Boolean {
+        val target = lastTarget ?: return false
+        if (!feedbackAvailable(marker)) return false
+        ratedMarker = marker
+        ratings.remove(target.style)
+        ratings[target.style] = Rating(choice,geneOrdinal)
+        while(ratings.size>64) ratings.remove(ratings.keys.first())
+        return true
+    }
+    private fun weight(style: Style): Double {
+        val rating = ratings[style] ?: return 1.0
+        if (rating.choice == Feedback.WRONG) return 0.0
+        if (geneOrdinal-rating.at < rating.choice.retireEvents) return 0.0
+        return rating.choice.weight
+    }
+    @Synchronized fun sceneComedyAllowed(owner: String,event: String): Boolean =
+        weight(Style(owner,event,null)) > 0.0
+    @Synchronized fun feedbackSize(): Int = ratings.size
+
     @Synchronized fun chooseGene(owner: String, event: String, occurrence: Int,
         options: List<Pair<String,String>>): Pair<String,String>? {
         if (occurrence <= 0 || event !in events || options.isEmpty()) return null
         val offset = (occurrence - 1) % options.size
         // A posted exact gene costs more than a shared receiver. More recent uses
         // carry additional weight. Ties retain the deterministic original rotation.
-        return options.indices.minWithOrNull(compareBy<Int> { index ->
+        return options.indices.filter { weight(Style(owner,event,template(options[it].second))) > 0.0 }
+            .minWithOrNull(compareBy<Int> { index ->
             val option = options[index]
             val t = template(option.second)
             val receiver = template(option.first)
             val form = trick(option.second)
             val fatigue = genes.count { it.owner==owner && it.trick==form }
             val budget = maxOf(0,fatigue-trickBudget(owner,form)+1)*22
-            budget + genes.withIndex().sumOf { (age, old) ->
+            val fatigueCost = budget + genes.withIndex().sumOf { (age, old) ->
                 if (old.owner != owner) 0 else if (old.template == t) 100 + age
                 else if (old.receiverTemplate == receiver) 20 + age
                 else if (old.trick == form) 4 else 0
             }
+            // Positive feedback breaks comparable choices, never erases recency cost.
+            fatigueCost + (10.0 / weight(Style(owner,event,t))).toInt()
         }.thenBy { (it - offset + options.size) % options.size })?.let(options::get)
     }
 
@@ -106,6 +141,7 @@ internal object RavenSitcomDirectorOS {
         genes.addLast(Gene(owner,event,receiver,text,template(text),template(receiver),trick(text)))
         while (genes.size > 24) genes.removeFirst()
         advanceMotif(owner,event)
+        lastTarget = Target(marker,Style(owner,event,template(text)))
     }
 
     /** Scene voices contain admitted dynamic facts. Only owner/event metadata enters the motif ledger. */
@@ -113,6 +149,7 @@ internal object RavenSitcomDirectorOS {
         if (marker.isBlank() || owner.isBlank() || event !in events || !geneMarkers.add(marker)) return
         while (geneMarkers.size > 96) geneMarkers.remove(geneMarkers.first())
         advanceMotif(owner,event)
+        lastTarget = Target(marker,Style(owner,event,null))
     }
 
     private fun advanceMotif(owner: String,event: String) {
@@ -171,6 +208,7 @@ internal object RavenSitcomDirectorOS {
         pairCounts.clear(); seenMarkers.clear()
         genes.clear(); geneMarkers.clear(); motifs.clear(); geneOrdinal=0L
         castHistory.clear(); castMarkers.clear()
+        ratings.clear(); lastTarget=null; ratedMarker=null
     }
     private fun chemistry(id: String): List<String> = when (id) {
         "KYU" -> listOf("JOKER", "ATOM", "PAIMON", "YAHWEH", "LILITH", "TIM")

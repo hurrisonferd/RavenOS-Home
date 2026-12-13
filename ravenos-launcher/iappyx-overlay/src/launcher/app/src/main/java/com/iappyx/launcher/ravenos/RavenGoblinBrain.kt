@@ -94,6 +94,9 @@ object RavenGoblinBrain {
         val protectedScene = fact == null ||
             (fact.kind == RavenMetaSceneOS.Kind.APP && (fact.count >= 4 || fact.visits > 0)) ||
             (fact.kind == RavenMetaSceneOS.Kind.MEDIA && fact.state != "PLAYING")
+        // Retire only the fictional style after feedback; keep observed facts in the ledger.
+        // A rejected dynamic style can choose silence instead of recycling an unwanted joke.
+        val sceneRetired = voice != null && !RavenSitcomDirectorOS.sceneComedyAllowed(member.id,marker.key)
         // The scene-specific line already carries the joke; don't append an unrelated stock coda.
         val showrunner = if (voice != null) RavenSitcomDialogueOS.composeScene(member.id, marker.key, truth,
             allowed, sense.trusted, quiet, "BOUNDARY" in marker.tags, protectedScene,
@@ -102,7 +105,7 @@ object RavenGoblinBrain {
             allowed, sense.trusted, quiet, "BOUNDARY" in marker.tags, protectedScene,
             RavenOfficeRegistry.member(manualOwner)?.routable == true,
             RavenOfficeRegistry.routableMembers.map { it.id }.toSet())
-        val spoken = if (!allowed) "" else buildString {
+        val spoken = if (!allowed || sceneRetired) "" else buildString {
             append(showrunner.text)
             if (voice == null && character != null && character.text.isNotBlank() && character.text != truth) {
                 if (isNotEmpty()) append("  ")
@@ -110,9 +113,9 @@ object RavenGoblinBrain {
             }
         }.replace(Regex("\\s+"), " ").trim().take(RavenSitcomDialogueOS.MAX_DIALOGUE)
 
-        val authorNote = if (allowed) truth.take(176) else ""
+        val authorNote = if (allowed && !sceneRetired) truth.take(176) else ""
         val presentation = RavenEmployeePresentation.packet(member, signal, detail, spoken)
-        val dialogueFamily = if (!allowed) "SILENCE" else if (voice != null) fusedScene.family else listOf(
+        val dialogueFamily = if (!allowed || sceneRetired) "SILENCE" else if (voice != null) fusedScene.family else listOf(
             fusedScene.family,
             meta?.family.orEmpty(),
             sceneBeat?.family.orEmpty(),
@@ -145,13 +148,13 @@ object RavenGoblinBrain {
             episode = episode.name,
             highlight = highlight.clazz.name,
             highlightScore = highlight.value,
-            interruptible = allowed,
+            interruptible = allowed && !sceneRetired,
             lifetimeMs = if (allowed) visual.lifetimeMs else 1200L,
             proof = proof,
             effectAuthority = "NONE",
             updatedAt = now,
-            secondaryOwner = showrunner.secondaryOwner,
-            secondaryDialogue = showrunner.secondary,
+            secondaryOwner = showrunner.secondaryOwner.takeUnless { sceneRetired },
+            secondaryDialogue = if (sceneRetired) "" else showrunner.secondary,
             lootGene = showrunner.gene,
             lootReceiver = showrunner.receiver,
             lootEvent = if (showrunner.gene.isNotBlank()) marker.key else "",

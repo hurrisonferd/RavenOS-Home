@@ -43,6 +43,22 @@ object RavenOfficeFeed {
                 root.addView(t("CURRENT COMMENT", 11f, true, 0xFFD8D8E4.toInt()))
                 val who = listOf(soup, owner, face).filter { it.isNotBlank() }.joinToString(" ")
                 root.addView(t("$who\n$dialogue", 12f))
+                val marker = latest.optString("markerId")
+                if (RavenSitcomDirectorOS.feedbackAvailable(marker)) {
+                    val rate = android.widget.Button(activity).apply {
+                        text = "Rate this commentary"
+                        setOnClickListener {
+                            val choices = RavenSitcomDirectorOS.Feedback.values()
+                            AlertDialog.Builder(activity).setTitle("Comedy feedback · this session")
+                                .setItems(arrayOf("Laugh","Keep","Stale","Annoying","Wrong")) { _, which ->
+                                    val applied = RavenSitcomDirectorOS.ratePosted(marker,choices[which])
+                                    isEnabled = !applied && RavenSitcomDirectorOS.feedbackAvailable(marker)
+                                    text = if (applied) "Feedback applied to future comedy" else "Comment changed; no feedback applied"
+                                }.setNegativeButton("Cancel",null).show()
+                        }
+                    }
+                    root.addView(rate)
+                }
             }
         }
 

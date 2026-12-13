@@ -98,6 +98,7 @@ internal object RavenSitcomDialogueOS {
         if (!allowed || truth.isBlank()) return Beat("")
         if (!trusted || quiet || boundary || protectedScene ||
             event !in setOf("APP_ENTER","HOME_ENTER","MEDIA_SESSION","SCREEN_VISUAL")) return Beat(truth)
+        if (!RavenSitcomDirectorOS.sceneComedyAllowed(owner,event)) return Beat(truth)
         val n = RavenSitcomDirectorOS.motifCount(owner,event) + 1
         val tag = if (n in setOf(3,8,13,21,34)) when(event) {
             "MEDIA_SESSION" -> when(owner) {
