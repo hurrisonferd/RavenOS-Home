@@ -80,14 +80,14 @@ fun main() {
     // 1,800 synthetic opportunities, two seconds apart, 60 minutes of logical time.
     for(i in 1..1800) {
         val now=i*2000L
-        val event=events[(i / 11)%events.size]
+        val event=if(i<=60) "APP_ENTER" else events[(i / 11)%events.size]
         val domain=when(event){
             "APP_ENTER"->listOf("KYU","ATOM","PAIMON")
             "HOME_ENTER"->listOf("LUMA","NYX","QIRA")
             "MEDIA_SESSION"->listOf("YORI","SYLPH","LUMA")
             else->listOf("JOKER","NYX","PAIMON")
         }
-        val owner=RavenSitcomDirectorOS.chooseCast(if(i%3==0)owners else domain,i)!!
+        val owner=if(i<=60) "KYU" else RavenSitcomDirectorOS.chooseCast(if(i%3==0)owners else domain,i)!!
         val k=owner to event
         val n=(counts[k]?:0)+1
         counts[k]=n
@@ -105,7 +105,8 @@ fun main() {
         if(last!=0L) expect(now-last>=10000L)
         if(result.gene==previousGene) repeated++
         previousGene=result.gene
-        if("imaginary" in result.text.lowercase() && RavenSitcomDirectorOS.callback(owner,event).isNotBlank()) callbacks++
+        val callback=RavenSitcomDirectorOS.callback(owner,event)
+        if(callback.isNotBlank() && result.text.contains(callback)) callbacks++
         RavenSitcomDirectorOS.markGenePosted("m"+i,owner,event,result.receiver,result.gene)
         if(result.secondaryOwner!=null) { RavenSitcomDirectorOS.markPosted("m"+i,owner,result.secondaryOwner); pairs++ }
         RavenSitcomDirectorOS.markCastPosted("m"+i,owner)
@@ -118,8 +119,8 @@ fun main() {
     expect(used.size>=40)
     expect(repeated<posts/10)
     expect(pairs>0)
-    expect(callbacks>=0)
-    println("PASS: $checks checks; synthetic session 1800 opportunities / $posts posted / ${used.size} unique genes / $repeated adjacent repeats / ${speakers.size} speakers / $pairs pairs / $callbacks motif candidates; state ${RavenSitcomDirectorOS.memorySizes()}")
+    expect(callbacks>0)
+    println("PASS: $checks checks; synthetic session 1800 opportunities / $posts posted / ${used.size} unique genes / $repeated adjacent repeats / ${speakers.size} speakers / $pairs pairs / $callbacks rendered motif callbacks; state ${RavenSitcomDirectorOS.memorySizes()}")
     RavenSitcomDirectorOS.clear()
     expect(RavenSitcomDirectorOS.memorySizes().all { it==0 })
 }
