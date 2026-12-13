@@ -374,22 +374,33 @@ class RavenScreenWatchService : Service() {
     private fun snapshotBitmap(image: Image): Bitmap? {
         val plane = image.planes.firstOrNull() ?: return null
         if (plane.pixelStride != 4 || plane.rowStride < image.width * 4) return null
+        var allocated: Bitmap? = null
         return try {
             val buffer = plane.buffer.duplicate()
-            val pixels = IntArray(image.width * image.height)
-            val row = ByteArray(image.width * 4)
-            for (y in 0 until image.height) {
+            val w = image.width
+            val h = image.height
+            if (w <= 0 || h <= 0 || (h - 1L) * plane.rowStride + w * 4L > buffer.limit()) return null
+            // No second full-frame IntArray. Only one ARGB output bitmap and a reusable row.
+            val result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            allocated = result
+            val pixels = IntArray(w)
+            for (y in 0 until h) {
                 val offset = y * plane.rowStride
-                if (offset + row.size > buffer.limit()) return null
-                buffer.position(offset)
-                buffer.get(row)
-                for (x in 0 until image.width) {
-                    val i = x * 4
-                    pixels[y * image.width + x] = android.graphics.Color.argb(255, row[i].toInt() and 255, row[i + 1].toInt() and 255, row[i + 2].toInt() and 255)
+                for (x in 0 until w) {
+                    val i = offset + x * 4
+                    pixels[x] = android.graphics.Color.argb(255, buffer.get(i).toInt() and 255,
+                        buffer.get(i + 1).toInt() and 255, buffer.get(i + 2).toInt() and 255)
                 }
+                result.setPixels(pixels, 0, w, 0, y, w, 1)
             }
-            Bitmap.createBitmap(pixels, image.width, image.height, Bitmap.Config.ARGB_8888)
-        } catch (_: Exception) { null }
+            result
+        } catch (_: Exception) {
+            allocated?.recycle()
+            null
+        } catch (_: OutOfMemoryError) {
+            allocated?.recycle()
+            null
+        }
     }
 
     private fun perceptualHash(samples: IntArray, count: Int, average: Int): Long {

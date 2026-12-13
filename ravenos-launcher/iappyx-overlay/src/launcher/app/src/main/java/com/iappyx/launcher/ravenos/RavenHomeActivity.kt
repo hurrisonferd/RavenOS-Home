@@ -69,7 +69,7 @@ class RavenHomeActivity : AppCompatActivity() {
                 if (!isDestroyed && !isFinishing) {
                     android.widget.Toast.makeText(this,
                         if (result.isSuccess) "Kyu's original orb imported. Enable Follow-Me to see her."
-                        else "Orb pack rejected. Existing artwork unchanged.",
+                        else "Orb import failed verification. No new artwork activated.",
                         android.widget.Toast.LENGTH_LONG).show()
                 }
             }

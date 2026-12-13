@@ -13,20 +13,24 @@ object RavenVisualAssetStore {
     )
     private var importedOrb: Map<String, ByteArray>? = null
 
-    @Synchronized fun importOrb(context: Context, uri: android.net.Uri) {
+    fun importOrb(context: Context, uri: android.net.Uri) {
         require(uri.scheme == "content")
+        // A document provider may block; never hold the renderer's lock while reading it.
         val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use(RavenOrbPack::read)
         val verified = RavenOrbPack.verify(bytes)
-        val file = orbFile(context)
-        val stream = file.startWrite()
-        try {
-            stream.write(bytes)
-            file.finishWrite(stream)
-        } catch (e: Exception) {
-            file.failWrite(stream)
-            throw e
+        synchronized(this) {
+            val file = orbFile(context)
+            val stream = file.startWrite()
+            try {
+                stream.write(bytes)
+                file.finishWrite(stream)
+            } catch (e: Exception) {
+                file.failWrite(stream)
+                throw e
+            }
+            require(file.openRead().use(RavenOrbPack::read).contentEquals(bytes))
+            importedOrb = verified
         }
-        importedOrb = verified
     }
 
     @Synchronized fun openOrb(context: Context, name: String): java.io.InputStream {
