@@ -48,6 +48,10 @@ fun main(args:Array<String>) {
   expect(beat(owner,"APP_ENTER","package:com.openai.chatgpt|package:com.android.chrome").text.isEmpty(),"ambiguous package")
   expect(beat(owner,"MEDIA_SESSION","state:PLAYING|title:secret",setOf("MEDIA_STOP")).text.isEmpty(),"contradictory media")
   expect(beat(owner,"MEDIA_SESSION","state:PAUSED|title:Inside The TV").text.contains("paused"),"paused state preserved")
+  if(!baseline){
+   expect(beat(owner,"MEDIA_SESSION","state:BUFFERING|title:Inside The TV").text.isEmpty(),"buffering stays quiet")
+   expect(beat(owner,"SYSTEM_DECK","refresh").text.isEmpty(),"ordinary Studio activity stays quiet")
+  }
   expect(beat(owner,"MEDIA_SESSION","state:PLAYING|title:bad\\u0001").text.isEmpty(),"control character")
   expect(beat(owner,"SCREEN_VISUAL","motion:101").text.isEmpty(),"motion range")
   expect(beat(owner,"SCREEN_TEXT","state:visible|text:secret").text.isEmpty(),"OCR must not leak")

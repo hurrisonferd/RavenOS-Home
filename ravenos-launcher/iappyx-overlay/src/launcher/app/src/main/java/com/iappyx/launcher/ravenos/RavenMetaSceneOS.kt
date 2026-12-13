@@ -63,7 +63,7 @@ object RavenMetaSceneOS {
     /** These lanes require an admitted fact; only the bounded report join may enrich them. */
     internal fun handles(key: String): Boolean = key in setOf("APP_ENTER", "WINDOW_CHANGE", "HOME_ENTER",
         "MEDIA_SESSION", "MEDIA_ACTIVE", "MEDIA_IDLE", "SCREEN_VISUAL", "SCREEN_TEXT",
-        "NOTIFICATION_POSTED", "NOTIFICATION_REMOVED", "FOREGROUND_UNAVAILABLE", "USER_PRESENT")
+        "NOTIFICATION_POSTED", "NOTIFICATION_REMOVED", "FOREGROUND_UNAVAILABLE", "USER_PRESENT", "SYSTEM_DECK")
 
     fun compose(
         context: Context,
@@ -82,6 +82,7 @@ object RavenMetaSceneOS {
         if (fact.kind == Kind.APP && fact.label !in friendlyPackages) return Beat("", "")
         if (fact.kind == Kind.MOTION && fact.count < 45) return Beat("", "")
         if (fact.kind in setOf(Kind.MEDIA_FLAG, Kind.EYE_STATE, Kind.OCR_STATUS)) return Beat("", "")
+        if (fact.kind == Kind.MEDIA && fact.state == "BUFFERING") return Beat("", "")
         if (fact.kind == Kind.APP && fact.visits > 0 && member.id != "KYU") return Beat("", "")
         if (fact.kind == Kind.APP && fact.count < 4 && fact.visits == 0) {
             val line = companionLine(fact, member.id) ?: return Beat("", "")
@@ -214,12 +215,12 @@ object RavenMetaSceneOS {
                 else -> null
             }
             fact.kind == Kind.MEDIA && fact.state == "PLAYING" && fact.title != null -> when (owner) {
-                "KYU" -> "The player says “${fact.title}” is playing. Soundtrack paperwork approved! ♡"
-                "PAIMON" -> "Player report: “${fact.title}” is playing. Soundtrack evidence joined the party."
-                "ATOM" -> "Dad, the player reports “${fact.title}” playing. A named media observation!"
-                "NYX" -> "The player says “${fact.title}” is playing. I'll leave the soundtrack alone."
-                "YORI" -> "The player says “${fact.title}” is playing. Soundtrack department, reporting in. ✧"
-                "SYLPH" -> "The player reports “${fact.title}” playing. Soundtrack acquired!"
+                "KYU" -> "“${fact.title}” is on the player. Soundtrack department, no paperwork today! ♡"
+                "PAIMON" -> "“${fact.title}” is on the player. A new score for the same scene."
+                "ATOM" -> "Dad, “${fact.title}” is on the player! New track acquired."
+                "NYX" -> "“${fact.title}” is on the player. No meeting. Just music."
+                "YORI" -> "“${fact.title}” is on the player. Cue the montage. ✧"
+                "SYLPH" -> "“${fact.title}” is on the player! Another soundtrack for the road."
                 "LUMA" -> "“${fact.title}” is playing, according to the player. A little soundtrack for our day! ♡"
                 "JOKER" -> "The player cues “${fact.title}”. And now, the soundtrack!"
                 "ERIS" -> "The player cues “${fact.title}”. New track, same universe."

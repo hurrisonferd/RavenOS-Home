@@ -65,11 +65,14 @@ class RavenHomeActivity : AppCompatActivity() {
         Thread {
             val result = runCatching { RavenVisualAssetStore.importOrb(app, uri) }
             mainHandler.post {
-                if (result.isSuccess) RavenGoblinVisionOverlay.reloadOrbAssets(app)
+                val visible = result.isSuccess && RavenGoblinVisionOverlay.reloadOrbAssets(app)
                 if (!isDestroyed && !isFinishing) {
                     android.widget.Toast.makeText(this,
-                        if (result.isSuccess) "Kyu's original orb imported. Enable Follow-Me to see her."
-                        else "Orb import failed verification. No new artwork activated.",
+                        when {
+                            visible -> "Kyu's orb imported and displayed."
+                            result.isSuccess -> "Kyu's orb verified and stored. Display pending: check Follow-Me, haunt mode and close any preview."
+                            else -> "Orb import failed verification. No new artwork activated."
+                        },
                         android.widget.Toast.LENGTH_LONG).show()
                 }
             }

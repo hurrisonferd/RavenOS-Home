@@ -73,7 +73,7 @@ object RavenGoblinVisionOverlay {
     private var waitingPreview = false
     private var expiry: Runnable? = null
 
-    fun reloadOrbAssets(context: Context) {
+    fun reloadOrbAssets(context: Context): Boolean {
         orbAssetUnavailable = false
         expressionUnavailable = false
         expressionAtlas = null
@@ -83,6 +83,7 @@ object RavenGoblinVisionOverlay {
             mode = Mode.CHIP
         }
         if (root != null) renderCurrent(context)
+        return root != null && orbMounted && portraitView?.visibility == View.VISIBLE
     }
 
     fun refreshEye(context: Context) {
@@ -437,7 +438,7 @@ object RavenGoblinVisionOverlay {
             return
         }
 
-        val accent = readableAccent(if (mode == Mode.CHIP) 0xFFEF86BC.toInt() else member.accent)
+        val accent = readableAccent(member.accent)
         box.background = GradientDrawable().apply {
             cornerRadius = dp(context, if (lastHaunt.ordinal >= RavenHauntMode.FERAL.ordinal) 24 else 18).toFloat()
             setColor(Color.argb(if (lastHaunt.ordinal >= RavenHauntMode.FERAL.ordinal) 247 else 238, 14, 14, 20))
@@ -454,9 +455,9 @@ object RavenGoblinVisionOverlay {
                 }
                 ownerView?.apply {
                     visibility = View.VISIBLE
-                    text = "Meta Goblin"
+                    text = lastOwnerLine.ifBlank { member.id }
                     textSize = 12f
-                    maxLines = 1
+                    maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(accent)
                 }
@@ -525,16 +526,9 @@ object RavenGoblinVisionOverlay {
         val compactOrb = idleOrb && orbMounted && !RavenScreenWatchService.isActive(context)
         box.setPadding(dp(context, if (compactOrb) 2 else 12), dp(context, if (compactOrb) 2 else 8),
             dp(context, if (compactOrb) 2 else 12), dp(context, if (compactOrb) 2 else 8))
-        if (idleOrb && orbMounted && !compactOrb) {
-            ownerView?.apply { text = "🩷🎀 KYU · Eye"; setTextColor(0xFFFF80C0.toInt()) }
-        }
-        if (compactOrb) {
-            box.background = null
-            box.elevation = 0f
-            ownerView?.visibility = View.GONE
-        } else {
-            box.elevation = dp(context, 12).toFloat()
-        }
+        // Kyu is the body host; the label and border identify the actual last admitted speaker.
+        // Keep the label even with imported art. Neither the image nor Eye changes speaker identity.
+        box.elevation = if (compactOrb) 0f else dp(context, 12).toFloat()
         askView?.visibility = if (comment && userExpanded && !waitingPreview && previewBitmap == null) View.VISIBLE else View.GONE
         stopView?.visibility = if (comment && userExpanded && RavenScreenWatchService.isActive(context)) View.VISIBLE else View.GONE
         previewView?.apply {
@@ -559,7 +553,7 @@ object RavenGoblinVisionOverlay {
 
         lp?.let { params ->
             val widthDp = when (mode) {
-                Mode.CHIP -> if (compactOrb) 80 else if (orbMounted) 104 else 112
+                Mode.CHIP -> if (orbMounted) 168 else 184
                 Mode.COMMENT -> if (privatePreview) 308 else if (userExpanded) 276 else 228
                 Mode.FEED -> if (lastHaunt == RavenHauntMode.APOCALYPSE) 368 else 346
             }
