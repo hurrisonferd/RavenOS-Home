@@ -66,11 +66,21 @@ class RavenScreenWatchService : Service() {
     private fun unlocked(): Boolean =
         getSystemService(PowerManager::class.java)?.isInteractive == true &&
             getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false
+    private var semanticTopics = false
+    private var topicBusy = false
+    private var topicEpoch = 0L
+    private var lastTopicAt = -30_000L
+    private var lastTopic: String? = null
+    private data class TopicSample(val epoch: Long, val topic: String, val at: Long)
+    private var currentTopic: TopicSample? = null
     private var lastSample: IntArray? = null
     private var scratchSamples = IntArray(256)
     private var stableSamples = 0
     private var lastHash: Long = 0L
     private fun resetVisualSamples() {
+        topicEpoch++
+        currentTopic = null
+        lastTopic = null
         lastSample?.fill(0)
         lastSample = null
         scratchSamples.fill(0)
@@ -143,6 +153,7 @@ class RavenScreenWatchService : Service() {
                     return START_NOT_STICKY
                 }
                 stopping = false
+                semanticTopics = intent.getBooleanExtra(EXTRA_SEMANTIC_TOPICS, false)
                 try { startProjection(code, data) } catch (_: Exception) { stopInternal(explicit = false) }
             }
         }
@@ -371,16 +382,40 @@ class RavenScreenWatchService : Service() {
             val delta = (deltaSum / n.coerceAtLeast(1)).toInt()
             val hashDistance = java.lang.Long.bitCount(hash xor lastHash)
             val meaningful = motion >= 18 || delta >= 20 || hashDistance >= 22
+            if (meaningful) { topicEpoch++; currentTopic = null }
             stableSamples = if (meaningful) 0 else (stableSamples + 1).coerceAtMost(3)
             if (meaningful && now - lastEmitAt >= 3000L) {
                 lastEmitAt = now
                 ignoreFrames = 2
                 updateEyeStatus("Screen changed · local pixels only")
-                RavenOfficeBarService.signal(
-                    this,
-                    "SCREEN_VISUAL",
-                    "state:changed|motion:$motion|delta:$delta|hash_distance:$hashDistance|luma:$avg|rgb:${hex(rgb)}|raw_persist:false|cloud:false",
-                )
+                val detail = "state:changed|motion:$motion|delta:$delta|hash_distance:$hashDistance|luma:$avg|rgb:${hex(rgb)}|raw_persist:false|cloud:false"
+                val requested = semanticTopics && !constrained && !topicBusy &&
+                    now - lastTopicAt >= 15_000L && snapshotCallback == null &&
+                    RavenOfficeBarService.isEnabled(this)
+                val bitmap = if (requested) snapshotBitmap(image) else null
+                if (bitmap != null && !blank(bitmap)) {
+                    topicBusy = true
+                    lastTopicAt = now
+                    val epoch = topicEpoch
+                    RavenGoblinReadOS.readAmbientTopic(bitmap) { code ->
+                        main.post {
+                            topicBusy = false
+                            val fresh = active && !stopping && contentVisible && unlocked() && semanticTopics &&
+                                instance === this@RavenScreenWatchService && epoch == topicEpoch &&
+                                SystemClock.elapsedRealtime() - now in 0L..5_000L
+                            if (!fresh) return@post
+                            val topic = code?.takeIf { it in setOf("GOBLIN","BUILD","MUSIC","DIALOGUE") && it != lastTopic }
+                            if (topic != null) {
+                                lastTopic = topic
+                                currentTopic = TopicSample(epoch, topic, SystemClock.elapsedRealtime())
+                                RavenOfficeBarService.signal(this@RavenScreenWatchService, "SCREEN_VISUAL", "$detail|topic_sample:$epoch")
+                            } else RavenOfficeBarService.signal(this@RavenScreenWatchService, "SCREEN_VISUAL", detail)
+                        }
+                    }
+                } else {
+                    bitmap?.recycle()
+                    RavenOfficeBarService.signal(this, "SCREEN_VISUAL", detail)
+                }
             }
         }
 
@@ -443,7 +478,7 @@ class RavenScreenWatchService : Service() {
             Intent(this, RavenScreenWatchService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val sense = "Local capture · Ask preview only"
+        val sense = if (semanticTopics) "Local capture · optional topic commentary" else "Local capture · Ask preview only"
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("👁 Goblin Eye armed")
@@ -478,6 +513,8 @@ class RavenScreenWatchService : Service() {
         stopping = true
         val wasActive = projection != null || active
         active = false
+        semanticTopics = false
+        currentTopic = null
         currentMotion = null
         eyeStatus = "Eye stopped"
         contentVisible = false
@@ -525,6 +562,18 @@ class RavenScreenWatchService : Service() {
         const val ACTION_STOP = "com.ravenos.launcher.screenwatch.STOP"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
+        const val EXTRA_SEMANTIC_TOPICS = "semantic_topics"
+
+        /** A fixed category in RAM, bound to the current capture generation and short lease. */
+        internal fun eligibleTopic(detail: String): String? {
+            val service = instance ?: return null
+            if (!canReadPreview() || !service.semanticTopics) return null
+            val sample = service.currentTopic ?: return null
+            val epoch = detail.split('|').filter { it.startsWith("topic_sample:") }.singleOrNull()
+                ?.substringAfter(':')?.toLongOrNull() ?: return null
+            return sample.topic.takeIf { epoch == sample.epoch && epoch == service.topicEpoch &&
+                SystemClock.elapsedRealtime() - sample.at in 0L..5_000L }
+        }
 
         fun isActive(context: Context): Boolean = active && instance != null
 

@@ -16,6 +16,12 @@ assert "Other sharing stopped" in activity
 assert "createScreenCaptureIntent()" in activity
 assert "RavenGoblinReadOS.submit" not in service
 assert "RavenOfficeBarService.signal" not in ocr
+assert "semanticTopics = intent.getBooleanExtra(EXTRA_SEMANTIC_TOPICS, false)" in service
+assert "now - lastTopicAt >= 15_000L" in service
+assert "epoch == topicEpoch" in service and "instance === this@RavenScreenWatchService" in service
+assert "RavenDialogueContextOS.ambientTopic(it.text)" in ocr
+assert "topic_sample:$epoch" in service and "currentTopic = null" in service
+assert "semanticTopics = true; requestCapture()" in activity
 assert 'putString("last_text"' not in ocr and "putString(KEY_TEXT" not in ocr
 assert "Mode.CHIP -> Mode.COMMENT" in overlay
 assert "Mode.COMMENT -> Mode.FEED" in overlay and "Mode.FEED -> Mode.CHIP" in overlay

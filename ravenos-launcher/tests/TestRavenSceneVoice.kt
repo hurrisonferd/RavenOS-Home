@@ -23,5 +23,18 @@ fun main() {
         expect(RavenSceneVoice.line(owner,"DEVICE",null,null,null,1)==null)
     }
     expect(RavenSceneVoice.line("UNKNOWN","APP_ENTER","Chrome","Track",null,1)==null)
+    for ((sample, expected) in listOf("Meta Goblin" to null, "Meta Goblin commentary" to "GOBLIN",
+        "RavenOS launcher orb" to "GOBLIN", "compile APK Kotlin" to "BUILD", "playlist album" to "MUSIC",
+        "dialogue personality" to "DIALOGUE", "password Meta Goblin commentary" to null,
+        "credit card playlist album" to null, "songwriting workshop" to null)) {
+        expect(RavenDialogueContextOS.ambientTopic(sample)==expected)
+    }
+    for (topic in listOf("GOBLIN","BUILD","MUSIC","DIALOGUE")) {
+        val lines = (owners+"THOR").mapNotNull { RavenSceneVoice.topicLine(it,topic) }
+        expect(lines.size>=5 && lines.toSet().size==lines.size)
+        expect(lines.all { it.length in 24..196 })
+    }
+    expect(RavenSceneVoice.topicLine("UNKNOWN","BUILD")==null)
+    expect(RavenSceneVoice.topicLine("KYU","private raw text")==null)
     println("PASS: $n rendered scene-voice and negative-control assertions")
 }

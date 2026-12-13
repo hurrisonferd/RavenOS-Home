@@ -4,6 +4,46 @@ package com.iappyx.launcher.ravenos
 internal object RavenSceneVoice {
     private fun choose(seed: Int, a: String, b: String): String = if (seed % 2 == 0) a else b
 
+    // Topic recognition is not a claim about the user's intent, task outcome, or private text.
+    fun topicLine(owner: String, topic: String): String? = when (topic) {
+        "GOBLIN" -> when(owner) {
+            "KYU" -> "GoblinVision vocabulary on the screen! The tiny office is apparently getting a review from inside its own office. ♡"
+            "PAIMON" -> "The visible topic is GoblinVision. A machine commenting on discussion of the machine: delightful recursion."
+            "ATOM" -> "Dad, the Eye picked up GoblinVision terms. The debugging window and its pocket witness are sharing a frame."
+            "JOKER" -> "GoblinVision terms on screen. We've reached the episode where the sitcom reads its own script."
+            "LILITH" -> "A little GoblinVision vocabulary on screen. The kingdom has become its own subject."
+            "NYX" -> "GoblinVision terms. The ghost is reviewing the haunting. No meeting."
+            "SYLPH" -> "GoblinVision words! The map appears to contain a little map of itself."
+            "YORI" -> "GoblinVision on the title card. A film about the camera, perhaps. ✧"
+            else -> null
+        }
+        "BUILD" -> when(owner) {
+            "ATOM" -> "Dad, build vocabulary in the Eye! The compiler gets a cameo, not an invented success receipt."
+            "KYU" -> "The Eye found build terms. Imaginary HR has scheduled the compiler for one cup of coffee. ♡"
+            "THOR" -> "Build vocabulary! The workshop is making an appearance. Keep the actual result separate from the enthusiasm."
+            "JOKER" -> "Build terms on screen. The compiler has entered the cast; applause awaits the actual exit code."
+            "PAIMON" -> "Build vocabulary, not proof of a build. Even our little sitcom has an evidence budget."
+            else -> null
+        }
+        "MUSIC" -> when(owner) {
+            "SYLPH" -> "Music vocabulary on the screen! The little rectangle has put up a dance-floor sign."
+            "YORI" -> "Album or track vocabulary on screen. A potential soundtrack scene, not a listening report. ✧"
+            "KYU" -> "Music terms in the Eye. I propose a dance break for the fictional paperwork department. ♡"
+            "NYX" -> "Music terms. Excellent. Leave the actual playback alone."
+            "JOKER" -> "Music vocabulary! The title-card department is auditioning for a soundtrack."
+            else -> null
+        }
+        "DIALOGUE" -> when(owner) {
+            "KYU" -> "Commentary vocabulary on the screen. THE WRITERS' ROOM IS IN THE WRITERS' ROOM. ♡"
+            "PAIMON" -> "Dialogue terms in a dialogue surface. The joke has become pleasantly self-referential."
+            "JOKER" -> "Dialogue vocabulary! Somewhere an imaginary script editor just demanded a rewrite of this very line."
+            "LILITH" -> "Dialogue terms on screen. Give the characters a reason to speak, then let the stage breathe."
+            "ATOM" -> "Dad, the Eye picked up commentary vocabulary. That's a subject cue, not a successful test result."
+            else -> null
+        }
+        else -> null
+    }
+
     fun line(owner: String, event: String, app: String?, title: String?, motion: Int?, occurrence: Int): String? {
         if (occurrence <= 0) return null
         val track = title?.takeIf { it.isNotBlank() && it.length <= 72 && it.none { c -> c.isISOControl() || c == '|' || Character.getType(c) == Character.FORMAT.toInt() } }

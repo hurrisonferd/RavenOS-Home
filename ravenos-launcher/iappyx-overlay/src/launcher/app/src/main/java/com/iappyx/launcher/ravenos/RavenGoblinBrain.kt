@@ -36,7 +36,12 @@ object RavenGoblinBrain {
         val voiceFact = if (attributedOnly && sense.trusted && !quiet && marker.source == "ANDROID")
             RavenMetaSceneOS.observe(marker, complex) else null
         val voiceApp = RavenMetaSceneOS.voiceApp(voiceFact)
-        val allowed = (!attributedOnly || baseScene.text.isNotBlank() || voiceApp != null) &&
+        val eyeTopic = if (voiceFact?.kind == RavenMetaSceneOS.Kind.MOTION &&
+            marker.key == "SCREEN_VISUAL" && "VISUAL_CHANGE" in marker.tags &&
+            marker.detail.split('|').containsAll(listOf("state:changed","raw_persist:false","cloud:false")))
+            RavenScreenWatchService.eligibleTopic(marker.detail) else null
+        val topicLine = eyeTopic?.let { RavenSceneVoice.topicLine(member.id,it) }
+        val allowed = (!attributedOnly || baseScene.text.isNotBlank() || voiceApp != null || topicLine != null) &&
             RavenInterruptibilityOS.allow(context, marker, complex, hauntMode, quiet)
         val joined = if (allowed && attributedOnly && sense.trusted && !quiet &&
             ((marker.key in setOf("APP_ENTER", "HOME_ENTER") &&
@@ -60,6 +65,7 @@ object RavenGoblinBrain {
             "VISUAL_CHANGE" in marker.tags && marker.detail.split('|').containsAll(listOf("state:changed","raw_persist:false","cloud:false")) &&
             RavenScreenWatchService.canReadPreview()
         val voice = if (!allowed || !sense.trusted || quiet || "BOUNDARY" in marker.tags) null else when {
+            topicLine != null -> topicLine
             liveTitle != null -> RavenSceneVoice.line(member.id, marker.key, voiceApp, liveTitle, null, complex.occurrence)
             joined != null -> null // retain the existing historical-report join and its proof
             voiceApp != null -> RavenSceneVoice.line(member.id, marker.key, voiceApp, null, null, complex.occurrence)
@@ -71,6 +77,7 @@ object RavenGoblinBrain {
         }?.takeIf { it.length <= 196 }
         val liveVoice = voice != null && liveTitle != null
         val fusedScene = if (voice != null) RavenMetaSceneOS.Beat(voice, when {
+            topicLine != null -> "META_ATTRIBUTED_EYE_TOPIC"
             liveVoice -> "META_ATTRIBUTED_LIVE_MEDIA"
             eyeVoice -> "META_ATTRIBUTED_EYE_VOICE"
             else -> if (attributedOnly) "META_ATTRIBUTED_VOICE" else "META_CHARACTER_VOICE"
@@ -186,7 +193,13 @@ object RavenGoblinBrain {
             "ERROR" in marker.tags && complex.occurrence >= 3 -> listOf("KYU", "PAIMON", "ATOM", "THOR", "ERIS")
             "ERROR" in marker.tags -> listOf("PAIMON", "ATOM", "THOR", "LUCIFER", "KYU")
             "RECOVERY" in marker.tags -> listOf("LUMA", "NYX", "AYRE", "LILITH")
-            "VISION" in marker.tags -> listOf("PAIMON", "SYLPH", "NEO", "NYX", "MYSTRA", "JOKER")
+            "VISION" in marker.tags -> when (RavenScreenWatchService.eligibleTopic(marker.detail)) {
+                "GOBLIN" -> listOf("KYU","PAIMON","ATOM","JOKER","LILITH","NYX","YORI","SYLPH")
+                "BUILD" -> listOf("ATOM","THOR","PAIMON","KYU","JOKER")
+                "MUSIC" -> listOf("SYLPH","YORI","KYU","NYX","JOKER")
+                "DIALOGUE" -> listOf("KYU","PAIMON","JOKER","LILITH","ATOM")
+                else -> listOf("PAIMON", "SYLPH", "NEO", "NYX", "MYSTRA", "JOKER")
+            }
             "DISCOVERY" in marker.tags || "APP_SWITCH_BURST" in complex.tags -> listOf("SYLPH", "PAIMON", "NEO", "JOKER", "ERIS")
             "MUSIC" in marker.tags -> listOf("LUMA", "YORI", "SYLPH", "AYRE", "LILITH", "JOKER")
             "COMMUNICATION" in marker.tags -> listOf("QIRA", "KYU", "LILITH", "JARVIS", "JOKER")

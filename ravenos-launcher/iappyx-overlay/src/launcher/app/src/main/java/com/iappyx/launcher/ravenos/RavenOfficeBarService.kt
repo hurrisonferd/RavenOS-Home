@@ -173,6 +173,8 @@ class RavenOfficeBarService : Service() {
                 "META_ATTRIBUTED_LIVE_MEDIA" -> candidate.liveMediaTitle != null &&
                     RavenMarkerBus.recent(this,64).lastOrNull()?.id == candidate.markerId &&
                     RavenMediaSessionSenseOS.ambientPlayingTitle(this) == candidate.liveMediaTitle
+                "META_ATTRIBUTED_EYE_TOPIC" -> RavenMarkerBus.recent(this,64).lastOrNull()?.id == candidate.markerId &&
+                    RavenScreenWatchService.eligibleTopic(candidate.detail) != null
                 "META_ATTRIBUTED_EYE_VOICE" -> RavenMarkerBus.recent(this,64).lastOrNull()?.id == candidate.markerId &&
                     RavenScreenWatchService.canReadPreview()
                 else -> true

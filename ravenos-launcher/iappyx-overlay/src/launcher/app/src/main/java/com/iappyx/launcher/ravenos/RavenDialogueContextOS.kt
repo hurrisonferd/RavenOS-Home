@@ -22,6 +22,26 @@ internal object RavenDialogueContextOS {
     private val compiled = topics.mapValues { (_, words) -> words.map { word ->
         Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(word) + "(?![\\p{L}\\p{N}])")
     } }
+    // Restricted ambient vocabulary, not unrestricted OCR or model interpretation.
+    // A single overlay header ("META GOBLIN") never establishes a subject.
+    private fun matches(text: String, word: String): Boolean =
+        Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(word) + "(?![\\p{L}\\p{N}])").containsMatchIn(text)
+    fun ambientTopic(text: String): String? {
+        val v = text.take(1200).lowercase(java.util.Locale.ROOT)
+        fun any(words: List<String>) = words.any { matches(v,it) }
+        if (any(listOf("password","passcode","verification code","secret key","credit card","bank account","medical record","private key","recovery phrase"))) return null
+        val project = any(listOf("goblinvision","goblin vision","meta goblin","ravenos launcher","ravenos"))
+        val build = any(listOf("apk","kotlin","compile","gradle","build"))
+        val dialogue = any(listOf("dialogue","commentary","showrunner","sitcom"))
+        val music = any(listOf("playlist","album","now playing","track"))
+        if (project && (dialogue || any(listOf("orb","follow me","goblin eye")))) return "GOBLIN"
+        if (build && any(listOf("commit","github","regression","apk","kotlin","gradle")) &&
+            listOf("apk","kotlin","compile","gradle","build","commit","github","regression").count { matches(v,it) } >= 2) return "BUILD"
+        if (music && any(listOf("music","song","playlist","album","track")) &&
+            listOf("music","song","playlist","album","track","now playing").count { matches(v,it) } >= 2) return "MUSIC"
+        if (dialogue && any(listOf("character","personality","jokes","showrunner","sitcom"))) return "DIALOGUE"
+        return null
+    }
     fun topicsForSnapshot(text: String): List<String> {
         val limited = text.take(600).lowercase(java.util.Locale.ROOT)
         return compiled.entries.filter { (_, patterns) -> patterns.any { it.containsMatchIn(limited) } }.map { it.key }.take(2)

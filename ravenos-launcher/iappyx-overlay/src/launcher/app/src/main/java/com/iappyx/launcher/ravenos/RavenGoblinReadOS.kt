@@ -31,6 +31,21 @@ object RavenGoblinReadOS {
     fun latest(context: Context, now: Long = System.currentTimeMillis()): Reading? = null
     fun submit(context: Context, bitmap: Bitmap) { bitmap.recycle() }
 
+    /** Consumes the one selected, consent-bound bitmap. Only a fixed topic code leaves OCR. */
+    internal fun readAmbientTopic(bitmap: Bitmap, callback: (String?) -> Unit) {
+        val recognizer = try { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) } catch (_: Exception) {
+            bitmap.recycle(); callback(null); return
+        }
+        try {
+            recognizer.process(InputImage.fromBitmap(bitmap, 0))
+                .addOnSuccessListener { callback(RavenDialogueContextOS.ambientTopic(it.text)) }
+                .addOnFailureListener { callback(null) }
+                .addOnCompleteListener { bitmap.recycle(); recognizer.close() }
+        } catch (_: Exception) {
+            bitmap.recycle(); recognizer.close(); callback(null)
+        }
+    }
+
     fun readPreview(context: Context, bitmap: Bitmap, callback: (String) -> Unit) {
         if (!isEnabled(context)) { callback(""); return }
         val copy = try { bitmap.copy(Bitmap.Config.ARGB_8888, false) } catch (_: Exception) { null }
