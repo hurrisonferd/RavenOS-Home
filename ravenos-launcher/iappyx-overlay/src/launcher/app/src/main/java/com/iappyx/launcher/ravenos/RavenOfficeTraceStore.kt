@@ -35,7 +35,7 @@ object RavenOfficeTraceStore {
         hauntMode: RavenHauntMode,
     ) {
         val reaction = parseReactionNote(note)
-        val clippedNote = reaction.text.replace(Regex("\\s+"), " ").trim().take(240)
+        val clippedNote = reaction.text.replace(Regex("\\s+"), " ").trim().take(RavenSitcomDialogueOS.MAX_DIALOGUE)
         if (clippedNote.isBlank() || isFiller(clippedNote)) return
 
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

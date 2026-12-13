@@ -481,7 +481,7 @@ object RavenGoblinVisionOverlay {
                     visibility = if (lastNote.isBlank()) View.GONE else View.VISIBLE
                     text = lastNote
                     textSize = 13.5f
-                    maxLines = if (userExpanded) 10 else 4
+                    maxLines = if (userExpanded) 18 else 4
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(0xFFF8F8FC.toInt())
                 }
@@ -770,7 +770,7 @@ object RavenGoblinVisionOverlay {
             }
             val who = presentation?.let { "${it.emojiSoup} ${entry.owner} ${it.kaomoji}" } ?: entry.owner
             val repeat = if (entry.repeats > 1) " ×${entry.repeats}" else ""
-            "$who$repeat\n${line.take(196)}"
+            "$who$repeat\n${line.take(RavenSitcomDialogueOS.MAX_DIALOGUE)}"
         }
         .take(4)
         .joinToString("\n\n")

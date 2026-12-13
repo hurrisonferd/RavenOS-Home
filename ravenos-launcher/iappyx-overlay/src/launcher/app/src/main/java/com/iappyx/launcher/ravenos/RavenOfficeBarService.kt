@@ -164,7 +164,8 @@ class RavenOfficeBarService : Service() {
                 (RavenMediaSessionSenseOS.canUseAmbientReport(this) &&
                     RavenMarkerBus.recent(this, 64).lastOrNull()?.id == candidate.markerId)
             val eligible = if (joinedStillEligible && RavenInterruptibilityOS.canPostAmbient(quietGeneration)) candidate else
-                candidate.copy(dialogue = "", authorNote = "", dialogueFamily = "SILENCE", interruptible = false)
+                candidate.copy(dialogue = "", authorNote = "", dialogueFamily = "SILENCE", interruptible = false,
+                    secondaryOwner = null, secondaryDialogue = "")
             val filtered = RavenMetaSceneOS.filterRetiredPost(eligible.owner, eligible.dialogueFamily,
                 eligible.detail, eligible.dialogue)
             val packet = if (filtered == eligible.dialogue) eligible else

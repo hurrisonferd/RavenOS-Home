@@ -55,7 +55,7 @@ object RavenOfficeStateStore {
             lane = member.lane,
             signal = signal,
             detail = detail.take(240),
-            note = note.take(300),
+            note = note.take(RavenSitcomDialogueOS.MAX_DIALOGUE),
             haunt = hauntMode.name,
             manual = manual,
             quiet = quiet,

@@ -31,6 +31,8 @@ data class RavenReactionPacket(
     val proof: String,
     val effectAuthority: String = "NONE",
     val updatedAt: Long,
+    val secondaryOwner: String? = null,
+    val secondaryDialogue: String = "",
 ) {
     val ownerLine: String get() = "$emojiSoup $owner  $kaomoji"
     val spokenLine: String get() = dialogue.ifBlank { authorNote }
@@ -62,4 +64,6 @@ data class RavenReactionPacket(
         .put("proof", proof)
         .put("effectAuthority", effectAuthority)
         .put("updatedAt", updatedAt)
+        .put("secondaryOwner", secondaryOwner ?: JSONObject.NULL)
+        .put("secondaryDialogue", secondaryDialogue)
 }

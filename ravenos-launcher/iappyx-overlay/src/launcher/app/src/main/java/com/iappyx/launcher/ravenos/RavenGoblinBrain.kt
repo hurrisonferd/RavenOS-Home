@@ -57,13 +57,23 @@ object RavenGoblinBrain {
         // One compact visible beat: strongest fused phone truth first, then at most one employee stinger.
         // Rich telemetry and causal detail stay in evidence instead of becoming a visible thesis.
         val truth = fusedScene.text.ifBlank { sceneBeat?.text.orEmpty().ifBlank { meta?.text.orEmpty() } }.trim()
+        // Historical comedy is downstream of current admission. Protect exact retired
+        // app-burst receipts and fused-scene family revalidation from any embellishment.
+        val fact = if (attributedOnly && allowed) RavenMetaSceneOS.observe(marker, complex) else null
+        val protectedScene = joined != null || fact == null ||
+            (fact.kind == RavenMetaSceneOS.Kind.APP && (fact.count >= 4 || fact.visits > 0)) ||
+            (fact.kind == RavenMetaSceneOS.Kind.MEDIA && fact.state != "PLAYING")
+        val showrunner = RavenSitcomDialogueOS.compose(member.id, marker.key, truth, complex.occurrence,
+            allowed, sense.trusted, quiet, "BOUNDARY" in marker.tags, protectedScene,
+            RavenOfficeRegistry.member(manualOwner)?.routable == true,
+            RavenOfficeRegistry.routableMembers.map { it.id }.toSet())
         val spoken = if (!allowed) "" else buildString {
-            append(truth)
+            append(showrunner.text)
             if (character != null && character.text.isNotBlank() && character.text != truth) {
                 if (isNotEmpty()) append("  ")
                 append(character.text.trim())
             }
-        }.replace(Regex("\\s+"), " ").trim().take(196)
+        }.replace(Regex("\\s+"), " ").trim().take(RavenSitcomDialogueOS.MAX_DIALOGUE)
 
         val authorNote = if (allowed) truth.take(176) else ""
         val presentation = RavenEmployeePresentation.packet(member, signal, detail, spoken)
@@ -105,6 +115,8 @@ object RavenGoblinBrain {
             proof = proof,
             effectAuthority = "NONE",
             updatedAt = now,
+            secondaryOwner = showrunner.secondaryOwner,
+            secondaryDialogue = showrunner.secondary,
         )
         if (record) RavenEvidenceBoard.record(context, packet)
         return Result(member, packet)
