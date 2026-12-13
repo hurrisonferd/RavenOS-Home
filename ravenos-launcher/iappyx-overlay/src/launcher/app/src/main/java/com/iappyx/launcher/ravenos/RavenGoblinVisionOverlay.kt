@@ -554,9 +554,10 @@ object RavenGoblinVisionOverlay {
             }
             animate().cancel()
             translationY = 0f
+            val portraitSize = dp(context, 60)
             layoutParams = (layoutParams as LinearLayout.LayoutParams).apply {
-                width = dp(this.context, 60)
-                height = width
+                width = portraitSize
+                height = portraitSize
             }
             setImageDrawable(null)
             visibility = View.GONE
