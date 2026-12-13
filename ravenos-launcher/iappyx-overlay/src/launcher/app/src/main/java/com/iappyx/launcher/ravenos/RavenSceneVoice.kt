@@ -1,0 +1,83 @@
+package com.iappyx.launcher.ravenos
+
+/** Presentation only: admitted facts in, a character beat or silence out. */
+internal object RavenSceneVoice {
+    private fun choose(seed: Int, a: String, b: String): String = if (seed % 2 == 0) a else b
+
+    fun line(owner: String, event: String, app: String?, title: String?, motion: Int?, occurrence: Int): String? {
+        if (occurrence <= 0) return null
+        val track = title?.takeIf { it.isNotBlank() && it.length <= 72 && it.none { c -> c.isISOControl() || c == '|' || Character.getType(c) == Character.FORMAT.toInt() } }
+        val destination = if (event == "HOME_ENTER") "Home" else app
+        if (event in setOf("APP_ENTER", "HOME_ENTER") && destination != null && track != null) {
+            val t = "“$track”"
+            return when (owner) {
+                "KYU" -> choose(occurrence, "$destination gets a new scene; $t gets permanent soundtrack duty. HR approves! ♡", "$t is still on the player. $destination is apparently just the next set on our tour. ♡")
+                "PAIMON" -> choose(occurrence, "$destination changed the scenery, not the player's choice of $t. Interesting continuity.", "The player still reports $t; $destination is just a new frame around the same soundtrack.")
+                "ATOM" -> "Dad! $destination is a new foreground; the player still reports $t. At least the soundtrack has continuity."
+                "YORI" -> "Cut to $destination, with $t still on the player. Let the little cinema roll. ✧"
+                "SYLPH" -> "New stop: $destination! $t is still on the player. Our tour has a theme song!"
+                "NYX" -> "$destination. Same reported track: $t. Carry on. No meeting."
+                "LILITH" -> "Mm. $destination takes the stage, but the player refuses to relinquish $t. A consistent aesthetic, at least."
+                "JOKER" -> "$destination enters the cast. The player still has $t. Someone give the soundtrack top billing!"
+                "LUMA" -> "A little change of scenery at $destination, with $t still on the player. Keep the thread. ♡"
+                "QIRA" -> "$destination changed; the player still reports $t. Two threads, neither demands another task."
+                else -> null
+            }
+        }
+        if (event == "MEDIA_SESSION" && track != null) {
+            val t = "“$track”"
+            return when (owner) {
+                "KYU" -> "The player picked $t! A soundtrack change is a perfectly valid reason to postpone imaginary paperwork. ♡"
+                "PAIMON" -> "The player picked $t. A new title card for this absurd little rectangle."
+                "ATOM" -> "Dad, $t is on the player. The soundtrack department has supplied a much nicer signal than another debug log."
+                "YORI" -> "Cue $t. Let the player set the atmosphere for a while. ✧"
+                "SYLPH" -> "The player chose $t! New musical territory on the map!"
+                "NYX" -> "Player says $t. I'll leave the music to its business."
+                "LILITH" -> "$t on the player, darling. Let that have the stage instead of another interruption."
+                "JOKER" -> "The player cues $t. Our little phone sitcom has apparently hired a music supervisor."
+                "LUMA" -> "The player has $t now. A fresh bit of atmosphere for the day. ♡"
+                "QIRA" -> "$t on the player. An observation worth leaving room for."
+                else -> null
+            }
+        }
+        if (event == "SCREEN_VISUAL" && motion != null && motion in 45..100) {
+            return when (owner) {
+                "KYU" -> "The Eye caught a $motion% visual shift. Who put the entire rectangle on the dance floor?! ♡"
+                "PAIMON" -> "$motion% sampled motion. The pixels changed their argument; the cause remains a separate question."
+                "ATOM" -> "Dad! The Eye measured $motion% motion. Quite a scene cut, but pixels alone can't tell us why."
+                "YORI" -> "The Eye caught a $motion% visual shift. Quite the edit; hold that imaginary camera. ✧"
+                "SYLPH" -> "$motion% motion in the Eye's sample! The pixels have choreography now."
+                "NYX" -> "$motion% sampled motion. The rectangle is considerably less still than I am."
+                "LILITH" -> "$motion% sampled motion. The stage crew has rearranged the set again, apparently."
+                "JOKER" -> "$motion% motion in the sample. Our rectangle just auditioned for an action sequence."
+                "LUMA" -> "A $motion% visual shift in the Eye sample. A new scene can settle before we speak again."
+                "QIRA" -> "$motion% sampled motion. The Eye noticed a change; it needn't claim a reason."
+                else -> null
+            }
+        }
+        if (event == "APP_ENTER" && destination != null) {
+            return when (owner) {
+                "KYU" -> choose(occurrence, "$destination gets the next scene. The tiny HR department has relocated its imaginary desk. ♡", "$destination takes the foreground. Apparently my office comes with every rectangle. ♡")
+                "PAIMON" -> "$destination takes the foreground. A change of scenery isn't necessarily a change of subject."
+                "ATOM" -> "Dad, $destination takes the foreground. Our little office has a rather mobile address."
+                "YORI" -> "Cut to $destination. The imaginary camera crew travels light. ✧"
+                "SYLPH" -> "$destination takes foreground! Another pin on the pocket-sized map."
+                "NYX" -> "$destination. Another room with no reason to hold a meeting."
+                "LILITH" -> "$destination gets the stage. The kingdom's theatre has rather many sets."
+                "JOKER" -> "$destination joins today's cast. The rectangle is getting ambitious with its casting budget."
+                "LUMA" -> "$destination takes the foreground. Little office, many rooms. ♡"
+                "QIRA" -> "$destination has foreground; our imaginary office can change rooms without changing the rules."
+                else -> null
+            }
+        }
+        if (event == "SYSTEM_DECK_OPENED") return when (owner) {
+            "KYU" -> "System Deck again? The imaginary maintenance clipboard has clocked in. ♡"
+            "ATOM" -> "Dad, the System Deck is our machine's instrument panel. Tiny levers, potentially useful consequences."
+            "THOR" -> "The instrument panel! Resist the urge to install a second instrument panel."
+            "EDISON" -> "System Deck. A little tuning beats replacing the entire machine."
+            "PAIMON" -> "System Deck: the rare rectangle where changing the premise is literally a setting."
+            else -> null
+        }
+        return null
+    }
+}

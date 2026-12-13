@@ -37,6 +37,8 @@ data class RavenReactionPacket(
     val lootGene: String = "",
     val lootReceiver: String = "",
     val lootEvent: String = "",
+    // Transient presentation check; never serialized or sent to a provider.
+    val liveMediaTitle: String? = null,
 ) {
     val ownerLine: String get() = "$emojiSoup $owner  $kaomoji"
     val spokenLine: String get() = dialogue.ifBlank { authorNote }

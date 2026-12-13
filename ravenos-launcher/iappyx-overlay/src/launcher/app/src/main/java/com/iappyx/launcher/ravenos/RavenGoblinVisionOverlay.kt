@@ -504,7 +504,7 @@ object RavenGoblinVisionOverlay {
                     visibility = if (lastNote.isBlank()) View.GONE else View.VISIBLE
                     text = lastNote
                     textSize = 13.5f
-                    maxLines = if (userExpanded) 18 else if (office) 8 else 4
+                    maxLines = if (userExpanded) 18 else if (office) 8 else 7
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(0xFFF8F8FC.toInt())
                 }

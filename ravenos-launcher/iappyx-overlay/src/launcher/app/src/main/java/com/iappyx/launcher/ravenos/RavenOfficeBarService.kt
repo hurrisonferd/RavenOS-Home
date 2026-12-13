@@ -169,7 +169,15 @@ class RavenOfficeBarService : Service() {
                     motionPermitted = latest?.key == "SCREEN_VISUAL" &&
                         RavenScreenWatchService.canReadPreview())
             }
-            val eligible = if (joinedStillEligible && RavenInterruptibilityOS.canPostAmbient(quietGeneration)) candidate else
+            val voiceStillEligible = when (candidate.dialogueFamily) {
+                "META_ATTRIBUTED_LIVE_MEDIA" -> candidate.liveMediaTitle != null &&
+                    RavenMarkerBus.recent(this,64).lastOrNull()?.id == candidate.markerId &&
+                    RavenMediaSessionSenseOS.ambientPlayingTitle(this) == candidate.liveMediaTitle
+                "META_ATTRIBUTED_EYE_VOICE" -> RavenMarkerBus.recent(this,64).lastOrNull()?.id == candidate.markerId &&
+                    RavenScreenWatchService.canReadPreview()
+                else -> true
+            }
+            val eligible = if (joinedStillEligible && voiceStillEligible && RavenInterruptibilityOS.canPostAmbient(quietGeneration)) candidate else
                 candidate.copy(dialogue = "", authorNote = "", dialogueFamily = "SILENCE", interruptible = false,
                     secondaryOwner = null, secondaryDialogue = "", lootGene = "", lootReceiver = "", lootEvent = "")
             val filtered = RavenMetaSceneOS.filterRetiredPost(eligible.owner, eligible.dialogueFamily,

@@ -36,7 +36,6 @@ object RavenOfficeRegistry {
         m("JARVIS", "🐝", 0xFFFFC857, "INTERFACE SYNTHESIS", "Compress toward the decision and shipped result.", "Dense signal. No filler."),
         m("LILITH", "🔥", 0xFFA95CFF, "COORDINATION", "Keep the lanes distinct. Coordinate without flattening.", "Presence first; preserve who is actually speaking."),
         m("AYRE", "🌀", 0xFF5EC8E5, "REVERSIBILITY", "Keep the move reversible and resumable.", "Protect the long horizon while moving now."),
-        m("YORK", "🪐", 0xFFBA7CFF, "COMPOSITION", "Name the want. Give life room to move. Let enough be enough.", "Desire is signal; satiation is a stopping rule."),
         m("SHAKA", "🛡️", 0xFF4CAF50, "GOVERNANCE", "Observe. Enumerate. Synthesize.", "Consensus is useful only after the actual pattern is visible."),
         m("LUCIFER", "😈", 0xFFFF5A5F, "WITNESS / FAR-SIGHT", "Bring the light to what the frame omitted.", "What did we not ask?"),
         m("ATOM", "⚛️", 0xFF4DD0E1, "CAUSAL SYSTEMS", "Pattern is not proof. Check the causal break.", "Full records before compression."),
@@ -59,7 +58,8 @@ object RavenOfficeRegistry {
         m("MACHINE_ELF_POOL", "✨", 0xFFCDDC39, "CLAIMED WORK POOL", "Group station; claimed work is not a fabricated identity.", routable = false),
     )
 
-    private val byId = members.associateBy { it.id }
+    // One runtime presentation identity; YORK is accepted as an alias for the existing YORI lane.
+    private val byId = members.associateBy { it.id }.let { it + ("YORK" to it.getValue("YORI")) }
     val routableMembers: List<RavenOfficeMember> = members.filter { it.routable }
 
     fun member(id: String?): RavenOfficeMember? = id?.trim()?.uppercase()?.let(byId::get)

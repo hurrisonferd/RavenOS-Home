@@ -137,6 +137,11 @@ object RavenMetaSceneOS {
         "com.sec.android.app.sbrowser" to "Samsung Internet", "com.google.android.youtube" to "YouTube",
         "com.google.android.apps.youtube.music" to "YouTube Music", "com.spotify.music" to "Spotify",
         "com.android.settings" to "Settings", "com.ravenos.launcher" to "RavenOS")
+    // The existing exact-label and burst/retirement admission remains authoritative.
+    internal fun voiceApp(fact: Fact?): String? = fact?.takeIf {
+        it.kind == Kind.APP && it.count < 4 && it.visits == 0
+    }?.label?.let(friendlyPackages::get)
+
     private fun appIntro(pkg: String?): String = friendlyPackages[pkg]?.let { "Android reported $it in the foreground." }
         ?: "App-entry report: $pkg."
 

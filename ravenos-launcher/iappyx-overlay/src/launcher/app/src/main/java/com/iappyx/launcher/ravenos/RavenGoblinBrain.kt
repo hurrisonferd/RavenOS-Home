@@ -33,7 +33,10 @@ object RavenGoblinBrain {
         val meta = if (attributedOnly) null else RavenMetaCommentaryOS.compose(context, member, marker, complex, episode)
         val sceneBeat = if (attributedOnly) null else RavenMetaGoblinDialogueOS.select(context, member, marker, complex, episode)
         val baseScene = RavenMetaSceneOS.compose(context, member, marker, complex, callback)
-        val allowed = (!attributedOnly || baseScene.text.isNotBlank()) &&
+        val voiceFact = if (attributedOnly && sense.trusted && !quiet && marker.source == "ANDROID")
+            RavenMetaSceneOS.observe(marker, complex) else null
+        val voiceApp = RavenMetaSceneOS.voiceApp(voiceFact)
+        val allowed = (!attributedOnly || baseScene.text.isNotBlank() || voiceApp != null) &&
             RavenInterruptibilityOS.allow(context, marker, complex, hauntMode, quiet)
         val joined = if (allowed && attributedOnly && sense.trusted && !quiet &&
             ((marker.key in setOf("APP_ENTER", "HOME_ENTER") &&
@@ -49,8 +52,29 @@ object RavenGoblinBrain {
                 else RavenMetaSceneOS.joinReports(fact, member.id, marker.id, reports)
             } else null
         } else null
-        val fusedScene = joined?.let { RavenMetaSceneOS.Beat(it.text, "META_ATTRIBUTED_SCENE_JOIN") }
-            ?: baseScene
+        // Use a fresh, permission-checked player observation instead of extending a stale marker.
+        val liveTitle = if (allowed && voiceFact != null && marker.key in setOf("APP_ENTER","HOME_ENTER") &&
+            (voiceApp != null || voiceFact.kind == RavenMetaSceneOS.Kind.HOME))
+            RavenMediaSessionSenseOS.ambientPlayingTitle(context) else null
+        val eyeVoice = allowed && voiceFact?.kind == RavenMetaSceneOS.Kind.MOTION &&
+            "VISUAL_CHANGE" in marker.tags && marker.detail.split('|').containsAll(listOf("state:changed","raw_persist:false","cloud:false")) &&
+            RavenScreenWatchService.canReadPreview()
+        val voice = if (!allowed || !sense.trusted || quiet || "BOUNDARY" in marker.tags) null else when {
+            liveTitle != null -> RavenSceneVoice.line(member.id, marker.key, voiceApp, liveTitle, null, complex.occurrence)
+            joined != null -> null // retain the existing historical-report join and its proof
+            voiceApp != null -> RavenSceneVoice.line(member.id, marker.key, voiceApp, null, null, complex.occurrence)
+            voiceFact?.kind == RavenMetaSceneOS.Kind.MEDIA && voiceFact.state == "PLAYING" ->
+                RavenSceneVoice.line(member.id, marker.key, null, voiceFact.title, null, complex.occurrence)
+            eyeVoice -> RavenSceneVoice.line(member.id, marker.key, null, null, voiceFact?.count, complex.occurrence)
+            marker.key == "SYSTEM_DECK_OPENED" -> RavenSceneVoice.line(member.id, marker.key, null, null, null, complex.occurrence)
+            else -> null
+        }?.takeIf { it.length <= 196 }
+        val liveVoice = voice != null && liveTitle != null
+        val fusedScene = if (voice != null) RavenMetaSceneOS.Beat(voice, when {
+            liveVoice -> "META_ATTRIBUTED_LIVE_MEDIA"
+            eyeVoice -> "META_ATTRIBUTED_EYE_VOICE"
+            else -> if (attributedOnly) "META_ATTRIBUTED_VOICE" else "META_CHARACTER_VOICE"
+        }) else joined?.let { RavenMetaSceneOS.Beat(it.text, "META_ATTRIBUTED_SCENE_JOIN") } ?: baseScene
         val visual = RavenVisualAtlas.resolve(member.id, marker, complex)
         val character = if (attributedOnly) null else RavenDialogueBank.select(member, marker, complex, visual, episode)
 
@@ -63,13 +87,14 @@ object RavenGoblinBrain {
         val protectedScene = fact == null ||
             (fact.kind == RavenMetaSceneOS.Kind.APP && (fact.count >= 4 || fact.visits > 0)) ||
             (fact.kind == RavenMetaSceneOS.Kind.MEDIA && fact.state != "PLAYING")
-        val showrunner = RavenSitcomDialogueOS.compose(member.id, marker.key, truth, complex.occurrence,
+        // The scene-specific line already carries the joke; don't append an unrelated stock coda.
+        val showrunner = if (voice != null) RavenSitcomDialogueOS.Beat(truth) else RavenSitcomDialogueOS.compose(member.id, marker.key, truth, complex.occurrence,
             allowed, sense.trusted, quiet, "BOUNDARY" in marker.tags, protectedScene,
             RavenOfficeRegistry.member(manualOwner)?.routable == true,
             RavenOfficeRegistry.routableMembers.map { it.id }.toSet())
         val spoken = if (!allowed) "" else buildString {
             append(showrunner.text)
-            if (character != null && character.text.isNotBlank() && character.text != truth) {
+            if (voice == null && character != null && character.text.isNotBlank() && character.text != truth) {
                 if (isNotEmpty()) append("  ")
                 append(character.text.trim())
             }
@@ -77,7 +102,7 @@ object RavenGoblinBrain {
 
         val authorNote = if (allowed) truth.take(176) else ""
         val presentation = RavenEmployeePresentation.packet(member, signal, detail, spoken)
-        val dialogueFamily = if (!allowed) "SILENCE" else listOf(
+        val dialogueFamily = if (!allowed) "SILENCE" else if (voice != null) fusedScene.family else listOf(
             fusedScene.family,
             meta?.family.orEmpty(),
             sceneBeat?.family.orEmpty(),
@@ -87,7 +112,7 @@ object RavenGoblinBrain {
         val highlight = RavenHighlightOS.score(marker, complex, episode)
         val now = System.currentTimeMillis()
         val proof = "${sense.route}:${marker.source}:${marker.id}:${marker.key}" +
-            (joined?.let { "|prior:${it.priorKey}:${it.priorId}" } ?: "")
+            (if (liveVoice) "|live-player" else if (voice != null) "" else joined?.let { "|prior:${it.priorKey}:${it.priorId}" } ?: "")
         val packet = RavenReactionPacket(
             markerId = marker.id,
             owner = member.id,
@@ -120,6 +145,7 @@ object RavenGoblinBrain {
             lootGene = showrunner.gene,
             lootReceiver = showrunner.receiver,
             lootEvent = if (showrunner.gene.isNotBlank()) marker.key else "",
+            liveMediaTitle = liveTitle.takeIf { liveVoice },
         )
         if (record) RavenEvidenceBoard.record(context, packet)
         return Result(member, packet)

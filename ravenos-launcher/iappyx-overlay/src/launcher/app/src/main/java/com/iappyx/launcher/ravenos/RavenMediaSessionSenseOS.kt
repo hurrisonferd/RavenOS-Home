@@ -56,6 +56,24 @@ object RavenMediaSessionSenseOS {
         } catch (_: Exception) { false }
     }
 
+    /** Current single player report, only under the existing ambient grant. No history fallback. */
+    internal fun ambientPlayingTitle(context: Context): String? {
+        if (!canUseAmbientReport(context)) return null
+        return try {
+            val manager = context.getSystemService(MediaSessionManager::class.java) ?: return null
+            val component = ComponentName(context, NotificationBadgeListener::class.java)
+            val playing = manager.getActiveSessions(component).filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            val controller = playing.singleOrNull() ?: return null
+            val title = fromController(controller).takeIf { it.playing }?.title?.takeIf {
+                it.isNotBlank() && it.length <= 72 && it.none { c -> c.isISOControl() || c == '|' ||
+                    Character.getType(c) == Character.FORMAT.toInt() }
+            } ?: return null
+            val check = manager.getActiveSessions(component).filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }.singleOrNull()
+            if (check?.sessionToken != controller.sessionToken || !canUseAmbientReport(context) ||
+                fromController(controller).let { !it.playing || it.title != title }) null else title
+        } catch (_: Exception) { null }
+    }
+
     fun snapshot(context: Context): Snapshot {
         val manager = context.getSystemService(MediaSessionManager::class.java)
             ?: return offline()
