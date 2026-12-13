@@ -40,6 +40,7 @@ class RavenLiveSessionGate(
     private var scope: Scope? = null
     private var grant: ByteArray? = null
     private var pending: Request? = null
+    private var lastScreenAt: Long? = null
     private val usedSessions = mutableSetOf<String>() // process-local; durable replay protection is owner-side
     private val maxSessions = 1024 // fail closed instead of unbounded growth or evicting replay evidence
     private fun valid(s: Scope) = s.session.isNotBlank() && s.member == "KYU" &&
@@ -51,7 +52,7 @@ class RavenLiveSessionGate(
     private fun verified(bytes: ByteArray): Scope? = try { verifier.verify(bytes.copyOf()) } catch (_: Exception) { null }
     private fun epoch(s: Scope): Long? = try { verifier.currentEpoch(s.consentId) } catch (_: Exception) { null }
     private fun invalidate(): Boolean {
-        scope = null; grant?.fill(0); grant = null; pending = null
+        scope = null; grant?.fill(0); grant = null; pending = null; lastScreenAt = null
         return try { transport.closeAndDrain() } catch (_: Exception) { false }
     }
     @Synchronized fun stop(): Boolean = invalidate()
@@ -82,6 +83,22 @@ class RavenLiveSessionGate(
             Media.SYNC_METADATA -> false // no arbitrary bytes on metadata lane
         }
         if (!allowed) return false
+        // Bounded ingress only; JPEG markers are not a decoder or content attestation.
+        val admitted = when (media) {
+            Media.SEMANTIC -> bytes.size <= 8192
+            Media.AUDIO_PCM -> bytes.size <= 6400 && bytes.size % 2 == 0
+            Media.SCREEN_JPEG -> bytes.size in 4..524288 &&
+                bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() &&
+                bytes[bytes.size - 2] == 0xff.toByte() && bytes.last() == 0xd9.toByte()
+            Media.SYNC_METADATA -> false
+        }
+        if (!admitted) return false
+        if (media == Media.SCREEN_JPEG) {
+            val now = nowMs()
+            val prior = lastScreenAt
+            if (prior != null && (now < prior || now - prior < 1000L)) return false
+            lastScreenAt = now
+        }
         // Transport must independently reject queued media after revocation; this is the local synchronous boundary only.
         val sent = try { transport.send(s,media,captureScope,bytes.copyOf()) } catch (_: Exception) { false }
         if (!sent) invalidate()

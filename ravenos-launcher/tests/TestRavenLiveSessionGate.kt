@@ -49,7 +49,11 @@ fun main() {
     var n = 0
     fun checkCase(x: Boolean) { check(x) { "case ${n+1}" }; n++ }
     fun arm(x: Gate.Scope): Boolean { currentClaims=x; return gate.arm(x,sign(x)) }
-    fun send(x: Gate.Scope, m: Gate.Media, capture: String?=null)=gate.send(x,m,capture,byteArrayOf(1))
+    fun send(x: Gate.Scope, m: Gate.Media, capture: String?=null)=gate.send(x,m,capture,when(m) {
+        Gate.Media.SCREEN_JPEG -> byteArrayOf(0xff.toByte(),0xd8.toByte(),0xff.toByte(),0xd9.toByte())
+        Gate.Media.AUDIO_PCM -> byteArrayOf(0,0)
+        else -> byteArrayOf(1)
+    })
     currentClaims=s
     checkCase(!gate.arm(s,byteArrayOf(0)))
     checkCase(!gate.arm(s.copy(roleContextHash="d".repeat(64)),sign(s)))
