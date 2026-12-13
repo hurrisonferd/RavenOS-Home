@@ -253,8 +253,17 @@ jobs:
           printf '%s\n' 'CANARY ONLY: disposable CI debug signature. NOT an approved upgrade or release. Use owner-pinned signing procedure and device preflight.' > RavenOS-Launcher-CANARY-ONLY.txt
           printf 'source=%s\n' "$GITHUB_SHA" >> RavenOS-Launcher-CANARY-ONLY.txt
 
+      - name: Verify no private orb assets in public canary
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("RavenOS-Launcher-debug.apk") as apk:
+              forbidden = {"assets/ravenos/faeryware/kyu-orb-hover.webp", "assets/ravenos/faeryware/kyu-orb-expressions.png"}
+              assert not forbidden.intersection(apk.namelist()), "Private orb input must not enter public CI delivery"
+          PY
+
       - name: Upload RavenOS Launcher canary APK
-        if: ${{ github.job != 'draft_delivery' && ((github.event_name == 'workflow_dispatch' && inputs.retain_candidate_apk == true) || (github.event_name == 'push' && github.ref_name == 'meta-goblin-digital-embodiment-wave1' && contains(github.event.head_commit.message, '[retain disposable APK]'))) }}
+        if: ${{ github.job != 'draft_delivery' && ((github.event_name == 'workflow_dispatch' && inputs.retain_candidate_apk == true) || (github.event_name == 'push' && (github.ref_name == 'meta-goblin-digital-embodiment-wave1' || github.ref_name == 'haunted-companion-resurrection-max') && contains(github.event.head_commit.message, '[retain disposable APK]'))) }}
         uses: actions/upload-artifact@v4
         with:
           name: RavenOS-Launcher-CANARY-NOT-UPGRADE-${{ github.sha }}

@@ -36,17 +36,15 @@ class RavenSystemDeckPane(
 
         root.addView(text("RavenOS Studio", 28f, RavenSurfaceStyle.pearl, true))
         root.addView(text("Your home. Your haunting.", 14f, RavenSurfaceStyle.muted, false), top(3))
-        root.addView(text("Use the tabs above for AI, widgets, wallpaper, transitions and icons.", 12f, RavenSurfaceStyle.muted, false), top(8))
 
         val hauntCard = card()
         hauntCard.addView(section("Haunt intensity"), top(0))
         hauntView = text(hauntText(), 13f, 0xFFD5D5DF.toInt(), true)
         hauntCard.addView(hauntView, top(8))
-        hauntCard.addView(text("Presentation intensity never grants permissions. CALM/LIVED-IN suppress Follow-Me; HAUNTED and above may project it only if Raven separately enabled overlay access and Follow-Me Office.", 11f, 0xFFAAAABA.toInt(), false), top(4))
         val modes = RavenHauntMode.entries
         hauntSelector = Spinner(activity).apply {
             contentDescription = "Haunt intensity"
-            popupBackground = RavenSurfaceStyle.surface(activity, RavenSurfaceStyle.ink, 16)
+            setPopupBackgroundDrawable(RavenSurfaceStyle.surface(activity, RavenSurfaceStyle.ink, 16))
             adapter = object : ArrayAdapter<String>(activity, android.R.layout.simple_spinner_item, modes.map { it.label }) {
                 override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
                     super.getView(position, convertView, parent).apply {
@@ -80,7 +78,7 @@ class RavenSystemDeckPane(
         }
         refreshLocalStatus()
         modelCard.addView(localStatus, top(8))
-        modelCard.addView(text("Optional session-only llama-server on this device (127.0.0.1:9931). Only resident, event type, role, bounded style notes and coarse screen/audio/motion facts are sent. No screenshots, notification bodies or private memory. If unavailable, normal commentary remains. Reopening the app process defaults to OFF.", 11f, 0xFFAAAABA.toInt(), false), top(4))
+        modelCard.addView(text("Optional local server (127.0.0.1:9931). Sends resident, event, style and coarse sensor facts only; no screenshots, notification bodies or private memory. Off after restart. Deterministic fallback.", 11f, 0xFFAAAABA.toInt(), false), top(4))
         fun localActionLabel() = if (RavenCommentaryProvider.current() == null) "Enable local model" else "Disable local model"
         modelCard.addView(button(localActionLabel()) { view ->
             RavenLocalCommentary.install(if (RavenCommentaryProvider.current() == null) RavenLlamaLocalProvider else null)
@@ -88,8 +86,9 @@ class RavenSystemDeckPane(
             (view as Button).text = localActionLabel()
         }, top(8))
 
-        val awareness = expandable("Awareness and permissions")
+        val awareness = expandable("Awareness & permissions")
         awareness.addView(section("Explicit and revocable"), top(0))
+        awareness.addView(text("Haunt intensity never grants permissions. Calm and Lived-in suppress Follow-Me; Haunted and above require separately enabled overlay access and Follow-Me Office.", 12f, RavenSurfaceStyle.muted, false), top(6))
         awareness.addView(text("RavenOS can become aggressively context-aware without hiding what it can see. Each Android special-access lane is granted separately and can be revoked in Settings.", 13f, 0xFFD5D5DF.toInt(), false), top(8))
         awareness.addView(button("INSPECT OMNI AWARENESS") {
             RavenPermissionDeck.showOmniAwareness(activity)
@@ -126,7 +125,7 @@ class RavenSystemDeckPane(
             RavenPermissionDeck.openAppDetails(activity)
         }, top(8))
 
-        val setup = expandable("Launcher setup and Office")
+        val setup = expandable("Launcher & Office")
         setup.addView(section("NAVIGATION / ERGONOMICS"), top(24))
         navigationView = text(RavenGesturePrefs.summary(activity), 12f, 0xFFD5D5DF.toInt(), true)
         setup.addView(navigationView, top(8))
@@ -250,7 +249,7 @@ class RavenSystemDeckPane(
 
     private fun hauntText(): String {
         val mode = RavenHauntModeStore.get(activity)
-        return "CURRENT  ${mode.label} · FOREGROUND=${onOff(mode.foregroundRouting)} · NOTIFICATION=${onOff(mode.notificationRouting)} · FOLLOW=${onOff(mode.followMe)}"
+        return "Companion behavior · ${mode.label}"
     }
 
     private fun updateReadiness() {
@@ -267,7 +266,11 @@ class RavenSystemDeckPane(
         append("NOTIFICATION AWARENESS  ").append(onOff(snapshot.notificationAwareness)).append('\n')
         append("OVERLAY ACCESS  ").append(onOff(snapshot.overlayAccess)).append('\n')
         append("FOLLOW-ME OFFICE  ").append(onOff(snapshot.followMeEnabled)).append('\n')
-        append("HAUNT MODE  ").append(RavenHauntModeStore.get(activity).label)
+        val mode = RavenHauntModeStore.get(activity)
+        append("HAUNT MODE  ").append(mode.label).append('\n')
+        append("ROUTING  foreground=").append(onOff(mode.foregroundRouting))
+        append(" · notification=").append(onOff(mode.notificationRouting))
+        append(" · follow=").append(onOff(mode.followMe))
     }
 
     private fun onOff(value: Boolean): String = if (value) "ON" else "OFF"
