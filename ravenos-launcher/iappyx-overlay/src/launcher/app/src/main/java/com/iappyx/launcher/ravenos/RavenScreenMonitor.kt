@@ -20,6 +20,7 @@ object RavenScreenMonitor {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
                         RavenCommentaryContext.windowObservation.clear()
+                        RavenGoblinVisionOverlay.hide()
                         RavenOfficeBarService.signal(ctx, "NIGHT", "screen:off")
                     }
                     Intent.ACTION_SCREEN_ON -> RavenOfficeBarService.signal(ctx, "DEVICE", "screen:on")

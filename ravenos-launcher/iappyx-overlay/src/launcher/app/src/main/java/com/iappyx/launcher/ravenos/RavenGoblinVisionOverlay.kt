@@ -46,6 +46,7 @@ object RavenGoblinVisionOverlay {
     private var portraitView: ImageView? = null
     private var portraitOwner: String? = null
     private var orbMounted = false
+    private var orbAssetUnavailable = false
     private var noteView: TextView? = null
     private var contextView: TextView? = null
     private var askView: Button? = null
@@ -307,7 +308,7 @@ object RavenGoblinVisionOverlay {
     }
 
     fun renderReaction(context: Context, reaction: RavenReactionPacket, hauntMode: RavenHauntMode) {
-        if (reaction.markerId == lastMarkerId) return
+        if (reaction.markerId == lastMarkerId || mode == Mode.FEED) return
         if (waitingPreview || previewBitmap != null || previewMessage.isNotBlank()) return
         val spoken = cleanVisible(reaction.dialogue)
         if (mode == Mode.COMMENT) {
@@ -336,7 +337,7 @@ object RavenGoblinVisionOverlay {
         if (spoken.isNotBlank()) lastCommentAt = System.currentTimeMillis()
         renderCurrent(context)
         if (spoken.isNotBlank()) {
-            pulsePortrait(context)
+            if (reaction.owner != "KYU" || RavenOrbPresentation.attentionPulse(reaction.owner, reaction.visualState, true)) pulsePortrait(context)
             scheduleCollapse(context, reaction, hauntMode)
         }
     }
@@ -347,6 +348,7 @@ object RavenGoblinVisionOverlay {
             pendingRunnable = null
             val next = pendingReaction ?: return@Runnable
             pendingReaction = null
+            if (mode == Mode.FEED || waitingPreview || previewBitmap != null || previewMessage.isNotBlank()) return@Runnable
             presentReaction(context.applicationContext, next.reaction, next.hauntMode)
         }
         pendingRunnable = runnable
@@ -379,6 +381,12 @@ object RavenGoblinVisionOverlay {
     private fun renderCurrent(context: Context) {
         val member = lastMember ?: return
         val stateAt = RavenOfficeStateStore.read(context)?.updatedAt ?: 0L
+        val power = context.getSystemService(android.os.PowerManager::class.java)
+        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+        if (power?.isInteractive != true || keyguard?.isKeyguardLocked != false) {
+            hide()
+            return
+        }
         val enabled = RavenFollowMeOverlay.isEnabled(context)
         val permitted = Settings.canDrawOverlays(context)
         if (!lastHaunt.followMe || !enabled || !permitted) {
@@ -487,12 +495,16 @@ object RavenGoblinVisionOverlay {
 
         val comment = mode == Mode.COMMENT
         val privatePreview = waitingPreview || previewBitmap != null || previewMessage.isNotBlank()
-        val idleOrb = mode == Mode.CHIP && member.id == "KYU"
-        renderPortrait(context, member.id, !privatePreview &&
+        val idleOrb = mode == Mode.CHIP
+        val bodyOwner = RavenOrbPresentation.bodyOwner(idleOrb, member.id)
+        renderPortrait(context, bodyOwner, !privatePreview &&
             (idleOrb || (comment && lastNote.isNotBlank())), idleOrb)
         val compactOrb = idleOrb && orbMounted && !RavenScreenWatchService.isActive(context)
         box.setPadding(dp(context, if (compactOrb) 2 else 12), dp(context, if (compactOrb) 2 else 8),
             dp(context, if (compactOrb) 2 else 12), dp(context, if (compactOrb) 2 else 8))
+        if (idleOrb && orbMounted && !compactOrb) {
+            ownerView?.apply { text = "🩷🎀 KYU · Eye"; setTextColor(0xFFFF80C0.toInt()) }
+        }
         if (compactOrb) {
             box.background = null
             box.elevation = 0f
@@ -598,19 +610,17 @@ object RavenGoblinVisionOverlay {
             clearPortrait()
             return
         }
-        if (portraitOwner != owner || (orbOnly && !orbMounted)) {
+        if (portraitOwner != owner || (orbOnly && !orbMounted && !orbAssetUnavailable)) {
             clearPortrait()
-            val orb = if (owner == "KYU") loadKyuOrb(context) else null
+            val orb = if (owner == "KYU" && !orbAssetUnavailable) loadKyuOrb(context) else null
+            if (owner == "KYU" && orb == null) orbAssetUnavailable = true
             if (orb != null) {
                 portraitOwner = owner
                 orbMounted = true
                 view.setImageDrawable(orb)
                 view.contentDescription = "Kyu orb"
                 view.visibility = View.VISIBLE
-                if (android.os.Build.VERSION.SDK_INT >= 28 &&
-                    android.animation.ValueAnimator.areAnimatorsEnabled() &&
-                    context.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
-                    context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == false) {
+                if (motionAllowed(context, view)) {
                     (orb as android.graphics.drawable.AnimatedImageDrawable).start()
                 }
             } else if (!orbOnly) {
@@ -624,17 +634,34 @@ object RavenGoblinVisionOverlay {
             }
         }
         if (orbMounted) {
-            view.layoutParams = (view.layoutParams as LinearLayout.LayoutParams).apply {
-                width = dp(context, if (orbOnly) 72 else 60)
-                height = width
+            val size = dp(context, if (orbOnly) 72 else 60)
+            val params = view.layoutParams as LinearLayout.LayoutParams
+            if (params.width != size || params.height != size) {
+                params.width = size
+                params.height = size
+                view.layoutParams = params
+            }
+            if (!motionAllowed(context, view) && android.os.Build.VERSION.SDK_INT >= 28) {
+                (view.drawable as? android.graphics.drawable.AnimatedImageDrawable)?.stop()
             }
         }
     }
 
+    private fun motionAllowed(context: Context, view: View): Boolean {
+        val power = context.getSystemService(android.os.PowerManager::class.java)
+        val lock = context.getSystemService(android.app.KeyguardManager::class.java)
+        return RavenOrbPresentation.motionAllowed(
+            view.isAttachedToWindow, view.isShown, power?.isInteractive == true,
+            lock?.isKeyguardLocked == false,
+            android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled(),
+            power?.isPowerSaveMode != false,
+            waitingPreview || previewBitmap != null || previewMessage.isNotBlank()
+        )
+    }
+
     private fun pulsePortrait(context: Context) {
         val view = portraitView ?: return
-        if (view.visibility != View.VISIBLE || !view.isAttachedToWindow ||
-            (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled())) return
+        if (!motionAllowed(context, view)) return
         view.animate().cancel()
         view.translationY = -dp(context, 4).toFloat()
         view.animate().translationY(0f).setDuration(240L).start()
@@ -819,9 +846,12 @@ object RavenGoblinVisionOverlay {
                             } catch (_: Throwable) {}
                         } else {
                             collapseRunnable?.let(handler::removeCallbacks)
+                            pendingRunnable?.let(handler::removeCallbacks)
+                            pendingRunnable = null
+                            pendingReaction = null
                             clearPreview()
                             mode = when (mode) {
-                                Mode.CHIP -> if (lastNote.isBlank() && !RavenScreenWatchService.isActive(context)) Mode.FEED else Mode.COMMENT
+                                Mode.CHIP -> Mode.COMMENT
                                 Mode.COMMENT -> Mode.FEED
                                 Mode.FEED -> Mode.CHIP
                             }
