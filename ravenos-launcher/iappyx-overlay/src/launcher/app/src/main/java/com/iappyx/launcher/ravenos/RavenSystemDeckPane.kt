@@ -5,6 +5,9 @@ import android.media.AudioManager
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.ArrayAdapter
+import android.widget.AdapterView
+import android.widget.Spinner
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -20,6 +23,7 @@ class RavenSystemDeckPane(
     private lateinit var readinessView: TextView
     private lateinit var navigationView: TextView
     private lateinit var hauntView: TextView
+    private lateinit var hauntSelector: Spinner
     private lateinit var traceView: TextView
     private lateinit var integrityView: TextView
 
@@ -29,81 +33,30 @@ class RavenSystemDeckPane(
         root.setPadding(px(22), px(24), px(22), px(40))
         addView(root, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
-        root.addView(text("RAVENOS SYSTEM DECK", 27f, Color.WHITE, true))
+        root.addView(text("RavenOS Studio", 22f, Color.WHITE, true))
         root.addView(text("native controls first · intelligence optional", 12f, Color.LTGRAY, false), top(3))
         root.addView(text("Raven Menu makes gestures optional. AI / Widgets / Wallpapers / Transitions / Icons stay in the tabs above.", 12f, 0xFFB8B8C8.toInt(), false), top(12))
-
-        root.addView(section("NAVIGATION / ERGONOMICS"), top(24))
-        navigationView = text(RavenGesturePrefs.summary(activity), 12f, 0xFFD5D5DF.toInt(), true)
-        root.addView(navigationView, top(8))
-        root.addView(text("Tap the small R edge tab from anywhere in RavenOS for explicit navigation. Long-press it for gesture settings. Vertical gestures can be remapped or disabled completely.", 11f, 0xFFAAAABA.toInt(), false), top(4))
-        root.addView(button("OPEN RAVEN MENU") {
-            RavenMenu.open(activity)
-        }, top(8))
-        root.addView(button("CONFIGURE GESTURES") {
-            RavenGesturePrefs.showDialog(activity)
-            updateNavigation()
-        }, top(6))
-        root.addView(button("RESET GESTURES") {
-            RavenGesturePrefs.reset(activity)
-            updateNavigation()
-            RavenOfficeBarService.signal(activity, "NAVIGATION", "gesture-defaults-restored")
-        }, top(6))
-
-        root.addView(section("ACTIVATION / SURVIVAL"), top(26))
-        readinessView = text(readinessText(), 12f, 0xFFD5D5DF.toInt(), false)
-        root.addView(readinessView, top(8))
-        root.addView(button("MAKE RAVENOS DEFAULT HOME") {
-            RavenPermissionDeck.requestDefaultHome(activity)
-            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "default-home-requested")
-        }, top(10))
-        root.addView(button("WAKE OFFICE BAR") {
-            RavenPermissionDeck.ensureOfficeBarNotifications(activity)
-            RavenOfficeBarService.enable(activity)
-            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "office-bar-wake")
-            updateReadiness()
-            updateIntegrity()
-        }, top(6))
-        root.addView(button("SLEEP OFFICE BAR") {
-            RavenOfficeBarService.disable(activity)
-            updateReadiness()
-            updateIntegrity()
-        }, top(6))
-        root.addView(button("BACKGROUND / BATTERY SURVIVAL") {
-            RavenPermissionDeck.openBatteryOptimization(activity)
-        }, top(6))
-        root.addView(button("RUN LOCAL RAVENOS CANARY") {
-            val snap = RavenAwarenessStatus.snapshot(activity)
-            readinessView.text = readinessText(snap) + "\n\nLOCAL CANARY: ${snap.compact()}"
-            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "canary:${snap.passed}/${snap.total}")
-            updateIntegrity()
-        }, top(6))
 
         root.addView(section("HAUNT INTENSITY"), top(28))
         hauntView = text(hauntText(), 13f, 0xFFD5D5DF.toInt(), true)
         root.addView(hauntView, top(8))
         root.addView(text("Presentation intensity never grants permissions. CALM/LIVED-IN suppress Follow-Me; HAUNTED and above may project it only if Raven separately enabled overlay access and Follow-Me Office.", 11f, 0xFFAAAABA.toInt(), false), top(4))
-        val hauntRow = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        val modes = RavenHauntMode.entries
+        hauntSelector = Spinner(activity).apply {
+            contentDescription = "Haunt intensity"
+            adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, modes.map { it.label }).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            setSelection(RavenHauntModeStore.get(activity).ordinal, false)
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    val mode = modes.getOrNull(position) ?: return
+                    if (mode != RavenHauntModeStore.get(activity)) setHaunt(mode)
+                }
+            }
         }
-        hauntRow.addView(button("CALM") { setHaunt(RavenHauntMode.CALM) }, weight())
-        hauntRow.addView(button("HAUNTED") { setHaunt(RavenHauntMode.HAUNTED) }, weight())
-        hauntRow.addView(button("FERAL") { setHaunt(RavenHauntMode.FERAL) }, weight())
-        root.addView(hauntRow, top(10))
-        val hauntRow2 = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        hauntRow2.addView(button("LIVED-IN") { setHaunt(RavenHauntMode.LIVED_IN) }, weight())
-        hauntRow2.addView(button("APOCALYPSE") { setHaunt(RavenHauntMode.APOCALYPSE) }, weight())
-        hauntRow2.addView(button("CYCLE") {
-            val next = RavenHauntModeStore.cycle(activity)
-            RavenOfficeBarService.setHaunt(activity, next)
-            updateHaunt()
-            updateIntegrity()
-        }, weight())
-        root.addView(hauntRow2, top(6))
+        root.addView(hauntSelector, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, px(52)))
 
         root.addView(section("LOCAL COMMENTARY PILOT"), top(28))
         val localStatus = text("", 12f, 0xFFD5D5DF.toInt(), true)
@@ -115,51 +68,12 @@ class RavenSystemDeckPane(
         refreshLocalStatus()
         root.addView(localStatus, top(8))
         root.addView(text("Optional session-only llama-server on this device (127.0.0.1:9931). Only resident, event type, role, bounded style notes and coarse screen/audio/motion facts are sent. No screenshots, notification bodies or private memory. If unavailable, normal commentary remains. Reopening the app process defaults to OFF.", 11f, 0xFFAAAABA.toInt(), false), top(4))
-        root.addView(button("ENABLE LOCAL LLAMA PILOT") {
-            RavenLocalCommentary.install(RavenLlamaLocalProvider)
+        fun localActionLabel() = if (RavenCommentaryProvider.current() == null) "Enable local model" else "Disable local model"
+        root.addView(button(localActionLabel()) { view ->
+            RavenLocalCommentary.install(if (RavenCommentaryProvider.current() == null) RavenLlamaLocalProvider else null)
             refreshLocalStatus()
+            (view as Button).text = localActionLabel()
         }, top(8))
-        root.addView(button("DISABLE LOCAL COMMENTARY") {
-            RavenLocalCommentary.install(null)
-            refreshLocalStatus()
-        }, top(6))
-
-        root.addView(section("OFFICE FLIGHT RECORDER"), top(28))
-        traceView = text(RavenOfficeTraceStore.compact(activity), 11f, 0xFFC8C8D4.toInt(), false)
-        root.addView(traceView, top(8))
-        root.addView(text("Bounded local routing receipts only. No cloud sync, no app body text, no keystrokes.", 10f, 0xFF9292A4.toInt(), false), top(4))
-        root.addView(button("REFRESH OFFICE TRACE") { updateTrace() }, top(8))
-        root.addView(button("CLEAR OFFICE TRACE") {
-            RavenOfficeTraceStore.clear(activity)
-            updateTrace()
-            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "office-trace-cleared")
-        }, top(6))
-
-        root.addView(section("SURFACE INTEGRITY"), top(28))
-        integrityView = text(RavenSurfaceIntegrity.compact(activity), 10f, 0xFFC8C8D4.toInt(), false)
-        root.addView(integrityView, top(8))
-        root.addView(text("RENDERED = RavenOS updated an owned native View. POSTED = Android accepted the Office Bar foreground notification. DISPATCHED = state was sent to a WebView/cross-process channel. CONSUMED = RavenOS-owned JavaScript applied the canonical state and called back with its exact updatedAt. No optimistic sync claims.", 10f, 0xFF9292A4.toInt(), false), top(4))
-        root.addView(button("REFRESH SURFACE INTEGRITY") { updateIntegrity() }, top(8))
-        root.addView(button("CLEAR SURFACE INTEGRITY") {
-            RavenSurfaceIntegrity.clear(activity)
-            updateIntegrity()
-        }, top(6))
-
-        root.addView(section("AUDIO"), top(28))
-        rebuildAudio()
-
-        root.addView(section("OFFICE BAR"), top(28))
-        root.addView(text("The always-on Office Bar changes owner, emoji, accent and deterministic author's note as RavenOS context changes.", 13f, 0xFFD5D5DF.toInt(), false), top(8))
-        root.addView(button("ENABLE OFFICE BAR NOTIFICATIONS") {
-            RavenPermissionDeck.ensureOfficeBarNotifications(activity)
-            RavenOfficeBarService.enable(activity)
-            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "notification-permission-requested")
-            updateIntegrity()
-        }, top(10))
-        root.addView(button("PING SYSTEM DECK") {
-            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "manual-ping")
-            updateIntegrity()
-        }, top(6))
 
         root.addView(section("MAX AWARENESS · EXPLICIT AND REVOCABLE"), top(28))
         root.addView(text("RavenOS can become aggressively context-aware without hiding what it can see. Each Android special-access lane is granted separately and can be revoked in Settings.", 13f, 0xFFD5D5DF.toInt(), false), top(8))
@@ -197,6 +111,93 @@ class RavenSystemDeckPane(
         root.addView(button("APP PERMISSION DETAILS") {
             RavenPermissionDeck.openAppDetails(activity)
         }, top(8))
+
+        val setup = expandable("Launcher setup and Office")
+        setup.addView(section("NAVIGATION / ERGONOMICS"), top(24))
+        navigationView = text(RavenGesturePrefs.summary(activity), 12f, 0xFFD5D5DF.toInt(), true)
+        setup.addView(navigationView, top(8))
+        setup.addView(text("Tap the small R edge tab from anywhere in RavenOS for explicit navigation. Long-press it for gesture settings. Vertical gestures can be remapped or disabled completely.", 11f, 0xFFAAAABA.toInt(), false), top(4))
+        setup.addView(button("OPEN RAVEN MENU") {
+            RavenMenu.open(activity)
+        }, top(8))
+        setup.addView(button("CONFIGURE GESTURES") {
+            RavenGesturePrefs.showDialog(activity)
+            updateNavigation()
+        }, top(6))
+        setup.addView(button("RESET GESTURES") {
+            RavenGesturePrefs.reset(activity)
+            updateNavigation()
+            RavenOfficeBarService.signal(activity, "NAVIGATION", "gesture-defaults-restored")
+        }, top(6))
+
+        setup.addView(section("ACTIVATION / SURVIVAL"), top(26))
+        readinessView = text(readinessText(), 12f, 0xFFD5D5DF.toInt(), false)
+        setup.addView(readinessView, top(8))
+        setup.addView(button("MAKE RAVENOS DEFAULT HOME") {
+            RavenPermissionDeck.requestDefaultHome(activity)
+            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "default-home-requested")
+        }, top(10))
+        setup.addView(button("WAKE OFFICE BAR") {
+            RavenPermissionDeck.ensureOfficeBarNotifications(activity)
+            RavenOfficeBarService.enable(activity)
+            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "office-bar-wake")
+            updateReadiness()
+            updateIntegrity()
+        }, top(6))
+        setup.addView(button("SLEEP OFFICE BAR") {
+            RavenOfficeBarService.disable(activity)
+            updateReadiness()
+            updateIntegrity()
+        }, top(6))
+        setup.addView(button("BACKGROUND / BATTERY SURVIVAL") {
+            RavenPermissionDeck.openBatteryOptimization(activity)
+        }, top(6))
+        setup.addView(button("RUN LOCAL RAVENOS CANARY") {
+            val snap = RavenAwarenessStatus.snapshot(activity)
+            readinessView.text = readinessText(snap) + "\n\nLOCAL CANARY: ${snap.compact()}"
+            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "canary:${snap.passed}/${snap.total}")
+            updateIntegrity()
+        }, top(6))
+
+        setup.addView(section("OFFICE BAR"), top(28))
+        setup.addView(text("The always-on Office Bar changes owner, emoji, accent and deterministic author's note as RavenOS context changes.", 13f, 0xFFD5D5DF.toInt(), false), top(8))
+        setup.addView(button("ENABLE OFFICE BAR NOTIFICATIONS") {
+            RavenPermissionDeck.ensureOfficeBarNotifications(activity)
+            RavenOfficeBarService.enable(activity)
+            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "notification-permission-requested")
+            updateIntegrity()
+        }, top(10))
+        setup.addView(button("PING SYSTEM DECK") {
+            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "manual-ping")
+            updateIntegrity()
+        }, top(6))
+
+        val audioPanel = expandable("Audio controls")
+        rebuildAudio(audioPanel)
+
+        val diagnostics = expandable("Advanced diagnostics")
+        diagnostics.addView(section("OFFICE FLIGHT RECORDER"), top(28))
+        traceView = text(RavenOfficeTraceStore.compact(activity), 11f, 0xFFC8C8D4.toInt(), false)
+        diagnostics.addView(traceView, top(8))
+        diagnostics.addView(text("Bounded local routing receipts only. No cloud sync, no app body text, no keystrokes.", 10f, 0xFF9292A4.toInt(), false), top(4))
+        diagnostics.addView(button("REFRESH OFFICE TRACE") { updateTrace() }, top(8))
+        diagnostics.addView(button("CLEAR OFFICE TRACE") {
+            RavenOfficeTraceStore.clear(activity)
+            updateTrace()
+            RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "office-trace-cleared")
+        }, top(6))
+
+        diagnostics.addView(section("SURFACE INTEGRITY"), top(28))
+        integrityView = text(RavenSurfaceIntegrity.compact(activity), 10f, 0xFFC8C8D4.toInt(), false)
+        diagnostics.addView(integrityView, top(8))
+        diagnostics.addView(text("RENDERED = RavenOS updated an owned native View. POSTED = Android accepted the Office Bar foreground notification. DISPATCHED = state was sent to a WebView/cross-process channel. CONSUMED = RavenOS-owned JavaScript applied the canonical state and called back with its exact updatedAt. No optimistic sync claims.", 10f, 0xFF9292A4.toInt(), false), top(4))
+        diagnostics.addView(button("REFRESH SURFACE INTEGRITY") { updateIntegrity() }, top(8))
+        diagnostics.addView(button("CLEAR SURFACE INTEGRITY") {
+            RavenSurfaceIntegrity.clear(activity)
+            updateIntegrity()
+        }, top(6))
+
+
     }
 
     fun refresh() {
@@ -205,7 +206,6 @@ class RavenSystemDeckPane(
         updateHaunt()
         updateTrace()
         updateIntegrity()
-        RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "refresh")
     }
 
     private fun setHaunt(mode: RavenHauntMode) {
@@ -221,6 +221,9 @@ class RavenSystemDeckPane(
 
     private fun updateHaunt() {
         hauntView.text = hauntText()
+        val position = RavenHauntModeStore.get(activity).ordinal
+        if (::hauntSelector.isInitialized && hauntSelector.selectedItemPosition != position)
+            hauntSelector.setSelection(position, false)
     }
 
     private fun updateTrace() {
@@ -255,12 +258,12 @@ class RavenSystemDeckPane(
 
     private fun onOff(value: Boolean): String = if (value) "ON" else "OFF"
 
-    private fun rebuildAudio() {
+    private fun rebuildAudio(panel: LinearLayout) {
         val state = RavenSystemDeck.snapshot(activity)
-        addSlider("MEDIA", state.media.percent) { RavenSystemDeck.setMediaPercent(activity, it) }
-        addSlider("RING", state.ring.percent) { RavenSystemDeck.setRingPercent(activity, it) }
-        addSlider("ALARM", state.alarm.percent) { RavenSystemDeck.setAlarmPercent(activity, it) }
-        addSlider("NOTIFICATIONS", state.notification.percent) { RavenSystemDeck.setNotificationPercent(activity, it) }
+        addSlider(panel, "MEDIA", state.media.percent) { RavenSystemDeck.setMediaPercent(activity, it) }
+        addSlider(panel, "RING", state.ring.percent) { RavenSystemDeck.setRingPercent(activity, it) }
+        addSlider(panel, "ALARM", state.alarm.percent) { RavenSystemDeck.setAlarmPercent(activity, it) }
+        addSlider(panel, "NOTIFICATIONS", state.notification.percent) { RavenSystemDeck.setNotificationPercent(activity, it) }
 
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -269,12 +272,12 @@ class RavenSystemDeckPane(
         row.addView(modeButton("NORMAL", AudioManager.RINGER_MODE_NORMAL), weight())
         row.addView(modeButton("VIBRATE", AudioManager.RINGER_MODE_VIBRATE), weight())
         row.addView(modeButton("SILENT", AudioManager.RINGER_MODE_SILENT), weight())
-        root.addView(row, top(14))
+        panel.addView(row, top(14))
     }
 
-    private fun addSlider(label: String, initial: Int, setter: (Int) -> Unit) {
+    private fun addSlider(panel: LinearLayout, label: String, initial: Int, setter: (Int) -> Unit) {
         val labelView = text("$label  $initial%", 13f, Color.WHITE, true)
-        root.addView(labelView, top(13))
+        panel.addView(labelView, top(13))
         val seek = SeekBar(activity).apply {
             max = 100
             progress = initial
@@ -288,11 +291,25 @@ class RavenSystemDeckPane(
                 }
             })
         }
-        root.addView(seek, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        panel.addView(seek, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
     private fun modeButton(label: String, mode: Int): Button = button(label) {
         RavenSystemDeck.setRingerMode(activity, mode)
+    }
+
+    private fun expandable(label: String): LinearLayout {
+        val panel = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        root.addView(button("$label ▸") { view ->
+            val opening = panel.visibility != View.VISIBLE
+            panel.visibility = if (opening) View.VISIBLE else View.GONE
+            (view as Button).text = "$label " + if (opening) "▾" else "▸"
+        }, top(12))
+        root.addView(panel, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        return panel
     }
 
     private fun section(label: String): TextView = text(label, 15f, 0xFFFF5AAE.toInt(), true)

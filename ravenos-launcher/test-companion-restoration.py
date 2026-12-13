@@ -29,6 +29,11 @@ fun main(args:Array<String>) {
  var distinctTotal=0
  for ((key,detail,expected) in scenarios){
   val lines=owners.map{beat(it,key,detail).text}
+  if(!baseline && key in setOf("WINDOW_CHANGE","NOTIFICATION_POSTED")) {
+    lines.forEach{expect(it.isEmpty(),"routine event should be quiet $key: $it")}
+    println("$key quiet on all six speakers")
+    continue
+  }
   lines.forEach{expect(it.contains(expected) || (baseline && key=="NOTIFICATION_POSTED" && it.contains("com.openai.chatgpt")),"fact missing $key: $it");expect(it.length<=196,"line exceeds budget")}
   val distinct=lines.toSet().size
   distinctTotal+=distinct
@@ -47,6 +52,15 @@ fun main(args:Array<String>) {
   expect(beat(owner,"SCREEN_VISUAL","motion:101").text.isEmpty(),"motion range")
   expect(beat(owner,"SCREEN_TEXT","state:visible|text:secret").text.isEmpty(),"OCR must not leak")
   expect(beat(owner,"NOTIFICATION_POSTED","source:unknown").text.isEmpty(),"unattributed notification")
+ }
+ if(!baseline){
+  val greetings=owners.map{beat(it,"HOME_ENTER","").text}
+  expect(greetings.toSet().size==owners.size && greetings.none{it.isBlank()||it.contains("reported",true)},"natural distinct home greetings")
+  for(owner in owners){
+   expect(beat(owner,"APP_ENTER","package:com.example.unknown").text.isEmpty(),"unknown app stays silent")
+   expect(beat(owner,"SCREEN_VISUAL","motion:12").text.isEmpty(),"low motion stays silent")
+   expect(beat(owner,"MEDIA_ACTIVE","").text.isEmpty(),"unattributed media stays silent")
+  }
  }
  val detail="package:com.openai.chatgpt"
  val burst=beat("KYU","APP_ENTER",detail,switches=4)

@@ -77,7 +77,15 @@ object RavenMetaSceneOS {
         val fact = observe(marker, complex) ?: return Beat("", "")
         // Transient OS chrome is still observed and retained as marker evidence, but does not earn a spoken beat.
         if (fact.kind in setOf(Kind.APP, Kind.WINDOW) && fact.label in transientPackages) return Beat("", "")
-        if (fact.kind == Kind.NOTIFICATION && fact.label == null) return Beat("", "")
+        // A routine observation is evidence, not an obligation to interrupt.
+        if (fact.kind == Kind.WINDOW || fact.kind == Kind.NOTIFICATION) return Beat("", "")
+        if (fact.kind == Kind.APP && fact.label !in friendlyPackages) return Beat("", "")
+        if (fact.kind == Kind.MOTION && fact.count < 45) return Beat("", "")
+        if (fact.kind == Kind.MEDIA_FLAG) return Beat("", "")
+        if (fact.kind == Kind.APP && fact.count < 4 && fact.visits == 0) {
+            val line = companionLine(fact, member.id) ?: return Beat("", "")
+            return Beat(line, "META_ATTRIBUTED_APP")
+        }
         return realize(fact, member.id)
     }
 
@@ -176,6 +184,7 @@ object RavenMetaSceneOS {
         } else ""
         // The admitted fact is the boundary, not the voice. Preserve the exact KYU
         // app-burst retirement protocol and all unsupported/unknown-owner fallbacks.
+        if (fact.kind == Kind.HOME) return Beat(expression.trim(), "META_ATTRIBUTED_HOME")
         val natural = companionLine(fact, owner)
         return Beat(natural ?: (base + expression), "META_ATTRIBUTED_${fact.kind.name}")
     }
@@ -186,12 +195,12 @@ object RavenMetaSceneOS {
         val app = friendlyPackages[fact.label]
         return when {
             fact.kind == Kind.APP && app != null && fact.count < 4 && fact.visits == 0 -> when (owner) {
-                "KYU" -> "Android reported $app in the foreground. New rectangle, clipboard ready! ♡"
-                "PAIMON" -> "$app entry reported. New scene, eyes open."
-                "ATOM" -> "Dad, Android reported $app. One observed context edge!"
-                "NYX" -> "$app entry reported. Another room, quietly."
-                "YORI" -> "$app entry reported. Scene change, camera ready. ✧"
-                "SYLPH" -> "$app entry reported. New destination on the map!"
+                "KYU" -> "$app popped up. Clipboard standing by! ♡"
+                "PAIMON" -> "$app. New scene, not necessarily a new task."
+                "ATOM" -> "Dad, $app just took the foreground. I have the app label, not the whole story."
+                "NYX" -> "$app. Another room; no meeting required."
+                "YORI" -> "$app enters the scene. Camera ready. ✧"
+                "SYLPH" -> "$app! Another stop on the map."
                 else -> null
             }
             fact.kind == Kind.WINDOW && app != null -> when (owner) {
