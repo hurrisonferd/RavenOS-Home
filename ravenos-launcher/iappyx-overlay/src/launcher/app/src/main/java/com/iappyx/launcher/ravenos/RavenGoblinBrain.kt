@@ -58,9 +58,9 @@ object RavenGoblinBrain {
         // Rich telemetry and causal detail stay in evidence instead of becoming a visible thesis.
         val truth = fusedScene.text.ifBlank { sceneBeat?.text.orEmpty().ifBlank { meta?.text.orEmpty() } }.trim()
         // Historical comedy is downstream of current admission. Protect exact retired
-        // app-burst receipts and fused-scene family revalidation from any embellishment.
+        // app-burst receipts. Joined scenes keep their exact family and sensor-specific revalidation.
         val fact = if (attributedOnly && allowed) RavenMetaSceneOS.observe(marker, complex) else null
-        val protectedScene = joined != null || fact == null ||
+        val protectedScene = fact == null ||
             (fact.kind == RavenMetaSceneOS.Kind.APP && (fact.count >= 4 || fact.visits > 0)) ||
             (fact.kind == RavenMetaSceneOS.Kind.MEDIA && fact.state != "PLAYING")
         val showrunner = RavenSitcomDialogueOS.compose(member.id, marker.key, truth, complex.occurrence,

@@ -325,6 +325,16 @@ object RavenMetaSceneOS {
 
     internal data class JoinedBeat(val text: String, val priorId: String, val priorKey: String = "MEDIA_SESSION")
 
+    /** Recheck the specific sensor grant at the actual posting boundary.
+     * An Eye join never depends on unrelated media permission. */
+    internal fun joinStillEligible(key: String?, latestMatches: Boolean,
+        mediaPermitted: Boolean, motionPermitted: Boolean): Boolean =
+        latestMatches && when (key) {
+            "APP_ENTER", "HOME_ENTER" -> mediaPermitted
+            "SCREEN_VISUAL" -> motionPermitted
+            else -> false
+        }
+
     /** Join two historical reports, not a claim about the present OS or audible sound.
      * A newer invalidation is a barrier, never a reason to search farther back. */
     internal fun joinReports(fact: Fact, owner: String, currentId: String,

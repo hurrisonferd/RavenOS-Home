@@ -15,3 +15,7 @@ Office, Meta Goblin and Orb are selectable views of the same existing overlay. O
 ## Third slice
 
 The complete historical Mayhem ownerLines function is recovered verbatim apart from its unused event parameter/name: 36 owner pools, three options per owner. The separate admission table selects only lines whose premises fit current coarse evidence. Fault, multi-witness, recovery, and screen-content-dependent assertions stay inactive unless their actual evidence route exists. Original chemistry table restored; pair counts are session-only, bounded, and settled only after existing post-once acknowledgement. Secondary speakers render independently in their own accent/owner line; flattened history retains the exact attributed suffix. No additional sensing, persistence or effect authority.
+
+## Fourth slice — awareness revalidation
+
+Corrected the current native settlement defect: all scene joins were revalidated against media permission, even the independently permitted Eye-motion route. Revalidation now uses the exact latest admitted marker and the appropriate current grant; Eye must still be active, visible and unlocked. Fused scenes can receive safe historical commentary without changing their factual prefix or their exact freshness family. Forty exhaustive permission/freshness combinations are added to the existing join regression. No OCR or capture authority is expanded.

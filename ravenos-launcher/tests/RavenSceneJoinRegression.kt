@@ -92,6 +92,16 @@ fun main() {
     rejectMotion(listOf(a,eye.copy(detail=eye.detail.replace("67","68"))))
     rejectMotion(listOf(a,eye.copy(detail=eye.detail.replace("cloud:false","cloud:true"))))
     rejectMotion(listOf(a.copy(detail="package:com.unknown.app"),eye))
+    for (key in listOf("APP_ENTER","HOME_ENTER","SCREEN_VISUAL","WINDOW_CHANGE",null))
+        for (latest in listOf(false,true)) for (mediaAllowed in listOf(false,true)) for (motionAllowed in listOf(false,true)) {
+            val expectedJoin = latest && when(key) {
+                "APP_ENTER","HOME_ENTER" -> mediaAllowed
+                "SCREEN_VISUAL" -> motionAllowed
+                else -> false
+            }
+            expect(RavenMetaSceneOS.joinStillEligible(key,latest,mediaAllowed,motionAllowed)==expectedJoin,
+                "sensor-specific post boundary $key/$latest/$mediaAllowed/$motionAllowed")
+        }
     println("PASS: $assertions assertions; ${timeline.size} reports over 300s; $positive eligible and $negative invalidated app/Home events; ${outputs.size} distinct joined lines; 25 focused negative controls")
     println(RavenMetaSceneOS.joinReports(app,"KYU","a",listOf(m,a))!!.text)
 }
