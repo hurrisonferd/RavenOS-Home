@@ -82,5 +82,10 @@ fun main() {
     expect(RavenSitcomDialogueOS.lootOptions("KYU","APP_ENTER","x".repeat(340),10).isEmpty())
     expect(RavenDialogueContextOS.topicsForSnapshot("video subtitles") == listOf("Video"))
     expect(RavenDialogueContextOS.topicsForSnapshot("email message") == listOf("Communication"))
+    expect(RavenDialogueContextOS.topicsForSnapshot("RavenOS stack trace")==listOf("RavenOS self-reference","Engineering diagnostics"))
+    expect("imaginary writers' room" in RavenContextualDialogueBank.preview("KYU","dialogue commentary private-987"))
+    expect("private-987" !in RavenContextualDialogueBank.preview("KYU","dialogue commentary private-987"))
+    expect("AHTI:" in RavenContextualDialogueBank.preview("AHTI","music"))
+    expect("build result inferred" in RavenContextualDialogueBank.preview("ATOM","compile"))
     println("$checks Showrunner checks passed")
 }

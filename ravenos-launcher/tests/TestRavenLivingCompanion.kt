@@ -33,6 +33,31 @@ fun main() {
     expect(!RavenOrbPresentation.ambientGapAllows(10000,19999))
     expect(RavenOrbPresentation.ambientGapAllows(10000,20000))
     expect(!RavenOrbPresentation.ambientGapAllows(10000,9999))
+    val context=android.content.Context()
+    val mode=RavenHauntMode.APOCALYPSE
+    fun marker(id:String,at:Long,key:String="APP_ENTER") =
+        RavenMarkerBus.Marker(id,key,"fixture-$id",at,9,emptySet())
+    val complex=RavenComplexEventOS.Result(1,emptySet())
+    var notifications=0
+    fun post(m:RavenMarkerBus.Marker,at:Long=m.at,ambient:Boolean=true,
+        generation:Long=RavenInterruptibilityOS.sessionQuietGeneration()) =
+        RavenInterruptibilityOS.postOnce(context,m,generation,at,ambient,ambient){notifications++}
+    expect(post(marker("a",10000)))
+    expect(!RavenInterruptibilityOS.allow(context,marker("early",19999),complex,mode,false))
+    expect(!post(marker("early",19999)))
+    expect(post(marker("neutral",15000),ambient=false))
+    expect(post(marker("b",20000)))
+    expect(!post(marker("b",30000)))
+    expect(!post(marker("backward",19000)))
+    val generation=RavenInterruptibilityOS.sessionQuietGeneration()
+    val lease=RavenInterruptibilityOS.beginSessionQuiet()
+    expect(!post(marker("quiet",30000),generation=generation))
+    RavenInterruptibilityOS.endSessionQuiet(lease)
+    expect(!post(marker("stale-generation",30000),generation=generation))
+    expect(post(marker("after-quiet",30000)))
+    expect(notifications==4)
+    expect(!post(marker("expired",30000),at=40001))
+    RavenInterruptibilityOS.clear(context)
     RavenSitcomDirectorOS.clear()
     val counts=mutableMapOf<Pair<String,String>,Int>()
     val used=mutableSetOf<String>()
@@ -48,7 +73,8 @@ fun main() {
         val n=(counts[k]?:0)+1
         counts[k]=n
         val quiet=i%17==0; val boundary=i%23==0; val protected=i%29==0
-        val accepted=RavenOrbPresentation.ambientGapAllows(last,now)
+        val m=marker("m"+i,now,event)
+        val accepted=RavenInterruptibilityOS.allow(context,m,RavenComplexEventOS.Result(n,emptySet()),mode,quiet)
         val before=RavenSitcomDirectorOS.memorySizes()
         val result=beat(owner,event,n,accepted,quiet,boundary,protected)
         expect(result.text.isEmpty() || result.text.startsWith(truth))
@@ -56,6 +82,7 @@ fun main() {
         expect(result.secondaryOwner==null || (result.secondaryOwner in roster && result.secondaryOwner!=owner))
         expect(before==RavenSitcomDirectorOS.memorySizes())
         if (!accepted || quiet || boundary || protected || result.gene.isBlank()) continue
+        expect(post(m))
         if(last!=0L) expect(now-last>=10000L)
         if(result.gene==previousGene) repeated++
         previousGene=result.gene

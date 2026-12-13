@@ -24,7 +24,11 @@ internal object RavenOrbPack {
         }
         return out.toByteArray()
     }
-    fun read(input: InputStream): ByteArray = bounded(input, 1_048_576).also { verify(it) }
+    fun readAndVerify(input: InputStream): Pair<ByteArray,Map<String,ByteArray>> {
+        val bytes = bounded(input,1_048_576)
+        return bytes to verify(bytes)
+    }
+    fun read(input: InputStream): ByteArray = readAndVerify(input).first
     fun verify(pack: ByteArray): Map<String, ByteArray> {
         require(pack.size in 1..1_048_576)
         val verified = linkedMapOf<String, ByteArray>()

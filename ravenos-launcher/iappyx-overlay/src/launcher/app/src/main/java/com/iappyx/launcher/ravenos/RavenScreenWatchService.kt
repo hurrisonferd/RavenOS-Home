@@ -67,7 +67,18 @@ class RavenScreenWatchService : Service() {
         getSystemService(PowerManager::class.java)?.isInteractive == true &&
             getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false
     private var lastSample: IntArray? = null
+    private var scratchSamples = IntArray(256)
+    private var stableSamples = 0
     private var lastHash: Long = 0L
+    private fun resetVisualSamples() {
+        lastSample?.fill(0)
+        lastSample = null
+        scratchSamples.fill(0)
+        stableSamples = 0
+        lastHash = 0L
+        lastAnalyzeAt = 0L
+        ignoreFrames = 0
+    }
     private var lastAnalyzeAt = 0L
     private var lastEmitAt = 0L
     private var ignoreFrames = 0
@@ -81,9 +92,9 @@ class RavenScreenWatchService : Service() {
                 updateEyeStatus("Selected app hidden · capture paused")
                 cancelSnapshot("Selected content is not visible")
                 RavenGoblinVisionOverlay.clearScreenPreview(this@RavenScreenWatchService)
-                lastSample = null
+                resetVisualSamples()
             } else if (active) {
-                lastSample = null
+                resetVisualSamples()
                 updateEyeStatus("Waiting for permitted pixels")
             }
         }
@@ -101,7 +112,7 @@ class RavenScreenWatchService : Service() {
                     virtualDisplay?.surface = next.surface
                     old?.setOnImageAvailableListener(null, null)
                     old?.close()
-                    lastSample = null
+                    resetVisualSamples()
                     updateEyeStatus("Screen resized · waiting for pixels")
                 } catch (_: Exception) {
                     stopInternal(explicit = false)
@@ -281,7 +292,7 @@ class RavenScreenWatchService : Service() {
         val constrained = power == null || power.isPowerSaveMode ||
             (android.os.Build.VERSION.SDK_INT >= 29 &&
                 power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE)
-        val interval = RavenOrbPresentation.captureIntervalMs(RavenHauntModeStore.get(this).name, constrained)
+        val interval = RavenOrbPresentation.captureIntervalMs(RavenHauntModeStore.get(this).name, constrained,stableSamples)
         if (now - lastAnalyzeAt < interval) return
         lastAnalyzeAt = now
         if (ignoreFrames > 0) {
@@ -295,7 +306,7 @@ class RavenScreenWatchService : Service() {
         if (pixelStride <= 0 || rowStride <= 0) return
 
         val grid = 16
-        val samples = IntArray(grid * grid)
+        val samples = scratchSamples
         var sumLum = 0L
         var sumR = 0L
         var sumG = 0L
@@ -318,7 +329,13 @@ class RavenScreenWatchService : Service() {
                 sumB += b
             }
         }
-        if (idx < 32) return
+        // An incomplete grid cannot be aligned with a prior grid.
+        if (idx != grid * grid) {
+            currentMotion = null
+            resetVisualSamples()
+            lastAnalyzeAt = now // do not busy-loop over an unavailable view
+            return
+        }
         // Uniform frames are ambiguous (blank, protected, or a legitimately plain view).
         // Never claim a protected or blank frame is readable.
         var low = 255
@@ -329,7 +346,8 @@ class RavenScreenWatchService : Service() {
         }
         if (high < 8 || high - low < 3) {
             currentMotion = null
-            lastSample = null
+            resetVisualSamples()
+            lastAnalyzeAt = now // retain the analyzer throttle on uniform frames
             updateEyeStatus("Blank or uniform view · no readable pixels established")
             return
         }
@@ -353,6 +371,7 @@ class RavenScreenWatchService : Service() {
             val delta = (deltaSum / n.coerceAtLeast(1)).toInt()
             val hashDistance = java.lang.Long.bitCount(hash xor lastHash)
             val meaningful = motion >= 18 || delta >= 20 || hashDistance >= 22
+            stableSamples = if (meaningful) 0 else (stableSamples + 1).coerceAtMost(3)
             if (meaningful && now - lastEmitAt >= 3000L) {
                 lastEmitAt = now
                 ignoreFrames = 2
@@ -366,6 +385,7 @@ class RavenScreenWatchService : Service() {
         }
 
         lastSample = samples
+        scratchSamples = prior ?: IntArray(grid * grid)
         lastHash = hash
     }
 
@@ -474,8 +494,7 @@ class RavenScreenWatchService : Service() {
             try { projection?.stop() } catch (_: Throwable) {}
         }
         projection = null
-        lastSample = null
-        lastHash = 0L
+        resetVisualSamples()
         RavenGoblinVisionOverlay.refreshEye(this)
         if (wasActive) {
             val state = when {

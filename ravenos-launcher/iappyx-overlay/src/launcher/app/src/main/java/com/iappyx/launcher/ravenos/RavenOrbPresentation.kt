@@ -43,6 +43,12 @@ internal object RavenOrbPresentation {
         return if (constrained) maxOf(normal, 5_000L) else normal
     }
 
+    /** Stable coarse pixels reduce analyzer work; explicit snapshot requests bypass this budget. */
+    fun captureIntervalMs(haunt: String, constrained: Boolean, stableSamples: Int): Long {
+        val normal = captureIntervalMs(haunt,constrained)
+        return if (!constrained && stableSamples >= 3) minOf(5000L, normal * 2) else normal
+    }
+
     fun idleDelayMs(haunt: String): Long = when (haunt) {
         "APOCALYPSE" -> 8_000L
         "FERAL" -> 12_000L

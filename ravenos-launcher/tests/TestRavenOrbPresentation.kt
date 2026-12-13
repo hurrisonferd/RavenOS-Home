@@ -53,6 +53,12 @@ fun main() {
         for (expanded in listOf(false,true)) for (age in listOf(-1L,0L,9999L,10000L,60000L))
             expect(RavenOrbPresentation.admitAmbient(dialogue,first,expanded,age) ==
                 (!expanded && (first || dialogue && age >= 10000L)))
+    for (haunt in listOf("CALM","LIVED_IN","HAUNTED","FERAL","APOCALYPSE")) {
+        val normal=RavenOrbPresentation.captureIntervalMs(haunt,false)
+        expect(RavenOrbPresentation.captureIntervalMs(haunt,false,2)==normal)
+        expect(RavenOrbPresentation.captureIntervalMs(haunt,false,3)==minOf(5000L,normal*2))
+        expect(RavenOrbPresentation.captureIntervalMs(haunt,true,10)==5000L)
+    }
     expect(RavenOrbPresentation.captureSize(1080,2400) == (720 to 1600))
     expect(RavenOrbPresentation.captureSize(2400,1080) == (1600 to 720))
     expect(RavenOrbPresentation.captureSize(400,800) == (400 to 800))

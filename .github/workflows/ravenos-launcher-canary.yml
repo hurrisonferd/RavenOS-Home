@@ -208,7 +208,7 @@ jobs:
           SRC=ravenos-launcher/iappyx-overlay/src/launcher/app/src/main/java/com/iappyx/launcher/ravenos
           kotlinc "$SRC/RavenMayhemDialogueBank.kt" "$SRC/RavenSitcomDialogueOS.kt" "$SRC/RavenSitcomDirectorOS.kt" "$SRC/RavenDialogueContextOS.kt" "$SRC/RavenContextualDialogueBank.kt" ravenos-launcher/tests/TestRavenShowrunner.kt -include-runtime -d "$RUNNER_TEMP/showrunner.jar"
           java -jar "$RUNNER_TEMP/showrunner.jar"
-          kotlinc "$SRC/RavenMayhemDialogueBank.kt" "$SRC/RavenSitcomDialogueOS.kt" "$SRC/RavenSitcomDirectorOS.kt" "$SRC/RavenOrbPresentation.kt" ravenos-launcher/tests/TestRavenLivingCompanion.kt -include-runtime -d "$RUNNER_TEMP/living-companion.jar"
+          kotlinc "$SRC/RavenMayhemDialogueBank.kt" "$SRC/RavenSitcomDialogueOS.kt" "$SRC/RavenSitcomDirectorOS.kt" "$SRC/RavenOrbPresentation.kt" "$SRC/RavenInterruptibilityOS.kt" ravenos-launcher/tests/living/Context.kt ravenos-launcher/tests/living/Doubles.kt ravenos-launcher/tests/TestRavenLivingCompanion.kt -include-runtime -d "$RUNNER_TEMP/living-companion.jar"
           java -jar "$RUNNER_TEMP/living-companion.jar"
           kotlinc "$SRC/RavenOrbPresentation.kt" ravenos-launcher/tests/TestRavenOrbPresentation.kt -include-runtime -d "$RUNNER_TEMP/orb-policy.jar"
           java -jar "$RUNNER_TEMP/orb-policy.jar"

@@ -13,7 +13,11 @@ internal object RavenDialogueContextOS {
         "Music" to listOf("music", "track", "song", "album"),
         "Video" to listOf("video", "playback", "subtitles"),
         "Communication" to listOf("message", "conversation", "email"),
-        "Settings" to listOf("settings", "preferences", "configuration")
+        "Settings" to listOf("settings", "preferences", "configuration"),
+        "RavenOS self-reference" to listOf("ravenos", "machine kingdom", "hauntbrain", "bitos"),
+        "Engineering diagnostics" to listOf("exception", "stack trace", "regression", "test failed", "error log"),
+        "Documents" to listOf("document", "spreadsheet", "report", "presentation"),
+        "Games" to listOf("game", "gameplay", "quest", "inventory")
     )
     private val compiled = topics.mapValues { (_, words) -> words.map { word ->
         Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(word) + "(?![\\p{L}\\p{N}])")

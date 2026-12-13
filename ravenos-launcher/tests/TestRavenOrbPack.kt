@@ -18,6 +18,7 @@ fun main(args: Array<String>) {
         return out.toByteArray()
     }
     ok(rejected(byteArrayOf()))
+    ok(runCatching { RavenOrbPack.readAndVerify(ByteArrayInputStream(byteArrayOf())) }.isFailure)
     ok(rejected(byteArrayOf(1,2,3)))
     ok(rejected(ByteArray(1_048_577)))
     ok(rejected(zip()))
@@ -29,6 +30,8 @@ fun main(args: Array<String>) {
     if (args.isNotEmpty()) {
         val pack = File(args.single()).readBytes()
         val verified = RavenOrbPack.verify(pack)
+        val (exact,once)=RavenOrbPack.readAndVerify(ByteArrayInputStream(pack))
+        ok(exact.contentEquals(pack) && once.keys==verified.keys && once.all { (k,v)-> v.contentEquals(verified.getValue(k)) })
         ok(verified.size == 2)
         ok(verified.getValue("kyu-orb-hover.webp").size == 307604)
         ok(verified.getValue("kyu-orb-expressions.png").size == 405696)

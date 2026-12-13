@@ -744,8 +744,17 @@ object RavenGoblinVisionOverlay {
                 view.setImageDrawable(orb)
                 view.contentDescription = if (orb is android.graphics.drawable.AnimatedImageDrawable) "Kyu orb, animated" else "Kyu orb, still expression"
                 view.visibility = View.VISIBLE
-                if (android.os.Build.VERSION.SDK_INT >= 28 && motionAllowed(context, view)) {
-                    (orb as? android.graphics.drawable.AnimatedImageDrawable)?.start()
+                // The first render may precede layout/attachment. Recheck exact
+                // drawable identity and current privacy/power gates after attachment.
+                view.post {
+                    if (portraitView === view && view.drawable === orb && orbMounted &&
+                        android.os.Build.VERSION.SDK_INT >= 28 && motionAllowed(context, view) &&
+                        Settings.canDrawOverlays(context) && RavenFollowMeOverlay.isEnabled(context)) {
+                        (orb as? android.graphics.drawable.AnimatedImageDrawable)?.let {
+                            if (!it.isRunning) it.start()
+                        }
+                        scheduleIdleMotion(context)
+                    }
                 }
             } else if (!orbOnly) {
                 portraitOwner = owner
