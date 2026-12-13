@@ -84,9 +84,9 @@ object RavenHomeAura {
         private fun spec(mode: RavenHauntMode): AuraSpec = when (mode) {
             RavenHauntMode.CALM -> AuraSpec(18, 1.2f, 1)
             RavenHauntMode.LIVED_IN -> AuraSpec(34, 1.7f, 2)
-            RavenHauntMode.HAUNTED -> AuraSpec(58, 2.2f, 3)
-            RavenHauntMode.FERAL -> AuraSpec(86, 3.0f, 4)
-            RavenHauntMode.APOCALYPSE -> AuraSpec(118, 4.0f, 5)
+            RavenHauntMode.HAUNTED -> AuraSpec(36, 1.4f, 2)
+            RavenHauntMode.FERAL -> AuraSpec(42, 1.6f, 2)
+            RavenHauntMode.APOCALYPSE -> AuraSpec(48, 1.8f, 2)
         }
     }
 

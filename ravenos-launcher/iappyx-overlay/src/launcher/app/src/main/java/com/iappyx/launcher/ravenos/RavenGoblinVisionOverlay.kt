@@ -36,7 +36,7 @@ object RavenGoblinVisionOverlay {
 
     private enum class Mode { CHIP, COMMENT, FEED }
 
-    private const val MIN_COMMENT_HOLD_MS = 3_000L
+    private var userExpanded = false
 
     private var wm: WindowManager? = null
     private var root: LinearLayout? = null
@@ -328,20 +328,11 @@ object RavenGoblinVisionOverlay {
         if (reaction.markerId == lastMarkerId) return
         if (waitingPreview || previewBitmap != null || previewMessage.isNotBlank()) return
         val spoken = cleanVisible(reaction.dialogue)
-        if (mode == Mode.COMMENT) {
-            val elapsed = System.currentTimeMillis() - lastCommentAt
-            if (elapsed < MIN_COMMENT_HOLD_MS) {
-                // Empty/no-op packets must not erase a line that is still inside its hold window.
-                if (spoken.isBlank()) return
-                val incoming = PendingReaction(reaction, hauntMode)
-                val queued = pendingReaction
-                if (queued == null || reaction.highlightScore >= queued.reaction.highlightScore) {
-                    pendingReaction = incoming
-                }
-                schedulePendingFlush(context, MIN_COMMENT_HOLD_MS - elapsed)
-                return
-            }
-        }
+        lastHaunt = hauntMode
+        val age = android.os.SystemClock.elapsedRealtime() - lastCommentAt
+        // Never turn silent evidence into visible speaker churn. No ambient backlog.
+        if (!RavenOrbPresentation.admitAmbient(spoken.isNotBlank(), lastMember == null, userExpanded, 
+                if (lastCommentAt == 0L) Long.MAX_VALUE else age)) return
         presentReaction(context, reaction, hauntMode)
     }
 
@@ -352,7 +343,7 @@ object RavenGoblinVisionOverlay {
         lastMarkerId = reaction.markerId
         lastVisualState = reaction.visualState
         mode = if (spoken.isBlank()) Mode.CHIP else Mode.COMMENT
-        if (spoken.isNotBlank()) lastCommentAt = System.currentTimeMillis()
+        if (spoken.isNotBlank()) lastCommentAt = android.os.SystemClock.elapsedRealtime()
         renderCurrent(context)
         if (spoken.isNotBlank()) {
             if (reaction.owner != "KYU" || RavenOrbPresentation.attentionPulse(reaction.owner, reaction.visualState, true)) pulsePortrait(context)
@@ -434,7 +425,7 @@ object RavenGoblinVisionOverlay {
             return
         }
 
-        val accent = readableAccent(member.accent)
+        val accent = readableAccent(if (mode == Mode.CHIP) 0xFFEF86BC.toInt() else member.accent)
         box.background = GradientDrawable().apply {
             cornerRadius = dp(context, if (lastHaunt.ordinal >= RavenHauntMode.FERAL.ordinal) 24 else 18).toFloat()
             setColor(Color.argb(if (lastHaunt.ordinal >= RavenHauntMode.FERAL.ordinal) 247 else 238, 14, 14, 20))
@@ -446,13 +437,13 @@ object RavenGoblinVisionOverlay {
             Mode.CHIP -> {
                 statusView?.apply {
                     visibility = if (RavenScreenWatchService.isActive(context)) View.VISIBLE else View.GONE
-                    text = RavenScreenWatchService.status(context)
+                    text = "Eye active"
                     setTextColor(0xFFBFC0CC.toInt())
                 }
                 ownerView?.apply {
                     visibility = View.VISIBLE
-                    text = lastOwnerLine
-                    textSize = 14f
+                    text = "Meta Goblin"
+                    textSize = 12f
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(accent)
@@ -532,8 +523,8 @@ object RavenGoblinVisionOverlay {
         } else {
             box.elevation = dp(context, 12).toFloat()
         }
-        askView?.visibility = if (comment && !waitingPreview && previewBitmap == null) View.VISIBLE else View.GONE
-        stopView?.visibility = if (comment && RavenScreenWatchService.isActive(context)) View.VISIBLE else View.GONE
+        askView?.visibility = if (comment && userExpanded && !waitingPreview && previewBitmap == null) View.VISIBLE else View.GONE
+        stopView?.visibility = if (comment && userExpanded && RavenScreenWatchService.isActive(context)) View.VISIBLE else View.GONE
         previewView?.apply {
             visibility = if (comment && previewBitmap != null) View.VISIBLE else View.GONE
             setImageBitmap(if (comment) previewBitmap else null)
@@ -556,8 +547,8 @@ object RavenGoblinVisionOverlay {
 
         lp?.let { params ->
             val widthDp = when (mode) {
-                Mode.CHIP -> if (compactOrb) 80 else if (orbMounted) 152 else 196
-                Mode.COMMENT -> if (privatePreview) 308 else 276
+                Mode.CHIP -> if (compactOrb) 80 else if (orbMounted) 152 else 112
+                Mode.COMMENT -> if (privatePreview) 308 else if (userExpanded) 276 else 228
                 Mode.FEED -> if (lastHaunt == RavenHauntMode.APOCALYPSE) 368 else 346
             }
             val available = (context.resources.displayMetrics.widthPixels - dp(context, 16)).coerceAtLeast(dp(context, 72))
@@ -765,18 +756,19 @@ object RavenGoblinVisionOverlay {
 
     private fun scheduleCollapse(context: Context, reaction: RavenReactionPacket, hauntMode: RavenHauntMode) {
         collapseRunnable?.let(handler::removeCallbacks)
-        if (!reaction.interruptible) return
         val runnable = Runnable {
-            if (mode == Mode.COMMENT && !waitingPreview && previewBitmap == null && previewMessage.isBlank()) {
+            if (mode == Mode.COMMENT && !userExpanded && !waitingPreview && previewBitmap == null && previewMessage.isBlank()) {
                 mode = Mode.CHIP
                 renderCurrent(context.applicationContext)
             }
         }
         collapseRunnable = runnable
-        handler.postDelayed(runnable, reaction.lifetimeMs.coerceIn(3_200L, 15_000L))
+        handler.postDelayed(runnable, reaction.lifetimeMs.coerceIn(4_500L, 7_000L))
     }
 
     fun hide() {
+        userExpanded = false
+        lastCommentAt = 0L
         mode = Mode.CHIP
         lastMarkerId = ""
         clearPreview()
@@ -933,11 +925,16 @@ object RavenGoblinVisionOverlay {
                             pendingRunnable = null
                             pendingReaction = null
                             clearPreview()
-                            mode = when (mode) {
-                                Mode.CHIP -> Mode.COMMENT
-                                Mode.COMMENT -> Mode.FEED
-                                Mode.FEED -> Mode.CHIP
+                            if (mode == Mode.COMMENT && !userExpanded) {
+                                // First tap on an ambient line exposes explicit screen controls.
+                            } else {
+                                mode = when (mode) {
+                                    Mode.CHIP -> Mode.COMMENT
+                                    Mode.COMMENT -> Mode.FEED
+                                    Mode.FEED -> Mode.CHIP
+                                }
                             }
+                            userExpanded = mode != Mode.CHIP
                             appContext?.let(::renderCurrent)
                         }
                     }

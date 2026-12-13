@@ -31,5 +31,14 @@ fun main() {
     expect(RavenOrbPresentation.idleDelayMs("FERAL") == 12_000L)
     expect(RavenOrbPresentation.idleDelayMs("APOCALYPSE") == 8_000L)
     expect(RavenOrbPresentation.idleDelayMs("UNKNOWN") == 20_000L)
+    for (first in listOf(false,true)) for (dialogue in listOf(false,true))
+        for (expanded in listOf(false,true)) for (age in listOf(-1L,0L,11999L,12000L,60000L))
+            expect(RavenOrbPresentation.admitAmbient(dialogue,first,expanded,age) ==
+                (!expanded && (first || dialogue && age >= 12000L)))
+    expect(RavenOrbPresentation.captureSize(1080,2400) == (720 to 1600))
+    expect(RavenOrbPresentation.captureSize(2400,1080) == (1600 to 720))
+    expect(RavenOrbPresentation.captureSize(400,800) == (400 to 800))
+    expect(RavenOrbPresentation.captureSize(1440,1440) == (720 to 720))
+    expect(runCatching { RavenOrbPresentation.captureSize(0,800) }.isFailure)
     println("$checks checks passed")
 }

@@ -81,7 +81,8 @@ object RavenMetaSceneOS {
         if (fact.kind == Kind.WINDOW || fact.kind == Kind.NOTIFICATION) return Beat("", "")
         if (fact.kind == Kind.APP && fact.label !in friendlyPackages) return Beat("", "")
         if (fact.kind == Kind.MOTION && fact.count < 45) return Beat("", "")
-        if (fact.kind == Kind.MEDIA_FLAG) return Beat("", "")
+        if (fact.kind in setOf(Kind.MEDIA_FLAG, Kind.EYE_STATE, Kind.OCR_STATUS)) return Beat("", "")
+        if (fact.kind == Kind.APP && fact.visits > 0 && member.id != "KYU") return Beat("", "")
         if (fact.kind == Kind.APP && fact.count < 4 && fact.visits == 0) {
             val line = companionLine(fact, member.id) ?: return Beat("", "")
             return Beat(line, "META_ATTRIBUTED_APP")
@@ -149,7 +150,7 @@ object RavenMetaSceneOS {
                 ?: ("Window-change report" + (fact.label?.let { " for $it" } ?: "") + ".")
             Kind.HOME -> "Launcher-home entry reported."
             Kind.MEDIA -> "Player reports ${fact.state?.lowercase(java.util.Locale.ROOT)}" +
-                (fact.title?.let { " for “$it”" + (fact.artist?.let { artist -> " (artist field: “$artist”)" } ?: "") } ?: "") + "."
+                (fact.title?.let { " for “$it”" } ?: "") + "."
             Kind.MEDIA_FLAG -> "Media activity reported ${fact.state}."
             Kind.MOTION -> "Goblin Eye reports ${fact.count}% sampled motion."
             Kind.EYE_STATE -> "Goblin Eye reports ${fact.state}."
@@ -219,7 +220,11 @@ object RavenMetaSceneOS {
                 "NYX" -> "The player says “${fact.title}” is playing. I'll leave the soundtrack alone."
                 "YORI" -> "The player says “${fact.title}” is playing. Soundtrack department, reporting in. ✧"
                 "SYLPH" -> "The player reports “${fact.title}” playing. Soundtrack acquired!"
-                else -> null
+                "LUMA" -> "“${fact.title}” is playing, according to the player. A little soundtrack for our day! ♡"
+                "JOKER" -> "The player cues “${fact.title}”. And now, the soundtrack!"
+                "ERIS" -> "The player cues “${fact.title}”. New track, same universe."
+                "MYSTRA" -> "The player has summoned “${fact.title}”. ✧"
+                else -> "The player has “${fact.title}” on now."
             }
             fact.kind == Kind.MOTION && fact.count >= 45 -> when (owner) {
                 "KYU" -> "Goblin Eye sampled ${fact.count}% motion. Pixels doing paperwork at speed!"
