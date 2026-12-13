@@ -79,5 +79,31 @@ fun main() {
         expect(RavenOrbPresentation.chipOwnerLine(line, false, speaker) == line)
         expect(RavenOrbPresentation.chipOwnerLine(line, true, speaker) == if (speaker == "KYU") line else "Last: $line")
     }
+    val idle = (1L..4L).map { RavenOrbPresentation.idleBeat(it,false) }
+    expect(idle.map { it.cell } == listOf(null,14,10,0))
+    expect(idle.map { it.holdMs } == listOf(1600L,1400L,2400L,1600L))
+    expect(RavenOrbPresentation.idleBeat(3,true).cell==1)
+    expect(RavenOrbPresentation.idleBeat(0,true).cell==null)
+    for(i in 1L..1000L) for(media in listOf(false,true)) {
+        val beat=RavenOrbPresentation.idleBeat(i,media)
+        expect(beat.cell==null || beat.cell in 0..15)
+        expect(beat.holdMs in 1400L..2400L && beat.liftDp in 0..3)
+    }
+    val times=longArrayOf(130,638,1144,1650,2157)
+    val map=RavenOrbPresentation.BeatMap(times,2000)
+    expect(map.phase(0)==null)
+    expect(map.phase(130)==0.0)
+    expect(map.phase(384)==0.5)
+    expect(map.phase(638)==0.0)
+    expect(map.phase(891)==0.5)
+    expect(map.phase(2000)==null)
+    expect(map.phase(-1)==null)
+    times[0]=500
+    expect(map.phase(130)==0.0)
+    expect(runCatching { RavenOrbPresentation.BeatMap(longArrayOf(5,5),10) }.isFailure)
+    expect(runCatching { RavenOrbPresentation.BeatMap(longArrayOf(1),10) }.isFailure)
+    expect(runCatching { RavenOrbPresentation.BeatMap(longArrayOf(1,2),0) }.isFailure)
+    val gap=RavenOrbPresentation.BeatMap(longArrayOf(0,100),200)
+    expect(gap.phase(100)==null && gap.phase(150)==null)
     println("$checks checks passed")
 }

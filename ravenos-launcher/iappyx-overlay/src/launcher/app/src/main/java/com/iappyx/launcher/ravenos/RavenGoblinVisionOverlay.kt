@@ -53,6 +53,9 @@ object RavenGoblinVisionOverlay {
     private var expressionAtlas: Bitmap? = null
     private var expressionUnavailable = false
     private var idleMotion: Runnable? = null
+    private var idleOrdinal = 0L
+    private var idleHover: android.graphics.drawable.AnimatedImageDrawable? = null
+    private var idlePoseActive = false
     private var noteView: TextView? = null
     private var secondaryView: TextView? = null
     private var contextView: TextView? = null
@@ -627,6 +630,9 @@ object RavenGoblinVisionOverlay {
         portraitExpression = null
         idleMotion?.let(handler::removeCallbacks)
         idleMotion = null
+        idleHover?.stop()
+        idleHover = null
+        idlePoseActive = false
         orbMounted = false
         portraitView?.apply {
             if (android.os.Build.VERSION.SDK_INT >= 28) {
@@ -675,27 +681,65 @@ object RavenGoblinVisionOverlay {
             Bitmap.createBitmap(atlas, (cell % 4) * 128, (cell / 4) * 128, 128, 128))
     }
 
+    private fun cancelIdleMotion() {
+        idleMotion?.let(handler::removeCallbacks)
+        idleMotion = null
+        val view = portraitView
+        if (idlePoseActive && view != null) idleHover?.let { view.setImageDrawable(it) }
+        idlePoseActive = false
+        idleHover?.stop()
+        view?.animate()?.cancel()
+        view?.translationY = 0f
+        view?.scaleX = 1f
+        view?.scaleY = 1f
+    }
+
     private fun scheduleIdleMotion(context: Context) {
         val view = portraitView ?: return
-        if (mode != Mode.CHIP || !orbMounted || !motionAllowed(context, view) ||
-            !Settings.canDrawOverlays(context) || !RavenFollowMeOverlay.isEnabled(context)) {
-            idleMotion?.let(handler::removeCallbacks)
-            idleMotion = null
+        fun eligible() = portraitView === view && mode == Mode.CHIP && orbMounted &&
+            portraitOwner == "KYU" && motionAllowed(context, view) &&
+            Settings.canDrawOverlays(context) && RavenFollowMeOverlay.isEnabled(context)
+        if (!eligible()) {
+            // This also interrupts a held expression and restores the neutral hover.
+            if (idleMotion != null || idlePoseActive) cancelIdleMotion()
             return
         }
         if (android.os.Build.VERSION.SDK_INT < 28 || idleMotion != null) return
-        if (view.drawable !is android.graphics.drawable.AnimatedImageDrawable) return
+        val hover = idleHover ?: (view.drawable as? android.graphics.drawable.AnimatedImageDrawable) ?: return
+        idleHover = hover
         val task = Runnable {
             idleMotion = null
-            if (portraitView === view && mode == Mode.CHIP && motionAllowed(context, view) &&
-                Settings.canDrawOverlays(context) && RavenFollowMeOverlay.isEnabled(context)) {
-                val drawable = view.drawable as? android.graphics.drawable.AnimatedImageDrawable
-                if (drawable != null && !drawable.isRunning) drawable.start()
+            if (!eligible() || idleHover !== hover) { cancelIdleMotion(); return@Runnable }
+            idleOrdinal = if (idleOrdinal >= 1_000_000L) 1L else idleOrdinal+1
+            val beat = RavenOrbPresentation.idleBeat(idleOrdinal,
+                RavenMediaSessionSenseOS.ambientPlayingTitle(context)!=null)
+            val face = beat.cell?.let { loadKyuExpression(context,it) }
+            if (face == null) {
+                if (!hover.isRunning) hover.start()
                 scheduleIdleMotion(context)
+            } else {
+                hover.stop()
+                idlePoseActive = true
+                view.setImageDrawable(face)
+                view.contentDescription = "Kyu orb, idle expression"
+                if (beat.liftDp>0) {
+                    view.animate().cancel()
+                    view.animate().translationY(-dp(context,beat.liftDp).toFloat()).setDuration(280L).start()
+                }
+                val restore = Runnable {
+                    idleMotion = null
+                    if (portraitView === view && idleHover === hover) {
+                        cancelIdleMotion()
+                        view.contentDescription = "Kyu orb, animated"
+                        if (eligible()) scheduleIdleMotion(context)
+                    }
+                }
+                idleMotion = restore
+                handler.postDelayed(restore,beat.holdMs)
             }
         }
         idleMotion = task
-        handler.postDelayed(task, RavenOrbPresentation.idleDelayMs(lastHaunt.name))
+        handler.postDelayed(task,RavenOrbPresentation.idleDelayMs(lastHaunt.name))
     }
 
     private fun renderPortrait(context: Context, owner: String, visible: Boolean, orbOnly: Boolean, expression: Int?) {
@@ -809,6 +853,7 @@ object RavenGoblinVisionOverlay {
     fun hide() {
         userExpanded = false
         lastCommentAt = 0L
+        idleOrdinal = 0L
         mode = Mode.CHIP
         lastMarkerId = ""
         clearPreview()

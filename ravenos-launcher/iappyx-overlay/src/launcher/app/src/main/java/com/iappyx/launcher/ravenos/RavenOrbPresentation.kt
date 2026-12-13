@@ -55,6 +55,37 @@ internal object RavenOrbPresentation {
         else -> 20_000L
     }
 
+    // Pilot 005/006: bounded expressive idle beats; the native atlas is not a layered rig.
+    // Idle behavior is fictional presentation, not an inference about the user's feelings.
+    data class IdleBeat(val cell: Int?,val holdMs: Long,val liftDp: Int)
+    fun idleBeat(ordinal: Long, playbackReported: Boolean): IdleBeat {
+        if (ordinal <= 0) return IdleBeat(null,1600,0)
+        return when (ordinal % 4) {
+            1L -> IdleBeat(null,1600,0)
+            2L -> IdleBeat(14,1400,2) // playful wink, original 006 duration
+            3L -> if (playbackReported) IdleBeat(1,1600,3) else IdleBeat(10,2400,0)
+            else -> IdleBeat(0,1600,0)
+        }
+    }
+
+    // Pilot 008: interpolate only between source-bound beat timestamps.
+    // A playback clock or a title by itself is not a rhythm map.
+    internal class BeatMap(private val beatsMs: LongArray, private val excerptEndMs: Long) {
+        private val beats = beatsMs.copyOf()
+        init {
+            require(excerptEndMs in 1..3_600_000L && beats.size in 2..16384)
+            require(beats.first()>=0 && beats.last()<=3_601_000L &&
+                (1 until beats.size).all { beats[it]>beats[it-1] })
+        }
+        fun phase(positionMs: Long): Double? {
+            if (positionMs<0 || positionMs>=excerptEndMs) return null
+            val i=beats.binarySearch(positionMs)
+            if(i>=0) return if(i<beats.lastIndex) 0.0 else null
+            val next=-i-1
+            if(next<=0 || next>=beats.size) return null
+            return (positionMs-beats[next-1]).toDouble()/(beats[next]-beats[next-1])
+        }
+    }
     // Row-major atlas order from the two original MemberOS expression sheets.
     fun expressionCell(owner: String, state: String, hasDialogue: Boolean): Int? {
         if (owner != "KYU" || !hasDialogue) return null
