@@ -25,6 +25,18 @@ import kotlin.math.abs
 object RavenFollowMeOverlay {
     private const val PREFS = "ravenos_follow_me_v1"
     private const val KEY_ENABLED = "enabled"
+    private const val KEY_STYLE = "presentation_style"
+
+    internal fun style(context: Context): RavenOrbPresentation.FollowStyle =
+        RavenOrbPresentation.followStyle(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_STYLE, null))
+
+    internal fun chooseStyle(context: Context, style: RavenOrbPresentation.FollowStyle) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_STYLE, style.name).apply()
+        hide()
+        RavenGoblinVisionOverlay.hide()
+    }
     private const val KEY_PENDING = "pending_permission_enable"
     private const val KEY_X = "x"
     private const val KEY_Y = "y"
@@ -106,6 +118,7 @@ object RavenFollowMeOverlay {
             "disabled_by_raven",
         )
         hide()
+        RavenGoblinVisionOverlay.hide()
     }
 
     fun render(

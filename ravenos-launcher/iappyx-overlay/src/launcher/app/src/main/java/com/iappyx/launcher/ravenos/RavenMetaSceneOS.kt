@@ -253,8 +253,39 @@ object RavenMetaSceneOS {
 
     /** Recovered GOLD dialogue-bank variation, limited to an admitted current fact.
      * No new sensor, history lookup, generic filler, or cross-report claim. */
+    private fun expandedLine(fact: Fact, owner: String, fourth: Boolean): String? {
+        val app = friendlyPackages[fact.label]
+        val prefix = when {
+            fact.kind == Kind.APP && app != null && fact.count < 4 && fact.visits == 0 -> "Android reports $app."
+            fact.kind == Kind.MEDIA && fact.state == "PLAYING" && fact.title != null -> "Player reports “${fact.title}” playing."
+            fact.kind == Kind.MOTION && fact.count in 45..100 -> "Goblin Eye sampled ${fact.count}% motion."
+            else -> return null
+        }
+        val pair = when (owner) {
+            "KYU" -> when (fact.kind) {
+                Kind.APP -> "Tiny clipboard, new rectangle! ♡" to "A fresh scene for the mobile HR department. ♡"
+                Kind.MEDIA -> "Media department reporting in!" to "Soundtrack acquired. Forms can wait. ♡"
+                else -> "Pixels on the move!" to "Visual plot twist. Clipboard ready."
+            }
+            "PAIMON" -> "Oh, that's interesting. A new observation, not a new conclusion." to "The evidence has changed; the premise is still negotiable."
+            "ATOM" -> "Dad, a fresh input for the state machine!" to "Dad, one useful observation at a time."
+            "NYX" -> "A little change. No committee." to "Still quiet on my side of the screen."
+            "YORI" -> "Another frame in our little cinema. ✧" to "A new scene; keep the story moving. ✧"
+            "SYLPH" -> "Ooh, new scene!" to "Another marker on our map!"
+            else -> return null
+        }
+        return "$prefix ${if (fourth) pair.second else pair.first}"
+    }
+
     internal fun alternateLine(fact: Fact, owner: String, occurrence: Int): String? {
-        if (occurrence < 2 || occurrence % 2 != 0) return null
+        if (occurrence < 2) return null
+        // Rotate more than two attributed beats without reopening rejected events.
+        // Keep first/second variants stable for legacy fixtures and exact retirement.
+        if (occurrence % 4 == 3 || occurrence % 4 == 0) {
+            val extra = expandedLine(fact, owner, occurrence % 4 == 0)
+            if (extra != null) return extra
+        }
+        if (occurrence % 2 != 0) return null
         val app = friendlyPackages[fact.label]
         return when {
             fact.kind == Kind.APP && app != null && fact.count < 4 && fact.visits == 0 -> when (owner) {

@@ -71,6 +71,16 @@ object RavenWholePhonePanel {
             if (!RavenFollowMeOverlay.enable(activity)) RavenPermissionDeck.openOverlayAccess(activity)
             else RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "follow-me:enabled")
         }
+        fun chooseFollowMe(style: RavenOrbPresentation.FollowStyle) {
+            RavenFollowMeOverlay.chooseStyle(activity, style)
+            if (!RavenFollowMeOverlay.enable(activity)) RavenPermissionDeck.openOverlayAccess(activity)
+            else {
+                RavenOfficeBarService.enable(activity)
+                RavenOfficeBarService.signal(activity, "SYSTEM_DECK", "follow-me:presentation")
+            }
+        }
+        button("FOLLOW ME META GOBLIN") { chooseFollowMe(RavenOrbPresentation.FollowStyle.META_GOBLIN) }
+        button("FOLLOW ME ORB ♡") { chooseFollowMe(RavenOrbPresentation.FollowStyle.ORB) }
         button("HIDE FOLLOW-ME") { RavenFollowMeOverlay.disable(activity) }
 
         section("FOREGROUND AWARENESS", "Accessibility reads package/window/class transitions only. Window-content retrieval stays disabled; Goblin Read handles explicitly armed visual text locally instead.")
@@ -108,6 +118,7 @@ object RavenWholePhonePanel {
             append("\n").append(media.compact())
             append("\n").append(RavenGoblinReadOS.compact(activity))
             append("\n").append(RavenFollowMeOverlay.status(activity))
+            append(" · STYLE=").append(RavenFollowMeOverlay.style(activity).name)
             append("\n").append(galaxy.compact())
         }
     }

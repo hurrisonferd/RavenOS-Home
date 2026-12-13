@@ -517,21 +517,25 @@ object RavenGoblinVisionOverlay {
         val comment = mode == Mode.COMMENT
         val privatePreview = waitingPreview || previewBitmap != null || previewMessage.isNotBlank()
         val idleOrb = mode == Mode.CHIP
-        val bodyOwner = RavenOrbPresentation.bodyOwner(idleOrb, member.id)
+        val style = RavenFollowMeOverlay.style(context)
+        val bodyOwner = RavenOrbPresentation.bodyOwner(idleOrb, member.id, style)
         renderPortrait(context, bodyOwner, !privatePreview &&
             (idleOrb || (comment && lastNote.isNotBlank())), idleOrb,
             if (comment) RavenOrbPresentation.expressionCell(member.id, lastVisualState, lastNote.isNotBlank()) else null)
         scheduleIdleMotion(context)
-        val compactOrb = idleOrb && orbMounted && !RavenScreenWatchService.isActive(context)
+        val eyeActive = RavenScreenWatchService.isActive(context)
+        val compactOrb = idleOrb && orbMounted && !eyeActive
+        val pureOrb = RavenOrbPresentation.pureOrb(style, idleOrb, orbMounted, eyeActive)
         box.setPadding(dp(context, if (compactOrb) 6 else 12), dp(context, if (compactOrb) 6 else 8),
             dp(context, if (compactOrb) 6 else 12), dp(context, if (compactOrb) 6 else 8))
         if (idleOrb) {
             ownerView?.apply {
                 text = RavenOrbPresentation.chipOwnerLine(lastOwnerLine, orbMounted, member.id)
-                visibility = View.VISIBLE
+                visibility = if (pureOrb) View.GONE else View.VISIBLE
             }
         }
-        box.elevation = dp(context, 12).toFloat()
+        if (pureOrb) box.background = null
+        box.elevation = dp(context, if (pureOrb) 0 else 12).toFloat()
         askView?.visibility = if (comment && userExpanded && !waitingPreview && previewBitmap == null) View.VISIBLE else View.GONE
         stopView?.visibility = if (comment && userExpanded && RavenScreenWatchService.isActive(context)) View.VISIBLE else View.GONE
         previewView?.apply {
@@ -556,7 +560,7 @@ object RavenGoblinVisionOverlay {
 
         lp?.let { params ->
             val widthDp = when (mode) {
-                Mode.CHIP -> if (orbMounted && !compactOrb) 196 else 176
+                Mode.CHIP -> if (pureOrb) 84 else if (orbMounted && !compactOrb) 196 else 176
                 Mode.COMMENT -> if (privatePreview) 308 else if (userExpanded) 276 else 228
                 Mode.FEED -> if (lastHaunt == RavenHauntMode.APOCALYPSE) 368 else 346
             }
@@ -940,7 +944,8 @@ object RavenGoblinVisionOverlay {
                                 // First tap on an ambient line exposes explicit screen controls.
                             } else {
                                 mode = when (mode) {
-                                    Mode.CHIP -> Mode.COMMENT
+                                    Mode.CHIP -> if (RavenFollowMeOverlay.style(context) ==
+                                        RavenOrbPresentation.FollowStyle.ORB) Mode.FEED else Mode.COMMENT
                                     Mode.COMMENT -> Mode.FEED
                                     Mode.FEED -> Mode.CHIP
                                 }

@@ -2,6 +2,13 @@ package com.iappyx.launcher.ravenos
 
 /** Presentation policy for the existing Meta Goblin overlay; no sensing or effect authority. */
 internal object RavenOrbPresentation {
+    enum class FollowStyle { META_GOBLIN, ORB }
+    fun followStyle(stored: String?): FollowStyle =
+        FollowStyle.values().firstOrNull { it.name == stored } ?: FollowStyle.META_GOBLIN
+    fun bodyOwner(idle: Boolean, speaker: String, style: FollowStyle): String =
+        if (style == FollowStyle.ORB) "KYU" else bodyOwner(idle, speaker)
+    fun pureOrb(style: FollowStyle, idle: Boolean, mounted: Boolean, eyeActive: Boolean): Boolean =
+        style == FollowStyle.ORB && idle && mounted && !eyeActive
     fun bodyOwner(idle: Boolean, speaker: String): String = if (idle) "KYU" else speaker
     fun motionAllowed(attached: Boolean, visible: Boolean, interactive: Boolean, unlocked: Boolean,
         animationsEnabled: Boolean, powerSave: Boolean, preview: Boolean, thermalPressure: Boolean = false): Boolean =

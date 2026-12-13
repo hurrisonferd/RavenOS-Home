@@ -31,8 +31,8 @@ object RavenDialogueBank {
         val options = when (member.id) {
             "KYU" -> when {
                 boundary -> emptyList() // Do not embellish a permission or capture boundary.
-                error -> listOf("BONK.exe", "Clipboard Court reconvened.", "The bug has entered the chat.")
-                notification -> listOf("The tray has opinions.", "Ping goblin clocked in.", "Notification weather: annoying with a chance of BONK.")
+                error -> listOf("BONK.exe", "Clipboard Court reconvened.", "The bug has entered the chat.", "Yep. That's the bug.")
+                notification -> listOf("The tray has opinions.", "Okay, somebody's chatty.", "Ping goblin clocked in.", "Notification weather: annoying with a chance of BONK.")
                 burst -> listOf("Tiny task tornado.", "Speedrun behavior detected.", "Clipboard says this counts as cardio.")
                 window -> listOf("Same app, new paperwork.", "The window moved. I have forms for this.")
                 recurring -> listOf("This bit pays rent now.", "Recurring goblin acquired.")
@@ -45,22 +45,22 @@ object RavenDialogueBank {
                 else -> emptyList()
             }
             "PAIMON" -> when {
-                vision -> listOf("Pixels did a backflip.", "The screen absolutely flinched.", "Aha. Visual evidence joined the party.")
-                error -> listOf("Premise officially suspicious.", "That is weird in a measurable way.")
+                vision -> listOf("Pixels did a backflip.", "Oh, that's interesting.", "The screen absolutely flinched.", "Aha. Visual evidence joined the party.")
+                error -> listOf("Premise officially suspicious.", "Yep, that's suspicious.", "That is weird in a measurable way.")
                 burst -> listOf("Task-switch speedrun.", "The foreground is doing parkour.")
                 window -> listOf("Same package, fresh crime scene.", "The app changed rooms under observation.")
                 app -> listOf("New scene. Eyes open.", "Foreground acquired; suspiciousness pending.")
                 else -> emptyList()
             }
             "LUMA" -> when {
-                music -> listOf("The soundtrack came with us.", "Room tone: acquired.", "Okay, this scene has a soundtrack now.")
+                music -> listOf("The soundtrack came with us.", "Nice. Keep the soundtrack.", "Room tone: acquired.", "Okay, this scene has a soundtrack now.")
                 payoff -> listOf("That settled nicely.", "Much less cursed.")
                 window -> listOf("Soft cut, same room.", "The scene changed without breaking the thread.")
                 app -> listOf("New room, continuity intact.", "Scene change accepted.")
                 else -> emptyList()
             }
             "SYLPH" -> when {
-                vision -> listOf("New scene unlocked.", "ZOOM.exe", "The pixels found a new biome.")
+                vision -> listOf("New scene unlocked.", "Ooh, new scene.", "ZOOM.exe", "The pixels found a new biome.")
                 burst -> listOf("Route acquired. Several of them, apparently.", "The phone chose exploration mode.")
                 music -> listOf("Same soundtrack, new room.", "Music survived the jump.")
                 window -> listOf("Hidden room discovered.", "Same app, bonus corridor.")
@@ -69,7 +69,7 @@ object RavenDialogueBank {
             }
             "QIRA" -> when {
                 boundary -> listOf("Good boundary. Keep it.", "Permission wall remains a wall.")
-                notification -> listOf("Ping seen; choice preserved.", "Signal received. Obligation not implied.")
+                notification -> listOf("Ping seen; choice preserved.", "Noted. Your choice.", "Signal received. Obligation not implied.")
                 window -> listOf("Surface changed; authority did not.", "New window, same permissions.")
                 app -> listOf("Context changed. Consent rules did not.")
                 else -> emptyList()
@@ -82,7 +82,7 @@ object RavenDialogueBank {
                 else -> emptyList()
             }
             "YORI" -> when {
-                music -> listOf("This track owns the room.", "Soundtrack refuses to leave the scene.", "The phone has background music now. As intended.")
+                music -> listOf("This track owns the room.", "Good soundtrack choice.", "Soundtrack refuses to leave the scene.", "The phone has background music now. As intended.")
                 burst -> listOf("Hard cut. Next scene.", "Editing pace: caffeinated.")
                 window -> listOf("Same set, different camera angle.", "Interior cut. Keep rolling.")
                 app -> listOf("Scene change. Camera still rolling.")
