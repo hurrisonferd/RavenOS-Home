@@ -20,6 +20,11 @@ internal object RavenKyuOverlay {
     fun mounted() = window != null
     fun chibiSelected(c: Context) = prefs(c).getBoolean("chibi", false)
     fun chibiMounted() = window?.chibi == true
+    fun chibiRoaming(c: Context) = prefs(c).getBoolean("chibi_roam", true)
+    fun setChibiRoaming(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean("chibi_roam", on).apply()
+        window?.takeIf { it.chibi }?.roamingChanged(on)
+    }
 
     fun posted(event: String, tags: Set<String>, visual: String, burst: Boolean,
                trusted: Boolean, quiet: Boolean, spoken: Boolean) {
@@ -138,12 +143,13 @@ internal object RavenKyuOverlay {
         private val roamPolicy = RavenChibiPolicy()
         private var travel: ValueAnimator? = null
         private var held = false
+        private var homeReady = false
         val params = WindowManager.LayoutParams(size, size,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.LEFT }
         val view = RavenKyuPlayer(c, chibi).apply {
-            contentDescription = if (chibi) "Chibi Kyu pilot. Drag to move; tap toggles roaming." else "Kyu. Tap to cycle animations or drag to move."
+            contentDescription = if (chibi) "Chibi Kyu pilot. Drag to move. Roaming is controlled in System Deck." else "Kyu. Tap to cycle animations or drag to move."
         }
         var cycle = RavenKyuCycle()
         var active = false
@@ -161,13 +167,13 @@ internal object RavenKyuOverlay {
             }
         }
         private fun tap() {
-            if (chibi) {
-                val on = !store.getBoolean("chibi_roam", true)
-                store.edit().putBoolean("chibi_roam", on).apply()
-                cancelTravel()
-                if (on) roamPolicy.arm(SystemClock.uptimeMillis())
-                Toast.makeText(c, if (on) "Chibi roaming on" else "Chibi roaming paused", Toast.LENGTH_SHORT).show()
-            } else if (active) view.select(cycle.tap(SystemClock.uptimeMillis()))
+            // Chibi tap reactions require a compatible pose family; never cycle the orb bank.
+            if (!chibi && active) view.select(cycle.tap(SystemClock.uptimeMillis()))
+        }
+
+        fun roamingChanged(on: Boolean) {
+            cancelTravel()
+            if (on) roamPolicy.arm(SystemClock.uptimeMillis())
         }
 
         private fun roamEligible(): Boolean = chibi && active && !held && !dragging &&
@@ -178,7 +184,7 @@ internal object RavenKyuOverlay {
             ValueAnimator.areAnimatorsEnabled() && !RavenFollowMeOverlay.isEnabled(c) &&
             RavenOfficeBarService.canReactToMusic(c) &&
             RavenCommentaryContext.windowObservation.current(SystemClock.elapsedRealtime(), true) == RavenCommentaryContext.WindowOwner.LAUNCHER &&
-            RavenPhoneSceneOS.snapshot(c).activeApp == "RavenOS Home"
+            homeReady
 
         private fun cancelTravel() {
             val old = travel
@@ -287,6 +293,8 @@ internal object RavenKyuOverlay {
                     main.post(change)
                 } else cancelTravel()
             }
+            // Sample the existing bounded focus projection at the existing refresh cadence, not per animation frame.
+            homeReady = chibi && active && RavenSceneFreshness.focus(RavenMarkerBus.recent(c, 64), System.currentTimeMillis())?.key == "HOME_ENTER"
             // Reuse existing media permission and quiet gates. Never retain session text.
             playing = !chibi && active && RavenOfficeBarService.canReactToMusic(c) &&
                 RavenMediaSessionSenseOS.ambientSnapshot(c).let { it.available && it.playing }
