@@ -2,6 +2,12 @@ package com.iappyx.launcher.ravenos
 
 /** Presentation policy for the existing Meta Goblin overlay; no sensing or effect authority. */
 internal object RavenOrbPresentation {
+    private val kyuFaces = intArrayOf(1, 14, 3, 6, 2, 9, 15, 13, 10, 0)
+    fun kyuIdleFace(step: Int) = kyuFaces[Math.floorMod(step, kyuFaces.size)]
+    fun kyuPosition(pixel: Int, extent: Int, size: Int) = pixel.coerceIn(0, (extent - size).coerceAtLeast(0))
+    fun embeddedKyu(standalone: Boolean, legacyOrb: Boolean, speaker: String) =
+        !standalone && (legacyOrb || speaker == "KYU")
+
     enum class FollowStyle { META_GOBLIN, OFFICE, ORB }
     fun followStyle(stored: String?): FollowStyle =
         FollowStyle.values().firstOrNull { it.name == stored } ?: FollowStyle.META_GOBLIN

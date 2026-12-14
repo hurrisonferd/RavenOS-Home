@@ -460,7 +460,8 @@ object RavenGoblinVisionOverlay {
             setStroke(dp(context, if (lastHaunt.ordinal >= RavenHauntMode.FERAL.ordinal) 2 else 1), withAlpha(accent, 235))
         }
 
-        val style = RavenFollowMeOverlay.style(context)
+        val style = if (RavenKyuOverlay.mounted() && RavenFollowMeOverlay.style(context) == RavenOrbPresentation.FollowStyle.ORB)
+            RavenOrbPresentation.FollowStyle.META_GOBLIN else RavenFollowMeOverlay.style(context)
         val office = style == RavenOrbPresentation.FollowStyle.OFFICE
         val eventGlyph = RavenEmployeePresentation.signalGlyph(lastSignal, lastDetail)
         when (mode) {
@@ -556,7 +557,9 @@ object RavenGoblinVisionOverlay {
         }
         val idleOrb = mode == Mode.CHIP
         val bodyOwner = RavenOrbPresentation.bodyOwner(idleOrb, member.id, style)
-        renderPortrait(context, bodyOwner, !office && !privatePreview &&
+        val showBody = bodyOwner != "KYU" || RavenOrbPresentation.embeddedKyu(
+            RavenKyuOverlay.mounted(), style == RavenOrbPresentation.FollowStyle.ORB, member.id)
+        renderPortrait(context, bodyOwner, showBody && !office && !privatePreview &&
             (idleOrb || (comment && lastNote.isNotBlank())), idleOrb,
             if (comment) RavenOrbPresentation.expressionCell(member.id, lastVisualState, lastNote.isNotBlank()) else null)
         scheduleIdleMotion(context)

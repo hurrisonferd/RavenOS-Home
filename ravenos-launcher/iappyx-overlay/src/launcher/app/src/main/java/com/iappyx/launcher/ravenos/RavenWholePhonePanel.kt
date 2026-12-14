@@ -81,8 +81,9 @@ object RavenWholePhonePanel {
         }
         button("FOLLOW ME OFFICE") { chooseFollowMe(RavenOrbPresentation.FollowStyle.OFFICE) }
         button("FOLLOW ME META GOBLIN") { chooseFollowMe(RavenOrbPresentation.FollowStyle.META_GOBLIN) }
-        button("FOLLOW ME ORB ♡") { chooseFollowMe(RavenOrbPresentation.FollowStyle.ORB) }
-        button("HIDE FOLLOW-ME") { RavenFollowMeOverlay.disable(activity) }
+        button("HIDE FOLLOW-ME OFFICE") { RavenFollowMeOverlay.disable(activity) }
+        button("ENABLE FOLLOW-ME KYU") { RavenKyuOverlay.enable(activity) }
+        button("HIDE FOLLOW-ME KYU") { RavenKyuOverlay.disable(activity) }
 
         section("FOREGROUND AWARENESS", "Accessibility reads package/window/class transitions only. Window-content retrieval stays disabled; Goblin Read handles explicitly armed visual text locally instead.")
         button("OPEN ACCESSIBILITY AWARENESS") { RavenPermissionDeck.openForegroundAwareness(activity) }

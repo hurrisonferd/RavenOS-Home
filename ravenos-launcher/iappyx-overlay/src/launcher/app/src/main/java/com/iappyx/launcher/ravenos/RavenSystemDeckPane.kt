@@ -121,6 +121,15 @@ class RavenSystemDeckPane(
             updateReadiness()
             updateIntegrity()
         }, top(6))
+        awareness.addView(button("ENABLE FOLLOW-ME KYU") {
+            RavenKyuOverlay.enable(activity)
+            updateReadiness()
+        }, top(12))
+        awareness.addView(text("Kyu floats independently. Drag to move her or tap to change her expression. Office can stay hidden.", 11f, 0xFFAAAABA.toInt(), false), top(3))
+        awareness.addView(button("HIDE FOLLOW-ME KYU") {
+            RavenKyuOverlay.disable(activity)
+            updateReadiness()
+        }, top(6))
         awareness.addView(button("APP PERMISSION DETAILS") {
             RavenPermissionDeck.openAppDetails(activity)
         }, top(8))
@@ -213,6 +222,14 @@ class RavenSystemDeckPane(
 
     }
 
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus) {
+            RavenKyuOverlay.reconcile(activity)
+            updateReadiness()
+        }
+    }
+
     fun refresh() {
         updateReadiness()
         updateNavigation()
@@ -258,6 +275,7 @@ class RavenSystemDeckPane(
 
     private fun readinessText(snapshot: RavenAwarenessSnapshot = RavenAwarenessStatus.snapshot(activity)): String = buildString {
         append("MAX AWARENESS READINESS  ${snapshot.passed}/${snapshot.total}\n")
+        append("FOLLOW-ME KYU  ").append(if (RavenKyuOverlay.mounted()) "ON" else if (RavenKyuOverlay.enabled(activity)) "WAITING" else "OFF").append('\n')
         append("APP  ").append(snapshot.applicationId).append('\n')
         append("DEFAULT HOME  ").append(onOff(snapshot.defaultHome)).append('\n')
         append("OFFICE BAR  ").append(onOff(snapshot.officeBarEnabled)).append('\n')

@@ -3,6 +3,20 @@ package com.iappyx.launcher.ravenos
 fun main() {
     var checks = 0
     fun expect(value: Boolean) { check(value); checks++ }
+    with(RavenOrbPresentation) {
+        for (i in -100..100) {
+            expect(kyuIdleFace(i) in 0..15)
+            expect(kyuIdleFace(i) != kyuIdleFace(i + 1))
+            expect(kyuPosition(i, 100, 40) in 0..60)
+        }
+        expect(kyuPosition(15, 20, 88) == 0)
+        expect(kyuPosition(60, 180, 88) == 60)
+        expect(!embeddedKyu(false, false, "THOR"))
+        expect(embeddedKyu(false, false, "KYU"))
+        expect(embeddedKyu(false, true, "ATOM"))
+        for (legacy in listOf(true, false)) for (speaker in listOf("KYU", "ATOM"))
+            expect(!embeddedKyu(true, legacy, speaker))
+    }
     val orb = RavenOrbPresentation.FollowStyle.ORB
     val meta = RavenOrbPresentation.FollowStyle.META_GOBLIN
     val office = RavenOrbPresentation.FollowStyle.OFFICE

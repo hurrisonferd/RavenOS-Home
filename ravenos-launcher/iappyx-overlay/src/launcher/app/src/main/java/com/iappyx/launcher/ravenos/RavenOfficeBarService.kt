@@ -47,6 +47,7 @@ class RavenOfficeBarService : Service() {
         super.onCreate()
         ensureChannel()
         RavenScreenMonitor.start(this)
+        RavenKyuOverlay.reconcile(this)
     }
 
     override fun onDestroy() {

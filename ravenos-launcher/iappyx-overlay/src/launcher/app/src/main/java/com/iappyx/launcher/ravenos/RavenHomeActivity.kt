@@ -108,6 +108,7 @@ class RavenHomeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        mainHandler.post { RavenKyuOverlay.reconcile(applicationContext) }
         if (assistPending) {
             assistPending = false
             val lock = getSystemService(android.app.KeyguardManager::class.java)
