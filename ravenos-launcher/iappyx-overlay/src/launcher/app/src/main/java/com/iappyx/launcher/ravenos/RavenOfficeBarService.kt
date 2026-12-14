@@ -412,6 +412,11 @@ class RavenOfficeBarService : Service() {
         const val ACTION_RESTORE = "com.ravenos.launcher.office.RESTORE"
         const val ACTION_HAUNT_CYCLE = "com.ravenos.launcher.office.HAUNT_CYCLE"
 
+        // Local visual roaming shares quiet policy, not media permission or playback authority.
+        internal fun canPresentChibiRoam(context: Context): Boolean =
+            !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_QUIET, false) &&
+                RavenInterruptibilityOS.canPostAmbient(RavenInterruptibilityOS.sessionQuietGeneration())
+
         internal fun canReactToMusic(context: Context): Boolean =
             isEnabled(context) && !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_QUIET,false) &&
                 RavenInterruptibilityOS.canPostAmbient(RavenInterruptibilityOS.sessionQuietGeneration()) &&
