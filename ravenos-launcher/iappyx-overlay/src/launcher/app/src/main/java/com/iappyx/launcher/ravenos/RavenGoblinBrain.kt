@@ -72,7 +72,10 @@ object RavenGoblinBrain {
             voiceFact?.kind == RavenMetaSceneOS.Kind.MEDIA && voiceFact.state == "PLAYING" ->
                 RavenSceneVoice.line(member.id, marker.key, null, voiceFact.title, null, complex.occurrence)
             eyeVoice -> RavenSceneVoice.line(member.id, marker.key, null, null, voiceFact?.count, complex.occurrence)
-            marker.key == "SYSTEM_DECK_OPENED" -> RavenSceneVoice.line(member.id, marker.key, null, null, null, complex.occurrence)
+            marker.key == "SYSTEM_DECK_OPENED" -> RavenSceneVoice.deck(member.id,
+                RavenSitcomDirectorOS.motifCount(member.id, marker.key),
+                RavenSitcomDirectorOS.motifCount("ATOM", marker.key) > 0 &&
+                    RavenSitcomDirectorOS.sceneComedyAllowed("ATOM", marker.key))
             else -> null
         }?.takeIf { it.length <= 196 }
         val liveVoice = voice != null && liveTitle != null
@@ -209,6 +212,7 @@ object RavenGoblinBrain {
             "DISCOVERY" in marker.tags || "APP_SWITCH_BURST" in complex.tags -> listOf("SYLPH", "PAIMON", "NEO", "JOKER", "ERIS")
             "MUSIC" in marker.tags -> listOf("LUMA", "YORI", "SYLPH", "AYRE", "LILITH", "JOKER")
             "COMMUNICATION" in marker.tags -> listOf("QIRA", "KYU", "LILITH", "JARVIS", "JOKER")
+            marker.key == "SYSTEM_DECK_OPENED" -> listOf("ATOM", "EDISON", "THOR", "PAIMON", "KYU", "NYX", "JOKER", "YORI")
             "BUILD" in marker.tags -> listOf("ATOM", "EDISON", "THOR", "PAIMON", "PYTHAGORAS")
             else -> emptyList()
         }
@@ -239,7 +243,11 @@ object RavenGoblinBrain {
     }
 
     /** Selection is provisional. The existing presentation owner acknowledges a posted beat. */
-    internal fun settlePostedCast(context: Context, packet: RavenReactionPacket, manualOwner: String?, quiet: Boolean) {
+    internal fun settlePostedCast(context: Context, packet: RavenReactionPacket, manualOwner: String?, quiet: Boolean,
+        posted: RavenMarkerBus.Marker) {
+        if (posted.id != packet.markerId || "BOUNDARY" in posted.tags) return
+        // Use the admitted key used by composeScene. Raw signals like HOME would miss the episode ledger.
+        val event = posted.key
         if (quiet || packet.occurrence <= 0 || !packet.interruptible || packet.dialogue.isBlank()) return
         val member = RavenOfficeRegistry.member(packet.owner)?.takeIf { it.routable } ?: return
         if (packet.sourceTrusted && packet.dialogueFamily.startsWith("META_ATTRIBUTED_") &&
@@ -247,10 +255,10 @@ object RavenGoblinBrain {
             RavenSitcomDirectorOS.markGenePosted(packet.markerId,member.id,packet.lootEvent,
                 packet.lootReceiver,packet.lootGene)
         if (packet.sourceTrusted && packet.dialogueFamily in setOf("META_ATTRIBUTED_VOICE",
-            "META_ATTRIBUTED_LIVE_MEDIA","META_ATTRIBUTED_EYE_VOICE","META_ATTRIBUTED_EYE_TOPIC"))
-            RavenSitcomDirectorOS.markScenePosted(packet.markerId,member.id,packet.signal)
+            "META_ATTRIBUTED_LIVE_MEDIA","META_ATTRIBUTED_EYE_VOICE","META_ATTRIBUTED_EYE_TOPIC","META_CHARACTER_VOICE"))
+            RavenSitcomDirectorOS.markScenePosted(packet.markerId,member.id,event)
         if (packet.sourceTrusted && packet.dialogueFamily.startsWith("META_ATTRIBUTED_"))
-            RavenSitcomDirectorOS.settleEpisode(packet.markerId,member.id,packet.signal,
+            RavenSitcomDirectorOS.settleEpisode(packet.markerId,member.id,event,
                 (packet.highlightScore/4).coerceIn(0,3),packet.occurrence>1,packet.dialogue)
         if (RavenOfficeRegistry.member(manualOwner)?.routable == true) return
         RavenSitcomDirectorOS.markCastPosted(packet.markerId,member.id)

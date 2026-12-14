@@ -45,5 +45,18 @@ fun main() {
     }
     for (owner in listOf("AYRE","SHAKA","THOR","EDISON","PYTHAGORAS","ERIS","MYSTRA","YUKI"))
         expect(RavenSceneVoice.line(owner,"MEDIA_SESSION",null,"New track",null,1)?.contains("New track")==true)
+    val deckCast = listOf("ATOM","EDISON","KYU","THOR","PAIMON","NYX","JOKER","YORI")
+    val deckLines = deckCast.flatMap { owner ->
+        (0..2).map { posted -> requireNotNull(RavenSceneVoice.deck(owner, posted, false)) }
+    }
+    expect(deckLines.distinct().size == 24)
+    deckLines.forEach { expect(it.length in 12..132 && "marker window" !in it) }
+    expect(RavenSceneVoice.deck("ATOM",0,false)!!.contains("Tiny levers"))
+    for (owner in listOf("EDISON","KYU")) {
+        expect("Atom" !in RavenSceneVoice.deck(owner,0,false)!!)
+        expect("Atom" in RavenSceneVoice.deck(owner,0,true)!!)
+    }
+    expect(RavenSceneVoice.deck("ATOM",-1,true) == null)
+    expect(RavenSceneVoice.deck("UNKNOWN",0,true) == null)
     println("PASS: $n rendered scene-voice and negative-control assertions")
 }

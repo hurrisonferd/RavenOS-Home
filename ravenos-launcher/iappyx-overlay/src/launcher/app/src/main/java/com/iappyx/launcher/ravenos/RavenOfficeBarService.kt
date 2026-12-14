@@ -205,7 +205,7 @@ class RavenOfficeBarService : Service() {
             settleSurface(member, packet, signal, detail, manual, quiet, hauntMode)
             RavenMetaSceneOS.notePostedBit(packet.markerId, packet.owner, packet.dialogueFamily,
                 packet.detail, packet.dialogue, android.os.SystemClock.elapsedRealtime())
-            RavenGoblinBrain.settlePostedCast(this, packet, manual, quiet)
+            RavenGoblinBrain.settlePostedCast(this, packet, manual, quiet, requireNotNull(marker))
             RavenOfficeStateStore.read(this)?.let { snapshot ->
                 RavenSurfaceIntegrity.mark(this, RavenSurfaceIntegrity.OFFICE_BAR, "POSTED", snapshot.updatedAt, "foreground_notification")
             }

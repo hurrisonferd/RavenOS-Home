@@ -25,6 +25,11 @@ fun main(args:Array<String>) {
  var checks=0
  fun expect(value:Boolean, label:String){check(value){label}; checks++}
  fun beat(owner:String,key:String,detail:String,tags:Set<String> = emptySet(),occurrence:Int=1,switches:Int=0,complexTags:Set<String> = emptySet()) = RavenMetaSceneOS.compose(ctx,RavenOfficeMember(owner),RavenMarkerBus.Marker("id",key,detail,tags),RavenComplexEventOS.Result(occurrence,complexTags,switches),callback)
+ for(key in listOf("SYSTEM_DECK_OPENED","ROOM_CHANGED","SEARCH_OPENED","APP_UNIVERSE_OPENED","UNKNOWN")) {
+  val diagnostic=RavenCallbackMemoryOS.Callback("3 related reports in the recent marker window.","CALLBACK_RECURRENCE")
+  val result=RavenMetaSceneOS.compose(ctx,RavenOfficeMember("EDISON"),RavenMarkerBus.Marker("id",key,""),RavenComplexEventOS.Result(3,emptySet(),0),diagnostic)
+  expect(result.text.isBlank() && result.family==diagnostic.family,"diagnostic must stay out of dialogue")
+ }
  val scenarios=listOf(Triple("APP_ENTER","package:com.openai.chatgpt","ChatGPT"),Triple("WINDOW_CHANGE","package:com.openai.chatgpt","ChatGPT"),Triple("MEDIA_SESSION","state:PLAYING|title:Inside The TV","Inside The TV"),Triple("SCREEN_VISUAL","motion:67","67%"),Triple("NOTIFICATION_POSTED","package:com.openai.chatgpt","ChatGPT"))
  var distinctTotal=0
  for ((key,detail,expected) in scenarios){

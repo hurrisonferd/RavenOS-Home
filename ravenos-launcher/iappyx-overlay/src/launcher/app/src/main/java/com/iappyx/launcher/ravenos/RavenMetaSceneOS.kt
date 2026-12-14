@@ -73,7 +73,8 @@ object RavenMetaSceneOS {
         callback: RavenCallbackMemoryOS.Callback,
     ): Beat {
         if (complex.occurrence <= 0) return Beat("", "")
-        if (!handles(marker.key)) return Beat(callback.text, callback.family)
+        // Recurrence counts remain in evidence. A diagnostic sentence must never displace the cast.
+        if (!handles(marker.key)) return Beat("", callback.family)
         val fact = observe(marker, complex) ?: return Beat("", "")
         // Transient OS chrome is still observed and retained as marker evidence, but does not earn a spoken beat.
         if (fact.kind in setOf(Kind.APP, Kind.WINDOW) && fact.label in transientPackages) return Beat("", "")

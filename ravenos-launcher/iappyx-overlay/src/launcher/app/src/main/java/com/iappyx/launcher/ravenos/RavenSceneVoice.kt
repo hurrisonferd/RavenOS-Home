@@ -162,14 +162,45 @@ internal object RavenSceneVoice {
                 else -> null
             }
         }
-        if (event == "SYSTEM_DECK_OPENED") return when (owner) {
-            "KYU" -> "System Deck again? The imaginary maintenance clipboard has clocked in. ♡"
-            "ATOM" -> "Dad, the System Deck is our machine's instrument panel. Tiny levers, potentially useful consequences."
-            "THOR" -> "The instrument panel! Resist the urge to install a second instrument panel."
-            "EDISON" -> "System Deck. A little tuning beats replacing the entire machine."
-            "PAIMON" -> "System Deck: the rare rectangle where changing the premise is literally a setting."
+        if (event == "SYSTEM_DECK_OPENED") return deck(owner, 0, false)
+        return null
+    }
+
+    // Counts describe posted beats, never button presses, user intent, or perceived dialogue.
+    fun deck(owner: String, posted: Int, atomSetup: Boolean): String? {
+        if (posted < 0) return null
+        fun cycle(first: String, second: String, third: String) = when (posted % 3) {
+            0 -> first
+            1 -> second
+            else -> third
+        }
+        return when (owner) {
+            "ATOM" -> cycle("Dad, the System Deck is our machine's instrument panel. Tiny levers, potentially useful consequences.",
+                "Dad, I found a design flaw in my tiny-lever theory. Your thumb is the size of a forklift.",
+                "Dad, revised spec for the System Deck. Same tiny levers. One very large Undo.")
+            "EDISON" -> cycle(if (atomSetup) "Atom calls them tiny levers. I call them a perfectly good reason to number the wires."
+                else "System Deck. Give me a pencil. I'm marking where the knobs were.",
+                "I should have used ink. The System Deck has a slider for practically everything.",
+                "My contribution to the System Deck is a little arrow labeled ‘roughly where it was.’")
+            "KYU" -> cycle(if (atomSetup) "TINY LEVERS?! Atom, those are full-sized working conditions for a goblin. ♡"
+                else "System Deck! I need a little velvet rope around the settings that affect my height. ♡",
+                "I want one slider on the System Deck that goes from professional to PINK.",
+                "HR has reconsidered. Pink is a professional setting. ♡")
+            "THOR" -> cycle("The instrument panel! Resist the urge to install a second instrument panel.",
+                "One hammer. An entire System Deck of tiny targets. I shall exercise restraint.",
+                "I volunteer to operate the System Deck with the soft end of the hammer.")
+            "PAIMON" -> cycle("The System Deck raises a question. Who decided which settings you get to decide?",
+                "A setting for the settings would answer my question and create a much worse one.",
+                "I withdraw the question. I can already picture the submenu.")
+            "NYX" -> cycle("System Deck. Wake me when the couch has a dimmer.",
+                "I want a brightness slider for meetings.", "All the way left. Thank you.")
+            "JOKER" -> cycle("The System Deck is where the haunted phone goes to adjust its own haunting.",
+                "Somewhere in this control room a ghost is labeling a switch ‘probably fine.’",
+                "The switch is innocent. I have questions about the ghost.")
+            "YORI" -> cycle("The System Deck looks like a little mixing desk. I want a channel for the rain. ✧",
+                "Rain up a touch. Coffee close to the microphone. That's my mix.",
+                "Leave the last channel open for the sound of somebody coming home. ✧")
             else -> null
         }
-        return null
     }
 }

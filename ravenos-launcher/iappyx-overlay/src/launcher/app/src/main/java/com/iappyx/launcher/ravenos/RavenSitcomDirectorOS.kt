@@ -146,7 +146,8 @@ internal object RavenSitcomDirectorOS {
 
     /** Scene voices contain admitted dynamic facts. Only owner/event metadata enters the motif ledger. */
     @Synchronized fun markScenePosted(marker: String, owner: String, event: String) {
-        if (marker.isBlank() || owner.isBlank() || event !in events || !geneMarkers.add(marker)) return
+        if (marker.isBlank() || owner.isBlank() ||
+            (event !in events && event != "SYSTEM_DECK_OPENED") || !geneMarkers.add(marker)) return
         while (geneMarkers.size > 96) geneMarkers.remove(geneMarkers.first())
         advanceMotif(owner,event)
         lastTarget = Target(marker,Style(owner,event,null))

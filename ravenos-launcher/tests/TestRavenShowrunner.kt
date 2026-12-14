@@ -87,6 +87,17 @@ fun main() {
     expect("private-987" !in RavenContextualDialogueBank.preview("KYU","dialogue commentary private-987"))
     expect("AHTI:" in RavenContextualDialogueBank.preview("AHTI","music"))
     expect("build result inferred" in RavenContextualDialogueBank.preview("ATOM","compile"))
+    RavenSitcomDirectorOS.clear()
+    val deckKey = "SYSTEM_DECK_OPENED"
+    for ((raw, admitted) in listOf("SYSTEM_DECK" to deckKey, "HOME" to "HOME_ENTER", "FOREGROUND_APP" to "APP_ENTER")) {
+        RavenSitcomDirectorOS.markScenePosted("rejected-$raw","ATOM",raw)
+        expect(RavenSitcomDirectorOS.motifCount("ATOM",admitted)==0)
+        repeat(2) { RavenSitcomDirectorOS.markScenePosted("accepted-$raw","ATOM",admitted) }
+        expect(RavenSitcomDirectorOS.motifCount("ATOM",admitted)==1)
+        expect(RavenSitcomDirectorOS.motifCount("EDISON",admitted)==0)
+    }
+    repeat(30) { RavenSitcomDirectorOS.markScenePosted("other-$it","KYU","MEDIA_SESSION") }
+    expect(RavenSitcomDirectorOS.motifCount("ATOM",deckKey)==0)
     // Dynamic admitted scenes settle only on actual posts and retain no title text.
     RavenSitcomDirectorOS.clear()
     val sceneOwners = setOf("KYU","JOKER","PAIMON","ATOM","YORI","LUMA","NYX","SYLPH","LILITH")
