@@ -27,6 +27,15 @@ fi
 python3 "$HERE/stage-faeryware-orb.py" "$RAVENOS_ORB_PACK" \
   --root "$UPSTREAM/src/launcher/app/src/main/assets/ravenos/faeryware"
 
+# Optional owner-private Chibi pilot. Only the hover clip is release-staged;
+# the other four validated atlases remain research assets until joins pass.
+chibi_args=()
+if [[ -n "${RAVENOS_CHIBI_PACK:-}" ]]; then
+  chibi_args=(--pack "$RAVENOS_CHIBI_PACK")
+fi
+python3 "$HERE/stage-kyu-chibi.py" "${chibi_args[@]}" \
+  --root "$UPSTREAM/src/launcher/app/src/main/assets/ravenos/faeryware/chibi"
+
 printf 'RavenOS Launcher: build Android debug APK\n'
 (
   cd "$UPSTREAM/src/launcher"
@@ -37,5 +46,6 @@ printf 'RavenOS Launcher: build Android debug APK\n'
 APK="$UPSTREAM/src/launcher/app/build/outputs/apk/debug/app-debug.apk"
 test -s "$APK"
 python3 "$HERE/stage-faeryware-orb.py" "$RAVENOS_ORB_PACK" --reactive --verify-apk "$APK"
+python3 "$HERE/stage-kyu-chibi.py" "${chibi_args[@]}" --verify-apk "$APK"
 cp "$APK" "$ROOT/RavenOS-Launcher-debug.apk"
 printf 'RavenOS Launcher APK: %s\n' "$ROOT/RavenOS-Launcher-debug.apk"
