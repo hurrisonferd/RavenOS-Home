@@ -188,8 +188,7 @@ internal object RavenKyuOverlay {
             if (!dragging) relocate(params.x, params.y, true)
             val animate = RavenOrbPresentation.motionAllowed(view.isAttachedToWindow, view.isShown,
                 power?.isInteractive == true, c.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false,
-                ValueAnimator.areAnimatorsEnabled(), power?.isPowerSaveMode != false, false,
-                power == null || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE)
+                ValueAnimator.areAnimatorsEnabled(), power?.isPowerSaveMode != false, preview = false)
             if (animate != active) {
                 active = animate
                 main.removeCallbacks(change)

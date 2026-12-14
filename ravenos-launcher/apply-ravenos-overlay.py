@@ -157,15 +157,15 @@ def main() -> None:
     current_gradle = build_gradle.read_text(encoding="utf-8")
     replace_once(
         build_gradle,
-        'versionName "0.9.6"',
-        'versionName "0.9.5"' if 'versionName "0.9.5"' in current_gradle else 'versionName "0.8.0"',
-        'versionName "0.9.6"',
+        'versionName "0.9.7"',
+        'versionName "0.9.6"' if 'versionName "0.9.6"' in current_gradle else 'versionName "0.9.5"' if 'versionName "0.9.5"' in current_gradle else 'versionName "0.8.0"',
+        'versionName "0.9.7"',
     )
     replace_once(
         build_gradle,
-        'versionCode 15',
-        'versionCode 14' if 'versionCode 14' in current_gradle else 'versionCode 8',
-        'versionCode 15',
+        'versionCode 16',
+        'versionCode 15' if 'versionCode 15' in current_gradle else 'versionCode 14' if 'versionCode 14' in current_gradle else 'versionCode 8',
+        'versionCode 16',
     )
 
     manifest = UPSTREAM / "src/launcher/app/src/main/AndroidManifest.xml"
