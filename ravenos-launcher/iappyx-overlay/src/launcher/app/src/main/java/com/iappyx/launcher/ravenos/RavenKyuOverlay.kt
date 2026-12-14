@@ -120,7 +120,7 @@ internal object RavenKyuOverlay {
         try {
             if (window == null) {
                 val orb = Orb(c, chibiSelected(c))
-                orb.show()
+                try { orb.show() } catch (e: Exception) { orb.close(); throw e }
                 window = orb
                 RavenGoblinVisionOverlay.refreshEye(c)
             }
@@ -199,8 +199,13 @@ internal object RavenKyuOverlay {
         }
         private fun maybeRoam(now: Long) {
             if (!roamGeometryKnown()) { if (travel != null) cancelTravel(); return }
-            if (travel != null) return
             val b = usableBounds()
+            if (b.x <= 0 || b.y <= 0) { cancelTravel(); return }
+            if (travel != null) {
+                val token = travelToken
+                if (token == null || !policy.revalidateTravel(token,RavenKyuChibiPolicy.Rect(0,0,b.x,b.y),emptyList(),size,params.x,params.y)) cancelTravel()
+                return
+            }
             val maxX = (b.x-size).coerceAtLeast(0)
             val maxY = (b.y-size).coerceAtLeast(0)
             val edge = (maxX*.08f).roundToInt()
@@ -361,6 +366,12 @@ internal object RavenKyuOverlay {
                     params.width = size
                     params.height = size
                     relocate(store.getInt(positionKey("x"),(16*density).toInt()),store.getInt(positionKey("y"),(260*density).toInt()),true,true)
+                } else if (chibi && !held && size != chibiSize(fraction)) {
+                    cancelTravel()
+                    size = chibiSize(fraction)
+                    params.width = size
+                    params.height = size
+                    relocate(params.x,params.y,true,true)
                 } else relocate(params.x, params.y, true)
             }
             val animate = RavenOrbPresentation.motionAllowed(view.isAttachedToWindow, view.isShown,
@@ -387,7 +398,7 @@ internal object RavenKyuOverlay {
                     foregroundAt = -1L
                 } else {
                     policy.gate(true)
-                    val fresh = foregroundAt >= 0 && now >= foregroundAt && now-foregroundAt <= 5000L
+                    val fresh = RavenHauntModeStore.get(c).foregroundRouting && foregroundAt >= 0 && now >= foregroundAt && now-foregroundAt <= 5000L
                     val observed = when {
                         fresh && foreground == Activity.CINEMA -> Activity.CINEMA
                         RavenOfficeBarService.canReactToMusic(c) && RavenMediaSessionSenseOS.ambientSnapshot(c).let { it.available && it.playing } -> Activity.MUSIC

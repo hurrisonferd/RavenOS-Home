@@ -52,5 +52,15 @@ fun main() {
     e(r.beginRoam(29999,true,bounds,emptyList(),10,0,40,listOf(90 to 40))==null)
     val next=r.beginRoam(30000,true,bounds,emptyList(),10,0,40,listOf(90 to 40))!!
     e(r.finishTravel(next.token)); e(!r.finishTravel(next.token))
+    val q=RavenKyuChibiPolicy(clips+Clip("celebrate",Pose.AIR,Pose.AIR,Kind.REACTION,1600,home,true,setOf("SUCCESS")))
+    q.gate(true); q.observe(Activity.HOME,true,0,0)
+    e(q.react(0,0,true,false,event="ERROR")==null); e(q.spontaneous(0,false)==null)
+    val cue=q.react(1,1,true,false,event="SUCCESS")!!; e(cue.clip.id=="celebrate"); q.complete(cue.token)
+    val interrupted=q.transition("land")!!; q.gesture(true); e(!q.poseKnown); e(q.baseline()==null); e(!q.restoreBaseline("hover")); q.gesture(false)
+    e(q.route(Pose.STAND)==null); e(q.transition("land")==null); e(q.complete(interrupted.token)==null); e(!q.roam(0,true,true)); e(!q.restoreBaseline("unreviewed")); e(q.restoreBaseline("hover")); e(q.poseKnown); e(q.baseline()?.id=="hover")
+    val motion=q.beginRoam(0,true,bounds,emptyList(),10,0,40,listOf(90 to 40))!!
+    e(q.revalidateTravel(motion.token,bounds,emptyList(),10,20,40)); e(!q.revalidateTravel(motion.token,bounds,listOf(Rect(60,40,70,60)),10,20,40)); e(!q.travelCurrent(motion.token)); e(!q.finishTravel(motion.token))
+    val motion2=q.beginRoam(30000,true,bounds,emptyList(),10,0,40,listOf(90 to 40))!!
+    e(!q.revalidateTravel(motion2.token,null,emptyList(),10,20,40)); e(!q.travelCurrent(motion2.token))
     println("Chibi policy PASS $n checks")
 }
