@@ -36,5 +36,21 @@ fun main() {
     val bounds=Rect(0,0,100,100); val ime=Rect(0,70,100,100); val office=Rect(40,0,60,30)
     fun s(x:Int,y:Int,a:Int,b:Int)=RavenKyuChibiPolicy.safePath(bounds,listOf(ime,office),10,x,y,a,b)
     e(s(0,40,90,40)); e(!s(0,10,90,10)); e(!s(0,60,0,61)); e(s(0,60,90,60)); e(!s(-1,40,90,40)); e(!s(0,40,91,40)); e(!s(0,40,Int.MAX_VALUE,40)); e(!RavenKyuChibiPolicy.safePath(bounds,emptyList(),0,0,0,0,0))
+    val r=RavenKyuChibiPolicy(clips); r.gate(true); r.observe(Activity.HOME,true,0,0)
+    val landing=r.transition("land")!!; r.complete(landing.token)
+    e(r.spontaneous(0,true)==null); val first=r.spontaneous(0,false)!!; e(first.clip.id=="happy")
+    e(r.spontaneous(30000,false)==null); r.complete(first.token); e(r.spontaneous(29999,false)==null)
+    val second=r.spontaneous(30000,false)!!; e(second.clip.id=="stomp"); r.complete(second.token)
+    e(r.beginRoam(0,true,bounds,emptyList(),10,0,40,listOf(90 to 40))==null)
+    r.complete(r.transition("takeoff")!!.token)
+    e(r.beginRoam(0,true,null,emptyList(),10,0,40,listOf(90 to 40))==null)
+    e(r.beginRoam(0,true,bounds,null,10,0,40,listOf(90 to 40))==null)
+    e(r.beginRoam(0,true,bounds,listOf(office),10,0,10,listOf(90 to 10))==null)
+    val travel=r.beginRoam(0,true,bounds,listOf(ime,office),10,0,40,listOf(0 to 40,90 to 40))!!
+    e(travel.x1==90); e(r.travelCurrent(travel.token)); e(r.route(Pose.STAND)==null); e(r.beginRoam(30000,true,bounds,emptyList(),10,0,40,listOf(90 to 40))==null)
+    r.gesture(true); e(!r.travelCurrent(travel.token)); e(!r.finishTravel(travel.token)); r.gesture(false)
+    e(r.beginRoam(29999,true,bounds,emptyList(),10,0,40,listOf(90 to 40))==null)
+    val next=r.beginRoam(30000,true,bounds,emptyList(),10,0,40,listOf(90 to 40))!!
+    e(r.finishTravel(next.token)); e(!r.finishTravel(next.token))
     println("Chibi policy PASS $n checks")
 }

@@ -23,7 +23,10 @@ internal class RavenKyuChibiPolicy(private val clips: List<Clip>) {
     private var gesture = false
     private var active: Beat? = null
     private var reactionIndex = 0
-    private fun invalidate() { epoch++; active = null }
+    private var lastSpontaneous = -1L
+    private var travel: Travel? = null
+    data class Travel(val token: Token, val x0: Int, val y0: Int, val x1: Int, val y1: Int)
+    private fun invalidate() { epoch++; active = null; travel = null }
     fun gate(on: Boolean) {
         if (allowed != on) { allowed = on; invalidate(); gesture = false }
         if (!on) { lock = null; activity = Activity.UNKNOWN; lastObservation = -1; lastEvent = -1; pose = Pose.AIR }
@@ -45,7 +48,7 @@ internal class RavenKyuChibiPolicy(private val clips: List<Clip>) {
         ?: available.firstOrNull { it.kind == Kind.BASELINE && it.start == pose && Activity.UNKNOWN in it.activities }
     private fun start(clip: Clip): Beat = Beat(clip, Token(epoch,++serial)).also { active = it }
     fun route(target: Pose): List<Clip>? {
-        if (!allowed || gesture || active != null) return null
+        if (!allowed || gesture || active != null || travel != null) return null
         val queue = java.util.ArrayDeque<Pair<Pose,List<Clip>>>()
         val seen = mutableSetOf(pose)
         queue.add(pose to emptyList())
@@ -57,14 +60,22 @@ internal class RavenKyuChibiPolicy(private val clips: List<Clip>) {
         }
         return null
     }
-    fun transition(id: String): Beat? = if (!allowed || gesture || active != null) null else available.firstOrNull {
+    fun transition(id: String): Beat? = if (!allowed || gesture || active != null || travel != null) null else available.firstOrNull {
         it.id == id && it.kind == Kind.TRANSITION && it.start == pose && activity in it.activities
     }?.let(::start)
     fun react(now: Long, eventAt: Long, trusted: Boolean, quiet: Boolean, manual: Boolean = false): Beat? {
-        if (!allowed || gesture || active != null || quiet || (!manual && !trusted) || eventAt < 0 || eventAt > now || now-eventAt > 5000 || (!manual && eventAt <= lastEvent)) return null
+        if (!allowed || gesture || active != null || travel != null || quiet || (!manual && !trusted) || eventAt < 0 || eventAt > now || now-eventAt > 5000 || (!manual && eventAt <= lastEvent)) return null
         val options = available.filter { it.kind == Kind.REACTION && it.start == pose && activity in it.activities }
         if (options.isEmpty()) return null
         if (!manual) lastEvent = eventAt
+        return start(options[Math.floorMod(reactionIndex++, options.size)])
+    }
+    fun spontaneous(now: Long, quiet: Boolean): Beat? {
+        if (!allowed || gesture || active != null || travel != null || quiet || now < 0 ||
+            (lastSpontaneous >= 0 && now-lastSpontaneous < 30000)) return null
+        val options = available.filter { it.kind == Kind.REACTION && it.start == pose && activity in it.activities }
+        if (options.isEmpty()) return null
+        lastSpontaneous = now
         return start(options[Math.floorMod(reactionIndex++, options.size)])
     }
     fun complete(token: Token): Clip? {
@@ -74,8 +85,20 @@ internal class RavenKyuChibiPolicy(private val clips: List<Clip>) {
         return baseline()
     }
     fun roam(now: Long, enabled: Boolean, geometryKnown: Boolean): Boolean {
-        if (!allowed || gesture || active != null || !enabled || !geometryKnown || now < 0 || (lastRoam >= 0 && now-lastRoam < 30000)) return false
+        if (!allowed || gesture || active != null || travel != null || !enabled || !geometryKnown || now < 0 || (lastRoam >= 0 && now-lastRoam < 30000)) return false
         lastRoam = now; return true
+    }
+    fun beginRoam(now: Long, enabled: Boolean, bounds: Rect?, forbidden: List<Rect>?, size: Int,
+        x: Int, y: Int, destinations: List<Pair<Int,Int>>): Travel? {
+        if (bounds == null || forbidden == null || pose != Pose.AIR) return null
+        val target = destinations.firstOrNull { (a,b) -> (a != x || b != y) && safePath(bounds,forbidden,size,x,y,a,b) } ?: return null
+        if (!roam(now,enabled,true)) return null
+        return Travel(Token(epoch,++serial),x,y,target.first,target.second).also { travel=it }
+    }
+    fun travelCurrent(token: Token): Boolean = allowed && travel?.token == token && token.epoch == epoch
+    fun finishTravel(token: Token): Boolean {
+        if (!travelCurrent(token)) return false
+        travel = null; return true
     }
     data class Rect(val l:Int,val t:Int,val r:Int,val b:Int) { init { require(r>=l && b>=t) } }
     companion object {
