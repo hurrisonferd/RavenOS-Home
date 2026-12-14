@@ -20,10 +20,11 @@ internal class RavenChibiPolicy {
         }
     }
     private var lastStart: Long? = null
-    fun arm(now: Long) { lastStart = now }
+    // First eligible excursion may start immediately; subsequent starts are spaced by 30s.
+    fun arm(now: Long) { if (lastStart == null && now >= 0) lastStart = now - ROAM_GAP_MS }
+    fun due(now: Long): Boolean = lastStart?.let { now >= 0 && now >= it && now - it >= ROAM_GAP_MS } ?: false
     fun claim(now: Long, eligible: Boolean): Boolean {
-        val last = lastStart ?: return false
-        if (!eligible || now < last || now - last < ROAM_GAP_MS) return false
+        if (!eligible || !due(now)) return false
         lastStart = now
         return true
     }
