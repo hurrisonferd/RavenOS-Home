@@ -10,8 +10,28 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 
 /** The animation clock belongs to the orb, never to an individual face. */
-internal class RavenKyuPlayer(context: Context) : View(context) {
-    private companion object {
+internal class RavenKyuPlayer(context: Context, private val chibi: Boolean = false) : View(context) {
+    companion object {
+        private const val CHIBI_SIZE = 1316527
+        private const val CHIBI_HASH = "a72c9c3e3a8a0d313bb9737780ddbd08ba3ff2843a3084a6a236172f0597c8a9"
+        private fun chibiBytes(context: Context): ByteArray {
+            val bytes = context.assets.open("ravenos/faeryware/chibi/hover.png").use {
+                val data = ByteArray(CHIBI_SIZE)
+                java.io.DataInputStream(it).readFully(data)
+                require(it.read() == -1)
+                data
+            }
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+            require(digest == CHIBI_HASH)
+            return bytes
+        }
+        fun chibiAvailable(context: Context): Boolean = runCatching {
+            val bytes = chibiBytes(context)
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            options.outWidth == 1024 && options.outHeight == 1024
+        }.getOrDefault(false)
+        private const val CHIBI_CELL = 256
         const val CELL = 176
         const val FADE = 240L
         val digests = mapOf(
@@ -47,24 +67,25 @@ internal class RavenKyuPlayer(context: Context) : View(context) {
         5525 to "1e37846d4bda63fad9c0ce495e20740e36798a0d3fc207a610c41c71961d8869",
         )
     }
-    private class Sheet(val id: Int, val bitmap: Bitmap) {
+    private class Sheet(val id: Int, val bitmap: Bitmap, val cell: Int = CELL, val stabilize: Boolean = true) {
         val dx = FloatArray(16)
         val dy = FloatArray(16)
         init {
-            require(bitmap.width == CELL * 4 && bitmap.height == CELL * 4)
+            require(bitmap.width == cell * 4 && bitmap.height == cell * 4)
             // Anchor the opaque silhouette. Keep some of the artist's bob and wing motion.
-            val pixels = IntArray(CELL * CELL)
+            val pixels = IntArray(cell * cell)
             for (i in 0..15) {
-                bitmap.getPixels(pixels,0,CELL,(i%4)*CELL,(i/4)*CELL,CELL,CELL)
+                bitmap.getPixels(pixels,0,cell,(i%4)*cell,(i/4)*cell,cell,cell)
                 var x = 0L
                 var y = 0L
                 var n = 0
                 for (j in pixels.indices) if ((pixels[j] ushr 24) >= 128) {
-                    x += j % CELL
-                    y += j / CELL
+                    x += j % cell
+                    y += j / cell
                     n++
                 }
                 require(n > 0)
+                if (!stabilize) continue
                 dx[i] = ((87.5f - x.toFloat()/n)*.7f).coerceIn(-6f,6f)
                 dy[i] = ((90f - y.toFloat()/n)*.76f).coerceIn(-14f,14f)
             }
@@ -81,7 +102,13 @@ internal class RavenKyuPlayer(context: Context) : View(context) {
         return Sheet(id,requireNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size)))
     }
 
-    private val idle = load(RavenKyuCycle.IDLE)
+    private fun loadChibi(): Sheet {
+        val bytes = chibiBytes(context)
+        val bitmap = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+        return Sheet(-1, bitmap, CHIBI_CELL, false)
+    }
+
+    private val idle = if (chibi) loadChibi() else load(RavenKyuCycle.IDLE)
     private var current = idle
     private var previous: Sheet? = null
     private var changed = 0L
@@ -103,6 +130,7 @@ internal class RavenKyuPlayer(context: Context) : View(context) {
         invalidate()
     }
     fun select(id: Int) {
+        if (chibi) return
         val ticket = ++request
         job?.cancel(false)
         if (id == idle.id || !moving) return swap(idle)
@@ -127,11 +155,11 @@ internal class RavenKyuPlayer(context: Context) : View(context) {
 
     private fun layer(canvas: Canvas, sheet: Sheet, i: Int, weight: Float, size: Float, y: Float) {
         if (weight < .002f) return
-        val x0 = i%4 * CELL
-        val y0 = i/4 * CELL
-        src.set(x0,y0,x0+CELL,y0+CELL)
-        val left = (width-size)*.5f + sheet.dx[i]*size/CELL
-        val top = y + sheet.dy[i]*size/CELL
+        val x0 = i%4 * sheet.cell
+        val y0 = i/4 * sheet.cell
+        src.set(x0,y0,x0+sheet.cell,y0+sheet.cell)
+        val left = (width-size)*.5f + sheet.dx[i]*size/sheet.cell
+        val top = y + sheet.dy[i]*size/sheet.cell
         dst.set(left,top,left+size,top+size)
         paint.alpha = (255 * weight).roundToInt().coerceIn(0,255)
         canvas.drawBitmap(sheet.bitmap,src,dst,paint)
@@ -140,13 +168,14 @@ internal class RavenKyuPlayer(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
         val t = if (moving) now-start else 0L
-        val a = RavenKyuCycle.frame(t)
+        val frameMs = if (chibi) 100L else RavenKyuCycle.FRAME
+        val a = if (chibi) ((t / frameMs) % 16).toInt() else RavenKyuCycle.frame(t)
         val b = (a+1)%16
-        val ratio = (t % RavenKyuCycle.FRAME).toFloat()/RavenKyuCycle.FRAME
+        val ratio = (t % frameMs).toFloat()/frameMs
         val mix = ratio*ratio*(3f-2f*ratio)
         val fade = if (previous == null) 1f else ((now-changed).toFloat()/FADE).coerceIn(0f,1f)
-        val size = width*.84f
-        val y = (height-size)*.5f + if (moving) height*.035f*cos(Math.PI*t/RavenKyuCycle.LOOP).toFloat() else 0f
+        val size = minOf(width, height)*(if (chibi) .96f else .84f)
+        val y = (height-size)*.5f + if (moving && !chibi) height*.035f*cos(Math.PI*t/RavenKyuCycle.LOOP).toFloat() else 0f
         // Blend premultiplied colors on a transparent layer, including frame 15 -> 0.
         val save = canvas.saveLayer(0f,0f,width.toFloat(),height.toFloat(),null)
         if (fade >= 1f) previous = null

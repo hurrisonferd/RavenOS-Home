@@ -126,6 +126,11 @@ class RavenSystemDeckPane(
             updateReadiness()
         }, top(12))
         awareness.addView(text("Drag Kyu to move her. Tap to cycle 30 animations. She reacts to Office events and permitted playback even with the Office overlay hidden.", 11f, 0xFFAAAABA.toInt(), false), top(3))
+        awareness.addView(button("ENABLE CHIBI KYU") {
+            RavenKyuOverlay.enableChibi(activity)
+            updateReadiness()
+        }, top(6))
+        awareness.addView(text("Private hover pilot. Independent size and orientation positions; drag and pinch. Use Enable Follow-Me Kyu to restore the orb. Activity transitions are not enabled yet.", 11f, 0xFFAAAABA.toInt(), false), top(3))
         awareness.addView(button("HIDE FOLLOW-ME KYU") {
             RavenKyuOverlay.disable(activity)
             updateReadiness()
@@ -275,7 +280,7 @@ class RavenSystemDeckPane(
 
     private fun readinessText(snapshot: RavenAwarenessSnapshot = RavenAwarenessStatus.snapshot(activity)): String = buildString {
         append("MAX AWARENESS READINESS  ${snapshot.passed}/${snapshot.total}\n")
-        append("FOLLOW-ME KYU  ").append(if (RavenKyuOverlay.mounted()) "ON" else if (RavenKyuOverlay.enabled(activity)) "WAITING" else "OFF").append('\n')
+        append("FOLLOW-ME KYU  ").append(if (RavenKyuOverlay.mounted()) (if (RavenKyuOverlay.chibiSelected(activity)) "CHIBI PILOT" else "ON") else if (RavenKyuOverlay.enabled(activity)) "WAITING" else "OFF").append('\n')
         append("APP  ").append(snapshot.applicationId).append('\n')
         append("DEFAULT HOME  ").append(onOff(snapshot.defaultHome)).append('\n')
         append("OFFICE BAR  ").append(onOff(snapshot.officeBarEnabled)).append('\n')

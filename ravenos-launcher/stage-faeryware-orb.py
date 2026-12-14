@@ -49,8 +49,14 @@ CLIPS = {
     "kyu-5525.png": {(613078, '1e37846d4bda63fad9c0ce495e20740e36798a0d3fc207a610c41c71961d8869')},
 }
 
-def expected_for(archive):
+CHIBI = {"hover.png": {(1316527, "a72c9c3e3a8a0d313bb9737780ddbd08ba3ff2843a3084a6a236172f0597c8a9")}}
+
+def expected_for(archive, chibi=False):
     names = archive.namelist()
+    if chibi:
+        if names != ["hover.png"]:
+            raise ValueError("Unexpected, missing or duplicate Chibi pilot asset")
+        return CHIBI
     required = EXPECTED if set(names) == set(EXPECTED) else {**EXPECTED, **CLIPS}
     if len(names) != len(required) or set(names) != set(required):
         raise ValueError("Unexpected, missing or duplicate asset")
@@ -67,14 +73,14 @@ def verify_entry(archive, name, specs):
     return data
 
 
-def verify_apk(apk, pack):
+def verify_apk(apk, pack, chibi=False):
     with ZipFile(pack) as source, ZipFile(apk) as archive:
-        required = expected_for(source)
-        prefix = "assets/ravenos/faeryware/kyu-"
-        if {p.split("/")[-1] for p in archive.namelist() if p.startswith(prefix) and p != prefix + "body.html"} != set(required):
-            raise ValueError("Unexpected APK orb contents")
+        required = expected_for(source, chibi)
+        prefix = "assets/ravenos/faeryware/chibi/" if chibi else "assets/ravenos/faeryware/kyu-"
+        if {p.split("/")[-1] for p in archive.namelist() if p.startswith(prefix) and (chibi or p != prefix + "body.html")} != set(required):
+            raise ValueError("Unexpected APK form contents")
         for name, specs in required.items():
-            path = "assets/ravenos/faeryware/" + name
+            path = ("assets/ravenos/faeryware/chibi/" if chibi else "assets/ravenos/faeryware/") + name
             if archive.namelist().count(path) != 1:
                 raise ValueError("Missing or duplicate bundled asset: " + name)
             if verify_entry(source, name, specs) != verify_entry(archive, path, specs):
@@ -82,10 +88,10 @@ def verify_apk(apk, pack):
     return len(required)
 
 
-def stage(pack, root, check_only=False):
+def stage(pack, root, check_only=False, chibi=False):
     verified = {}
     with ZipFile(pack) as archive:
-        required = expected_for(archive)
+        required = expected_for(archive, chibi)
         for name, specs in required.items():
             verified[name] = verify_entry(archive, name, specs)
     if check_only:
@@ -122,14 +128,17 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--verify-apk", type=Path)
     parser.add_argument("--reactive", action="store_true", help="Require the complete 30-clip owner input")
+    parser.add_argument("--chibi", action="store_true", help="Verify or stage the separate private hover pilot")
     args = parser.parse_args()
+    if args.reactive and args.chibi:
+        parser.error("Select one form pack")
     if args.reactive:
         with ZipFile(args.pack) as source:
             if len(expected_for(source)) != len(EXPECTED) + len(CLIPS):
                 parser.error("Reactive Kyu needs all 30 clips")
     if args.verify_apk:
-        print(f"BUNDLED ORB ASSETS VERIFIED: {verify_apk(args.verify_apk, args.pack)} assets")
+        print(f"BUNDLED ORB ASSETS VERIFIED: {verify_apk(args.verify_apk, args.pack, args.chibi)} assets")
     else:
         if args.root is None:
             parser.error("--root required for staging/check")
-        print(f"ORB ASSETS {'VERIFIED' if args.check else 'STAGED'}: {stage(args.pack, args.root, args.check)} assets")
+        print(f"ORB ASSETS {'VERIFIED' if args.check else 'STAGED'}: {stage(args.pack, args.root, args.check, args.chibi)} assets")

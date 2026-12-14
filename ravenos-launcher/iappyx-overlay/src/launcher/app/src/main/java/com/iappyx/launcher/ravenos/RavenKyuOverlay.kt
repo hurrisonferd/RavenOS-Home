@@ -18,24 +18,35 @@ internal object RavenKyuOverlay {
     private fun prefs(c: Context) = c.getSharedPreferences("ravenos_follow_me_kyu", Context.MODE_PRIVATE)
     fun enabled(c: Context) = prefs(c).getBoolean("enabled", false)
     fun mounted() = window != null
+    fun chibiSelected(c: Context) = prefs(c).getBoolean("chibi", false)
 
     fun posted(event: String, tags: Set<String>, visual: String, burst: Boolean,
                trusted: Boolean, quiet: Boolean, spoken: Boolean) {
         window?.let { orb ->
-            if (orb.active && !orb.dragging)
+            if (!orb.chibi && orb.active && !orb.dragging)
                 orb.cycle.cue(SystemClock.uptimeMillis(),event,tags,visual,burst,trusted,quiet,spoken)?.let(orb.view::select)
         }
     }
     fun previewWaiting(waiting: Boolean) {
         window?.let { orb ->
-            if (!orb.active || orb.dragging) return
+            if (orb.chibi || !orb.active || orb.dragging) return
             val now = SystemClock.uptimeMillis()
             (if (waiting) orb.cycle.waiting(now) else orb.cycle.ready(now))?.let(orb.view::select)
         }
     }
 
-    fun enable(c: android.app.Activity) {
-        prefs(c).edit().putBoolean("enabled", true).apply()
+    fun enable(c: android.app.Activity) = enableForm(c, false)
+
+    fun enableChibi(c: android.app.Activity) {
+        if (!RavenKyuPlayer.chibiAvailable(c)) {
+            Toast.makeText(c, "Verified private Chibi pilot not bundled. Current form unchanged.", Toast.LENGTH_LONG).show()
+            return
+        }
+        enableForm(c, true)
+    }
+
+    private fun enableForm(c: android.app.Activity, chibi: Boolean) {
+        prefs(c).edit().putBoolean("enabled", true).putBoolean("chibi", chibi).apply()
         if (!Settings.canDrawOverlays(c)) {
             prefs(c).edit().putBoolean("pending", true).apply()
             RavenPermissionDeck.openOverlayAccess(c)
@@ -50,7 +61,10 @@ internal object RavenKyuOverlay {
     private val events = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_OFF) detach(context)
-            else reconcile(context)
+            else {
+                if (intent.action == Intent.ACTION_CONFIGURATION_CHANGED && window?.chibi == true) detach(context)
+                reconcile(context)
+            }
         }
     }
 
@@ -90,31 +104,47 @@ internal object RavenKyuOverlay {
             return
         }
         try {
+            val chibi = chibiSelected(c)
+            if (window?.chibi != null && window?.chibi != chibi) detach(c)
             if (window == null) {
-                val orb = Orb(c)
+                val orb = Orb(c, chibi)
                 orb.show()
                 window = orb
                 RavenGoblinVisionOverlay.refreshEye(c)
             }
             window?.refresh()
         } catch (_: Exception) {
-            disable(c)
-            Toast.makeText(c, "Kyu unavailable. Check overlay access and bundled artwork.", Toast.LENGTH_LONG).show()
+            if (chibiSelected(c)) {
+                detach(c)
+                prefs(c).edit().putBoolean("chibi", false).apply()
+                Toast.makeText(c, "Chibi pilot unavailable; returning to orb.", Toast.LENGTH_LONG).show()
+                reconcile(c)
+            } else {
+                disable(c)
+                Toast.makeText(c, "Kyu unavailable. Check overlay access and bundled artwork.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
-    private class Orb(val c: Context) {
+    private class Orb(val c: Context, val chibi: Boolean) {
         val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val power = c.getSystemService(PowerManager::class.java)
         val density = c.resources.displayMetrics.density
-        val size = (88 * density).roundToInt()
         val store = prefs(c)
+        private val orientation = c.resources.configuration.orientation
+        private fun key(axis: String) = if (chibi) "chibi_" + orientation + "_" + axis else axis
+        private fun usableWidth(): Int = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.run {
+            val i = windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            (bounds.width() - i.left - i.right).coerceAtLeast(1)
+        } else Point().also { wm.defaultDisplay.getSize(it) }.x.coerceAtLeast(1)
+        private var fraction = if (chibi) store.getFloat(key("fraction"), .25f).coerceIn(.15f, .40f) else 0f
+        var size = if (chibi) (usableWidth()*fraction).roundToInt().coerceAtLeast(1) else (88 * density).roundToInt()
         val params = WindowManager.LayoutParams(size, size,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.LEFT }
-        val view = RavenKyuPlayer(c).apply {
-            contentDescription = "Kyu. Tap to cycle animations or drag to move."
+        val view = RavenKyuPlayer(c, chibi).apply {
+            contentDescription = if (chibi) "Chibi Kyu pilot. Drag to move, pinch to resize." else "Kyu. Tap to cycle animations or drag to move."
         }
         var cycle = RavenKyuCycle()
         var active = false
@@ -124,12 +154,12 @@ internal object RavenKyuOverlay {
         private val change = object : Runnable {
             override fun run() {
                 if (window !== this@Orb || !active) return
-                if (!dragging) cycle.tick(SystemClock.uptimeMillis(),playing)?.let(view::select)
+                if (!chibi && !dragging) cycle.tick(SystemClock.uptimeMillis(),playing)?.let(view::select)
                 main.postDelayed(this,160L)
             }
         }
         private fun tap() {
-            if (active) view.select(cycle.tap(SystemClock.uptimeMillis()))
+            if (active && !chibi) view.select(cycle.tap(SystemClock.uptimeMillis()))
         }
 
         private fun relocate(x: Int, y: Int, update: Boolean) {
@@ -147,14 +177,33 @@ internal object RavenKyuOverlay {
         }
 
         fun show() {
-            relocate(store.getInt("x", (16*density).toInt()), store.getInt("y", (260*density).toInt()), false)
+            relocate(store.getInt(key("x"), (16*density).toInt()), store.getInt(key("y"), (260*density).toInt()), false)
             view.setOnClickListener { tap() }
             val slop = ViewConfiguration.get(c).scaledTouchSlop
             var downX = 0f
             var downY = 0f
             var x = 0
             var y = 0
+            var scaled = false
+            val scale = ScaleGestureDetector(c, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                    scaled = true
+                    dragging = true
+                    return chibi
+                }
+                override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    fraction = (fraction * detector.scaleFactor).coerceIn(.15f, .40f)
+                    size = (usableWidth() * fraction).roundToInt().coerceAtLeast(1)
+                    params.width = size
+                    params.height = size
+                    relocate(params.x, params.y, false)
+                    runCatching { wm.updateViewLayout(view, params) }.onFailure { reconcile(c) }
+                    return true
+                }
+            })
             view.setOnTouchListener { _, e ->
+                if (chibi && e.actionMasked == MotionEvent.ACTION_DOWN) scaled = false
+                if (chibi) scale.onTouchEvent(e)
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         downX = e.rawX
@@ -164,6 +213,7 @@ internal object RavenKyuOverlay {
                         dragging = false
                     }
                     MotionEvent.ACTION_MOVE -> {
+                        if (chibi && (scaled || e.pointerCount > 1)) return@setOnTouchListener true
                         val dx = e.rawX - downX
                         val dy = e.rawY - downY
                         if (dx*dx + dy*dy > slop*slop) dragging = true
@@ -172,11 +222,25 @@ internal object RavenKyuOverlay {
                         } catch (_: Exception) { disable(c) }
                     }
                     MotionEvent.ACTION_UP -> {
-                        if (dragging) store.edit().putInt("x", params.x).putInt("y", params.y).apply()
-                        else view.performClick()
+                        if (dragging || scaled) {
+                            if (chibi) {
+                                val max = (usableWidth() - size).coerceAtLeast(0)
+                                val edge = (usableWidth() * .08f).roundToInt()
+                                val snap = when {
+                                    params.x <= edge -> 0
+                                    max - params.x <= edge -> max
+                                    else -> params.x
+                                }
+                                relocate(snap, params.y, true)
+                            }
+                            val edit = store.edit().putInt(key("x"), params.x).putInt(key("y"), params.y)
+                            if (chibi) edit.putFloat(key("fraction"), fraction)
+                            edit.apply()
+                        } else view.performClick()
                         dragging = false
+                        scaled = false
                     }
-                    MotionEvent.ACTION_CANCEL -> dragging = false
+                    MotionEvent.ACTION_CANCEL -> { dragging = false; scaled = false }
                 }
                 true
             }
@@ -194,10 +258,10 @@ internal object RavenKyuOverlay {
                 main.removeCallbacks(change)
                 cycle = RavenKyuCycle()
                 view.motion(active)
-                if (active) main.post(change)
+                if (active && !chibi) main.post(change)
             }
             // Reuse existing media permission and quiet gates. Never retain session text.
-            playing = active && RavenOfficeBarService.canReactToMusic(c) &&
+            playing = !chibi && active && RavenOfficeBarService.canReactToMusic(c) &&
                 RavenMediaSessionSenseOS.ambientSnapshot(c).let { it.available && it.playing }
             main.postDelayed(check, if (view.isAttachedToWindow) 1500L else 250L)
         }

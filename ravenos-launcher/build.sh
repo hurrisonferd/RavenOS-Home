@@ -27,6 +27,12 @@ fi
 python3 "$HERE/stage-faeryware-orb.py" "$RAVENOS_ORB_PACK" \
   --root "$UPSTREAM/src/launcher/app/src/main/assets/ravenos/faeryware"
 
+# Optional separate private Chibi pilot. Public canaries never receive this pack.
+if [[ -n "${RAVENOS_CHIBI_PACK:-}" ]]; then
+  python3 "$HERE/stage-faeryware-orb.py" "$RAVENOS_CHIBI_PACK" --chibi \
+    --root "$UPSTREAM/src/launcher/app/src/main/assets/ravenos/faeryware/chibi"
+fi
+
 printf 'RavenOS Launcher: build Android debug APK\n'
 (
   cd "$UPSTREAM/src/launcher"
@@ -37,5 +43,8 @@ printf 'RavenOS Launcher: build Android debug APK\n'
 APK="$UPSTREAM/src/launcher/app/build/outputs/apk/debug/app-debug.apk"
 test -s "$APK"
 python3 "$HERE/stage-faeryware-orb.py" "$RAVENOS_ORB_PACK" --reactive --verify-apk "$APK"
+if [[ -n "${RAVENOS_CHIBI_PACK:-}" ]]; then
+  python3 "$HERE/stage-faeryware-orb.py" "$RAVENOS_CHIBI_PACK" --chibi --verify-apk "$APK"
+fi
 cp "$APK" "$ROOT/RavenOS-Launcher-debug.apk"
 printf 'RavenOS Launcher APK: %s\n' "$ROOT/RavenOS-Launcher-debug.apk"
