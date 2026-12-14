@@ -9,6 +9,10 @@ import android.provider.Settings
 import android.view.*
 import android.widget.Toast
 import kotlin.math.roundToInt
+import com.iappyx.launcher.ravenos.RavenKyuChibiPolicy.Activity
+import com.iappyx.launcher.ravenos.RavenKyuChibiPolicy.Pose
+import com.iappyx.launcher.ravenos.RavenKyuChibiPolicy.Kind
+import com.iappyx.launcher.ravenos.RavenKyuChibiPolicy.Clip
 
 /** Independent orb. Only coarse categories from existing posted events, no screen content. */
 internal object RavenKyuOverlay {
@@ -20,6 +24,17 @@ internal object RavenKyuOverlay {
     fun mounted() = window != null
     fun chibiSelected(c: Context) = prefs(c).getBoolean("chibi", false)
     fun chibiMounted() = window?.chibi == true
+    fun chibiRoaming(c: Context) = prefs(c).getBoolean("chibi_roam", false)
+    fun setChibiRoaming(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean("chibi_roam", on).apply()
+        if (!on) window?.cancelTravel()
+    }
+    fun chibiActivity(): String = window?.takeIf { it.chibi }?.activityLabel() ?: "UNKNOWN"
+    fun observeForeground(c: Context, activity: Activity) {
+        if (!RavenHauntModeStore.get(c).foregroundRouting) return
+        window?.takeIf { it.chibi && it.active }?.foreground(activity, SystemClock.uptimeMillis())
+    }
+    fun clearForeground() { window?.takeIf { it.chibi }?.foreground(Activity.UNKNOWN, SystemClock.uptimeMillis()) }
 
     fun posted(event: String, tags: Set<String>, visual: String, burst: Boolean,
                trusted: Boolean, quiet: Boolean, spoken: Boolean) {
@@ -149,6 +164,74 @@ internal object RavenKyuOverlay {
             contentDescription = if (chibi) "Chibi Kyu. Drag or pinch to resize. Hover pilot." else "Kyu. Tap to cycle animations or drag to move."
         }
         var cycle = RavenKyuCycle()
+        private val policy = RavenKyuChibiPolicy(listOf(Clip("hover",Pose.AIR,Pose.AIR,Kind.BASELINE,1600L,Activity.values().toSet(),true)))
+        private var activityLock = false
+        private var foreground = Activity.UNKNOWN
+        private var foregroundAt = -1L
+        private var held = false
+        private var travel: ValueAnimator? = null
+        private var travelToken: RavenKyuChibiPolicy.Token? = null
+        fun activityLabel() = policy.activity.name + if (activityLock) " (LOCKED)" else ""
+        fun foreground(value: Activity, at: Long) {
+            foreground = value
+            foregroundAt = at
+        }
+        fun cancelTravel() {
+            val old = travel
+            travel = null
+            travelToken?.let { policy.finishTravel(it) }
+            travelToken = null
+            old?.cancel()
+        }
+        private fun roamGeometryKnown(): Boolean {
+            if (!chibi || !active || held || dragging || !chibiRoaming(c) || !Settings.canDrawOverlays(c) ||
+                power?.isInteractive != true || power?.isPowerSaveMode != false ||
+                c.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false ||
+                !ValueAnimator.areAnimatorsEnabled() ||
+                (Build.VERSION.SDK_INT >= 29 && (power?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_MODERATE) >= PowerManager.THERMAL_STATUS_MODERATE) ||
+                RavenFollowMeOverlay.isEnabled(c) || RavenOfficeBarService.isEnabled(c) ||
+                !RavenOfficeBarService.canPresentChibiRoam(c) || RavenScreenWatchService.isActive(c)) return false
+            if (Build.VERSION.SDK_INT < 30 || view.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != false) return false
+            return policy.activity == Activity.HOME &&
+                RavenCommentaryContext.windowObservation.current(SystemClock.elapsedRealtime(),true) == RavenCommentaryContext.WindowOwner.LAUNCHER &&
+                RavenSceneFreshness.focus(RavenMarkerBus.recent(c,64),System.currentTimeMillis())?.key == "HOME_ENTER"
+        }
+        private fun maybeRoam(now: Long) {
+            if (!roamGeometryKnown()) { if (travel != null) cancelTravel(); return }
+            if (travel != null) return
+            val b = usableBounds()
+            val maxX = (b.x-size).coerceAtLeast(0)
+            val maxY = (b.y-size).coerceAtLeast(0)
+            val edge = (maxX*.08f).roundToInt()
+            val far = if (params.x < maxX/2) maxX-edge else edge
+            val route = policy.beginRoam(now,true,RavenKyuChibiPolicy.Rect(0,0,b.x,b.y),emptyList(),size,params.x,params.y,
+                listOf(far to (maxY*.62f).roundToInt(),maxX/2 to maxY/2)) ?: return
+            val animator = ValueAnimator.ofFloat(0f,1f).apply {
+                duration = 1600L
+                interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+                addUpdateListener { animation ->
+                    if (travel !== animation || !policy.travelCurrent(route.token) || !roamGeometryKnown()) {
+                        if (travel === animation) cancelTravel()
+                        return@addUpdateListener
+                    }
+                    val t = animation.animatedValue as Float
+                    try { relocate((route.x0+(route.x1-route.x0)*t).roundToInt(),(route.y0+(route.y1-route.y0)*t).roundToInt(),true) }
+                    catch (_: Exception) { cancelTravel() }
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (travel === animation) {
+                            policy.finishTravel(route.token)
+                            travel = null
+                            travelToken = null
+                        }
+                    }
+                })
+            }
+            travelToken = route.token
+            travel = animator
+            animator.start()
+        }
         var active = false
         var dragging = false
         private val check = Runnable { if (window === this) reconcile(c) }
@@ -156,7 +239,10 @@ internal object RavenKyuOverlay {
         private val change = object : Runnable {
             override fun run() {
                 if (window !== this@Orb || !active) return
-                if (!chibi && !dragging) cycle.tick(SystemClock.uptimeMillis(),playing)?.let(view::select)
+                if (chibi) {
+                    policy.expire(SystemClock.uptimeMillis())
+                    maybeRoam(SystemClock.uptimeMillis())
+                } else if (!dragging) cycle.tick(SystemClock.uptimeMillis(),playing)?.let(view::select)
                 main.postDelayed(this,160L)
             }
         }
@@ -197,6 +283,17 @@ internal object RavenKyuOverlay {
             var x = 0
             var y = 0
             var scaled = false
+            var longPressed = false
+            val longGesture = GestureDetector(c, object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: MotionEvent): Boolean = true
+                override fun onLongPress(e: MotionEvent) {
+                    if (!chibi || !active || !held || dragging || scaled) return
+                    longPressed = true
+                    activityLock = !activityLock
+                    policy.lock(if (activityLock) policy.activity else null)
+                    Toast.makeText(c, if (activityLock) "Chibi activity locked: "+policy.activity.name else "Chibi activity automatic", Toast.LENGTH_SHORT).show()
+                }
+            })
             val scale = ScaleGestureDetector(c, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
                     scaled = true
@@ -215,10 +312,11 @@ internal object RavenKyuOverlay {
                 }
             })
             view.setOnTouchListener { _, e ->
-                if (e.actionMasked == MotionEvent.ACTION_DOWN) scaled = false
-                if (chibi) scale.onTouchEvent(e)
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) { scaled = false; longPressed = false }
+                if (chibi) { scale.onTouchEvent(e); longGesture.onTouchEvent(e) }
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        if (chibi) { held = true; cancelTravel(); policy.gesture(true) }
                         downX = e.rawX
                         downY = e.rawY
                         x = params.x
@@ -238,10 +336,11 @@ internal object RavenKyuOverlay {
                         if (dragging || scaled) {
                             if (chibi) snapPosition()
                             savePosition()
-                        } else view.performClick()
+                        } else if (!longPressed) view.performClick()
                         dragging = false
+                        if (chibi) { held = false; policy.gesture(false) }
                     }
-                    MotionEvent.ACTION_CANCEL -> { if (chibi && scaled) savePosition(); dragging = false; scaled = false }
+                    MotionEvent.ACTION_CANCEL -> { if (chibi && scaled) savePosition(); dragging = false; scaled = false; held = false; policy.gesture(false) }
                 }
                 true
             }
@@ -253,6 +352,8 @@ internal object RavenKyuOverlay {
             if (!dragging) {
                 val next = c.resources.configuration.orientation
                 if (chibi && orientation != next) {
+                    cancelTravel()
+                    policy.gesture(true); policy.gesture(false)
                     orientation = next
                     fraction = store.getFloat(positionKey("width"),.25f).coerceIn(.12f,.45f)
                     size = chibiSize(fraction)
@@ -263,13 +364,35 @@ internal object RavenKyuOverlay {
             }
             val animate = RavenOrbPresentation.motionAllowed(view.isAttachedToWindow, view.isShown,
                 power?.isInteractive == true, c.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false,
-                ValueAnimator.areAnimatorsEnabled(), power?.isPowerSaveMode != false, preview = false)
+                ValueAnimator.areAnimatorsEnabled(), power?.isPowerSaveMode != false, preview = false,
+                thermalPressure = chibi && Build.VERSION.SDK_INT >= 29 && (power?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_MODERATE) >= PowerManager.THERMAL_STATUS_MODERATE)
             if (animate != active) {
                 active = animate
                 main.removeCallbacks(change)
                 cycle = RavenKyuCycle()
                 view.motion(active)
-                if (active && !chibi) main.post(change)
+                if (chibi) { policy.gate(active); if (!active) { cancelTravel(); activityLock = false; foregroundAt = -1L } }
+                if (active) main.post(change)
+            }
+            if (chibi && active) {
+                val now = SystemClock.uptimeMillis()
+                val quiet = !RavenOfficeBarService.canPresentChibiRoam(c)
+                if (quiet) {
+                    cancelTravel()
+                    policy.gate(false)
+                    activityLock = false
+                    foregroundAt = -1L
+                } else {
+                    policy.gate(true)
+                    val fresh = foregroundAt >= 0 && now >= foregroundAt && now-foregroundAt <= 5000L
+                    val observed = when {
+                        fresh && foreground == Activity.CINEMA -> Activity.CINEMA
+                        RavenOfficeBarService.canReactToMusic(c) && RavenMediaSessionSenseOS.ambientSnapshot(c).let { it.available && it.playing } -> Activity.MUSIC
+                        fresh -> foreground
+                        else -> Activity.UNKNOWN
+                    }
+                    policy.observe(observed,true,now,now)
+                }
             }
             // Reuse existing media permission and quiet gates. Never retain session text.
             playing = !chibi && active && RavenOfficeBarService.canReactToMusic(c) &&
@@ -281,6 +404,8 @@ internal object RavenKyuOverlay {
             main.removeCallbacks(check)
             main.removeCallbacks(change)
             active = false
+            cancelTravel()
+            policy.gate(false)
             view.close()
             runCatching { wm.removeViewImmediate(view) }
         }

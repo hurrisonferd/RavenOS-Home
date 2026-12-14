@@ -145,8 +145,8 @@ if __name__ == "__main__":
             if len(expected_for(source)) != len(EXPECTED) + len(CLIPS):
                 parser.error("Reactive Kyu needs all 30 clips")
     if args.verify_apk:
-        print(f"BUNDLED COMPANION ASSETS VERIFIED: {verify_apk(args.verify_apk, args.pack, args.chibi)} assets")
+        print(f"BUNDLED {'CHIBI' if args.chibi else 'ORB'} ASSETS VERIFIED: {verify_apk(args.verify_apk, args.pack, args.chibi)} assets")
     else:
         if args.root is None:
             parser.error("--root required for staging/check")
-        print(f"COMPANION ASSETS {'VERIFIED' if args.check else 'STAGED'}: {stage(args.pack, args.root, args.check, args.chibi)} assets")
+        print(f"{'CHIBI' if args.chibi else 'ORB'} ASSETS {'VERIFIED' if args.check else 'STAGED'}: {stage(args.pack, args.root, args.check, args.chibi)} assets")

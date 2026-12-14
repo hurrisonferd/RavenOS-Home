@@ -21,6 +21,12 @@ class RavenForegroundAwarenessService : AccessibilityService() {
         event ?: return
         val packageName = event.packageName?.toString()?.trim().orEmpty()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val activity = when (packageName) {
+                applicationContext.packageName -> RavenKyuChibiPolicy.Activity.HOME
+                "com.google.android.youtube" -> RavenKyuChibiPolicy.Activity.CINEMA
+                else -> RavenKyuChibiPolicy.Activity.UNKNOWN
+            }
+            RavenKyuOverlay.observeForeground(this,activity)
             if (packageName.isBlank()) RavenCommentaryContext.windowObservation.clear()
             else RavenCommentaryContext.windowObservation.observe(
                 if (packageName == applicationContext.packageName) RavenCommentaryContext.WindowOwner.LAUNCHER
@@ -57,16 +63,19 @@ class RavenForegroundAwarenessService : AccessibilityService() {
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         RavenCommentaryContext.windowObservation.clear()
+        RavenKyuOverlay.clearForeground()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         RavenCommentaryContext.windowObservation.clear()
+        RavenKyuOverlay.clearForeground()
         super.onDestroy()
     }
 
     override fun onInterrupt() {
         RavenCommentaryContext.windowObservation.clear()
+        RavenKyuOverlay.clearForeground()
         RavenOfficeBarService.signal(this, "FOREGROUND_UNAVAILABLE", "foreground-awareness:interrupted")
     }
 }

@@ -130,7 +130,11 @@ class RavenSystemDeckPane(
             RavenKyuOverlay.enableChibi(activity)
             updateReadiness()
         }, top(6))
-        awareness.addView(text("Private hover pilot. Drag, pinch and edge snap; portrait and landscape positions are separate. Orb remains available. Activity transitions and roaming are not yet enabled.", 11f, 0xFFAAAABA.toInt(), false), top(3))
+        awareness.addView(text("Private hover pilot. Drag, pinch, edge snap, long press to lock activity. Roaming is opt-in and restricted to verified launcher-home geography; other pose families remain held.", 11f, 0xFFAAAABA.toInt(), false), top(3))
+        awareness.addView(button("TOGGLE CHIBI ROAMING") {
+            RavenKyuOverlay.setChibiRoaming(activity,!RavenKyuOverlay.chibiRoaming(activity))
+            updateReadiness()
+        }, top(6))
         awareness.addView(button("HIDE FOLLOW-ME KYU") {
             RavenKyuOverlay.disable(activity)
             updateReadiness()
@@ -281,6 +285,8 @@ class RavenSystemDeckPane(
     private fun readinessText(snapshot: RavenAwarenessSnapshot = RavenAwarenessStatus.snapshot(activity)): String = buildString {
         append("MAX AWARENESS READINESS  ${snapshot.passed}/${snapshot.total}\n")
         append("FOLLOW-ME KYU  ").append(if (RavenKyuOverlay.chibiMounted()) "CHIBI" else if (RavenKyuOverlay.mounted()) "ORB" else if (RavenKyuOverlay.enabled(activity)) "WAITING" else "OFF").append('\n')
+        append("CHIBI ACTIVITY  ").append(RavenKyuOverlay.chibiActivity()).append('\n')
+        append("CHIBI ROAMING  ").append(onOff(RavenKyuOverlay.chibiRoaming(activity))).append('\n')
         append("APP  ").append(snapshot.applicationId).append('\n')
         append("DEFAULT HOME  ").append(onOff(snapshot.defaultHome)).append('\n')
         append("OFFICE BAR  ").append(onOff(snapshot.officeBarEnabled)).append('\n')
