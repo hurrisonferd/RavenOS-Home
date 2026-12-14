@@ -20,7 +20,7 @@ internal object RavenKyuOverlay {
     fun mounted() = window != null
     fun chibiSelected(c: Context) = prefs(c).getBoolean("chibi", false)
     fun chibiMounted() = window?.chibi == true
-    fun chibiRoaming(c: Context) = prefs(c).getBoolean("chibi_roam", true)
+    fun chibiRoaming(c: Context) = prefs(c).getBoolean("chibi_roam", false)
     fun setChibiRoaming(c: Context, on: Boolean) {
         prefs(c).edit().putBoolean("chibi_roam", on).apply()
         window?.takeIf { it.chibi }?.roamingChanged(on)
@@ -177,12 +177,12 @@ internal object RavenKyuOverlay {
         }
 
         private fun roamEligible(): Boolean = chibi && active && !held && !dragging &&
-            store.getBoolean("chibi_roam", true) && Settings.canDrawOverlays(c) &&
+            store.getBoolean("chibi_roam", false) && Settings.canDrawOverlays(c) &&
             power?.isInteractive == true && power?.isPowerSaveMode == false &&
             (Build.VERSION.SDK_INT < 29 || (power?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_MODERATE) < PowerManager.THERMAL_STATUS_MODERATE) &&
             c.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
             ValueAnimator.areAnimatorsEnabled() && !RavenFollowMeOverlay.isEnabled(c) &&
-            RavenOfficeBarService.canReactToMusic(c) &&
+            RavenOfficeBarService.canPresentChibiRoam(c) && !RavenScreenWatchService.isActive(c) &&
             RavenCommentaryContext.windowObservation.current(SystemClock.elapsedRealtime(), true) == RavenCommentaryContext.WindowOwner.LAUNCHER &&
             homeReady
 
