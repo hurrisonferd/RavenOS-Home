@@ -169,12 +169,14 @@ internal object RavenKyuOverlay {
         private var foreground = Activity.UNKNOWN
         private var foregroundAt = -1L
         private var held = false
+        private var homeReady = false
         private var travel: ValueAnimator? = null
         private var travelToken: RavenKyuChibiPolicy.Token? = null
         fun activityLabel() = policy.activity.name + if (activityLock) " (LOCKED)" else ""
         fun foreground(value: Activity, at: Long) {
             foreground = value
             foregroundAt = at
+            if (value != Activity.HOME) { homeReady = false; cancelTravel() }
         }
         fun cancelTravel() {
             val old = travel
@@ -192,9 +194,8 @@ internal object RavenKyuOverlay {
                 RavenFollowMeOverlay.isEnabled(c) || RavenOfficeBarService.isEnabled(c) ||
                 !RavenOfficeBarService.canPresentChibiRoam(c) || RavenScreenWatchService.isActive(c)) return false
             if (Build.VERSION.SDK_INT < 30 || view.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != false) return false
-            return policy.activity == Activity.HOME &&
-                RavenCommentaryContext.windowObservation.current(SystemClock.elapsedRealtime(),true) == RavenCommentaryContext.WindowOwner.LAUNCHER &&
-                RavenSceneFreshness.focus(RavenMarkerBus.recent(c,64),System.currentTimeMillis())?.key == "HOME_ENTER"
+            return policy.activity == Activity.HOME && homeReady &&
+                RavenCommentaryContext.windowObservation.current(SystemClock.elapsedRealtime(),true) == RavenCommentaryContext.WindowOwner.LAUNCHER
         }
         private fun maybeRoam(now: Long) {
             if (!roamGeometryKnown()) { if (travel != null) cancelTravel(); return }
@@ -210,7 +211,7 @@ internal object RavenKyuOverlay {
                 duration = 1600L
                 interpolator = android.view.animation.AccelerateDecelerateInterpolator()
                 addUpdateListener { animation ->
-                    if (travel !== animation || !policy.travelCurrent(route.token) || !roamGeometryKnown()) {
+                    if (travel !== animation || !policy.travelCurrent(route.token) || !active || held || dragging) {
                         if (travel === animation) cancelTravel()
                         return@addUpdateListener
                     }
@@ -287,7 +288,7 @@ internal object RavenKyuOverlay {
             val longGesture = GestureDetector(c, object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(e: MotionEvent): Boolean = true
                 override fun onLongPress(e: MotionEvent) {
-                    if (!chibi || !active || !held || dragging || scaled) return
+                    if (!chibi || !active || !held || dragging || scaled || !RavenOfficeBarService.canPresentChibiRoam(c)) return
                     longPressed = true
                     activityLock = !activityLock
                     policy.lock(if (activityLock) policy.activity else null)
@@ -377,6 +378,8 @@ internal object RavenKyuOverlay {
             if (chibi && active) {
                 val now = SystemClock.uptimeMillis()
                 val quiet = !RavenOfficeBarService.canPresentChibiRoam(c)
+                homeReady = !quiet && RavenCommentaryContext.windowObservation.current(SystemClock.elapsedRealtime(),true) == RavenCommentaryContext.WindowOwner.LAUNCHER &&
+                    RavenSceneFreshness.focus(RavenMarkerBus.recent(c,64),System.currentTimeMillis())?.key == "HOME_ENTER"
                 if (quiet) {
                     cancelTravel()
                     policy.gate(false)
