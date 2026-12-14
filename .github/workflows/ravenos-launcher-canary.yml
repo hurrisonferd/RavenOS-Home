@@ -269,6 +269,7 @@ jobs:
           with ZipFile("RavenOS-Launcher-debug.apk") as apk:
               forbidden = {"assets/ravenos/faeryware/kyu-orb-hover.webp", "assets/ravenos/faeryware/kyu-orb-expressions.png"}
               assert not forbidden.intersection(apk.namelist()), "Private orb input must not enter public CI delivery"
+              assert not any(p.startswith("assets/ravenos/faeryware/chibi-") for p in apk.namelist()), "Private Chibi input must not enter public CI delivery"
           PY
 
       - name: Upload RavenOS Launcher canary APK
