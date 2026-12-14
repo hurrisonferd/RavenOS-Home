@@ -145,10 +145,30 @@ internal object RavenSitcomDirectorOS {
     }
 
     /** Scene voices contain admitted dynamic facts. Only owner/event metadata enters the motif ledger. */
-    @Synchronized fun markScenePosted(marker: String, owner: String, event: String) {
+    private var officeBeat = 0
+    private var officeRestUntil = 0L
+    private var officeSpeaker = ""
+    private var officeAt = 0L
+    private var officeOrdinal = 0L
+    @Synchronized fun officeStage(now: Long): Int {
+        if (now < officeRestUntil) return -1
+        if (officeBeat > 0 && (now-officeAt !in 0L..90000L || geneOrdinal-officeOrdinal >= 4 ||
+                !sceneComedyAllowed(officeSpeaker,"APP_ENTER"))) officeBeat = 0
+        return officeBeat
+    }
+
+    @Synchronized fun markScenePosted(marker: String, owner: String, event: String,
+                                      stage: Int = -1, now: Long = 0L) {
         if (marker.isBlank() || owner.isBlank() ||
             (event !in events && event != "SYSTEM_DECK_OPENED") || !geneMarkers.add(marker)) return
         while (geneMarkers.size > 96) geneMarkers.remove(geneMarkers.first())
+        if (event == "APP_ENTER" && stage in 0..2) {
+            officeBeat = if (stage == officeStage(now)) (stage+1)%3 else 0
+            if (officeBeat == 0) officeRestUntil = now + 300000L
+            officeSpeaker = owner
+            officeAt = now
+            officeOrdinal = geneOrdinal+1
+        }
         advanceMotif(owner,event)
         lastTarget = Target(marker,Style(owner,event,null))
     }
@@ -290,6 +310,7 @@ internal object RavenSitcomDirectorOS {
     }
     @Synchronized fun clear() {
         pairCounts.clear(); seenMarkers.clear()
+        officeRestUntil=0L; officeBeat=0; officeAt=0L; officeOrdinal=0L; officeSpeaker=""
         genes.clear(); geneMarkers.clear(); motifs.clear(); geneOrdinal=0L
         castHistory.clear(); castMarkers.clear()
         ratings.clear(); lastTarget=null; ratedMarker=null

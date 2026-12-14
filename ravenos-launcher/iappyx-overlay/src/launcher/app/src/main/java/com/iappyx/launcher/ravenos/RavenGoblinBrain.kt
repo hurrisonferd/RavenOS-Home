@@ -68,6 +68,12 @@ object RavenGoblinBrain {
             topicLine != null -> topicLine
             liveTitle != null -> RavenSceneVoice.line(member.id, marker.key, voiceApp, liveTitle, null, complex.occurrence)
             joined != null -> null // retain the existing historical-report join and its proof
+            voiceApp != null && marker.key == "APP_ENTER" && complex.occurrence > 0 -> {
+                val stage = RavenSitcomDirectorOS.officeStage(android.os.SystemClock.elapsedRealtime())
+                val count = RavenSitcomDirectorOS.motifCount(member.id, marker.key)
+                (if (stage != 0 || count % 4 != 3) RavenSceneVoice.officeLine(member.id,voiceApp,stage) else null)
+                    ?: RavenSceneVoice.line(member.id, marker.key, voiceApp, null, null, complex.occurrence)
+            }
             voiceApp != null -> RavenSceneVoice.line(member.id, marker.key, voiceApp, null, null, complex.occurrence)
             voiceFact?.kind == RavenMetaSceneOS.Kind.MEDIA && voiceFact.state == "PLAYING" ->
                 RavenSceneVoice.line(member.id, marker.key, null, voiceFact.title, null, complex.occurrence)
@@ -95,6 +101,7 @@ object RavenGoblinBrain {
         // app-burst receipts. Joined scenes keep their exact family and sensor-specific revalidation.
         val fact = if (attributedOnly && allowed) RavenMetaSceneOS.observe(marker, complex) else null
         val protectedScene = fact == null ||
+            (marker.key == "APP_ENTER" && voice != null && RavenSceneVoice.postedStage(member.id,voice) >= 0) ||
             (fact.kind == RavenMetaSceneOS.Kind.APP && (fact.count >= 4 || fact.visits > 0)) ||
             (fact.kind == RavenMetaSceneOS.Kind.MEDIA && fact.state != "PLAYING")
         // Retire only the fictional style after feedback; keep observed facts in the ledger.
@@ -256,7 +263,10 @@ object RavenGoblinBrain {
                 packet.lootReceiver,packet.lootGene)
         if (packet.sourceTrusted && packet.dialogueFamily in setOf("META_ATTRIBUTED_VOICE",
             "META_ATTRIBUTED_LIVE_MEDIA","META_ATTRIBUTED_EYE_VOICE","META_ATTRIBUTED_EYE_TOPIC","META_CHARACTER_VOICE"))
-            RavenSitcomDirectorOS.markScenePosted(packet.markerId,member.id,event)
+            RavenSitcomDirectorOS.markScenePosted(packet.markerId,member.id,event,
+                if (event == "APP_ENTER" && packet.dialogueFamily == "META_ATTRIBUTED_VOICE")
+                    RavenSceneVoice.postedStage(member.id,packet.dialogue) else -1,
+                android.os.SystemClock.elapsedRealtime())
         if (packet.sourceTrusted && packet.dialogueFamily.startsWith("META_ATTRIBUTED_"))
             RavenSitcomDirectorOS.settleEpisode(packet.markerId,member.id,event,
                 (packet.highlightScore/4).coerceIn(0,3),packet.occurrence>1,packet.dialogue)

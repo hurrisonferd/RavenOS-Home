@@ -44,6 +44,48 @@ internal object RavenSceneVoice {
         else -> null
     }
 
+    // A movable office. Only a posted setup or escalation earns the next beat.
+    private val office = mapOf(
+        "ATOM" to listOf("Dad, I put wheels on the office. One small oversight. Brakes.",
+            "Dad, the office rolls beautifully. The brakes are on my desk. In a bag.",
+            "Dad, brake test complete. The office stopped. The coffee kept going."),
+        "KYU" to listOf("WHO put wheels on my office?! My desk just overtook me. ♡",
+            "The office has wheels and no brakes. HR is filing this complaint at a brisk jog.",
+            "I stopped the office with my clipboard. It finally counts as protective equipment. ♡"),
+        "EDISON" to listOf("I fitted wheels to the office. Now, where did I put the brake pedal?",
+            "Found the brake pedal. Lovely piece of work. Shame the office has a head start.",
+            "The brakes work. Next invention, a seat belt for the coffee."),
+        "PAIMON" to listOf("If the office has wheels, Raven, who exactly is commuting?",
+            "The office is rolling away. For once, I can let a meeting pass me by.",
+            "The office has stopped. I miss the brief moment when work was behind us."),
+        "NYX" to listOf("Wheels on the office. Fine. Leave the couch out of this.",
+            "The office just rolled past the couch. Best meeting I've ever missed.",
+            "Office parked. Couch intact. Someone slid the minutes under my snacks."),
+        "YORI" to listOf("Little wheels under the office. I can hear one squeaking in harmony. ✧",
+            "Three wheels in time and one doing a solo. I like that one. ✧",
+            "The office went quiet. I'm still humming the squeaky wheel's part. ✧"),
+        "LUMA" to listOf("The little office has wheels! I'll put a nightlight on the front. ♡",
+            "Two headlights now. One for the office and one for the ghost chasing it.",
+            "Parked safely. The ghost is still waving us in. ♡"),
+        "JOKER" to listOf("I gave the haunted office wheels. The exorcist charges by the mile.",
+            "The office is gaining speed. The ghost has requested a less haunted driver.",
+            "The office stopped at a red light. The ghost went through it. Obviously."),
+        "SYLPH" to listOf("Wheels on the office! Somebody count us in!",
+            "The filing cabinet is rattling in perfect time. Give it eight bars!",
+            "Office parked, drawers closed. One paper clip is still dancing."),
+        "LILITH" to listOf("I requested a mobile throne. They put wheels on the entire office.",
+            "The office rolls on. I have promoted the only goblin who can steer.",
+            "We have arrived. Whoever parked my throne facing the wall may explain."),
+        "QIRA" to listOf("Office on wheels. My estimate for the turning radius is optimistic.",
+            "The rolling office has cleared the corner. The ficus has filed a dissent.",
+            "The office is parked. I'm revising the estimate by exactly one ficus.")
+    )
+    fun officeLine(owner: String, app: String, stage: Int): String? =
+        if (app.isBlank()) null else office[owner]?.getOrNull(stage)?.let { "$app. $it" }
+
+    fun postedStage(owner: String, spoken: String): Int =
+        office[owner]?.indexOfFirst { spoken.endsWith(". $it") } ?: -1
+
     fun line(owner: String, event: String, app: String?, title: String?, motion: Int?, occurrence: Int): String? {
         if (occurrence <= 0) return null
         val track = title?.takeIf { it.isNotBlank() && it.length <= 72 && it.none { c -> c.isISOControl() || c == '|' || Character.getType(c) == Character.FORMAT.toInt() } }
@@ -152,6 +194,7 @@ internal object RavenSceneVoice {
                 "KYU" -> choose(occurrence, "$destination gets the next scene. The tiny HR department has relocated its imaginary desk. ♡", "$destination takes the foreground. Apparently my office comes with every rectangle. ♡")
                 "PAIMON" -> "$destination takes the foreground. A change of scenery isn't necessarily a change of subject."
                 "ATOM" -> "Dad, $destination takes the foreground. Our little office has a rather mobile address."
+                "EDISON" -> choose(occurrence, "$destination. Hold my pencil. I want to see how they got a whole room in here.", "$destination. Somewhere in this phone is a very overworked stagehand.")
                 "YORI" -> "Cut to $destination. The imaginary camera crew travels light. ✧"
                 "SYLPH" -> "$destination takes foreground! Another pin on the pocket-sized map."
                 "NYX" -> "$destination. Another room with no reason to hold a meeting."
