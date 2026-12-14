@@ -126,6 +126,15 @@ class RavenSystemDeckPane(
             updateReadiness()
         }, top(12))
         awareness.addView(text("Drag Kyu to move her. Tap to cycle 30 animations. She reacts to Office events and permitted playback even with the Office overlay hidden.", 11f, 0xFFAAAABA.toInt(), false), top(3))
+        awareness.addView(button("ENABLE CHIBI KYU") {
+            RavenKyuOverlay.enableChibi(activity)
+            updateReadiness()
+        }, top(8))
+        awareness.addView(text("Private-pack hover pilot. Replaces the orb, keeps Office independent. Drag to move; autonomous movement currently requires fresh launcher-home evidence.", 11f, 0xFFAAAABA.toInt(), false), top(3))
+        awareness.addView(button("TOGGLE CHIBI ROAMING") {
+            RavenKyuOverlay.setChibiRoaming(activity, !RavenKyuOverlay.chibiRoaming(activity))
+            updateReadiness()
+        }, top(6))
         awareness.addView(button("HIDE FOLLOW-ME KYU") {
             RavenKyuOverlay.disable(activity)
             updateReadiness()
@@ -276,6 +285,9 @@ class RavenSystemDeckPane(
     private fun readinessText(snapshot: RavenAwarenessSnapshot = RavenAwarenessStatus.snapshot(activity)): String = buildString {
         append("MAX AWARENESS READINESS  ${snapshot.passed}/${snapshot.total}\n")
         append("FOLLOW-ME KYU  ").append(if (RavenKyuOverlay.mounted()) "ON" else if (RavenKyuOverlay.enabled(activity)) "WAITING" else "OFF").append('\n')
+        append("KYU FORM  ").append(if (RavenKyuOverlay.chibiSelected(activity)) "CHIBI PILOT" else "ORB").append('\n')
+        append("CHIBI ROAMING  ").append(onOff(RavenKyuOverlay.chibiRoaming(activity))).append('\n')
+        append("CHIBI ARTWORK  ").append(if (RavenKyuPlayer.chibiReady(activity)) "AVAILABLE" else "NOT STAGED").append('\n')
         append("APP  ").append(snapshot.applicationId).append('\n')
         append("DEFAULT HOME  ").append(onOff(snapshot.defaultHome)).append('\n')
         append("OFFICE BAR  ").append(onOff(snapshot.officeBarEnabled)).append('\n')
