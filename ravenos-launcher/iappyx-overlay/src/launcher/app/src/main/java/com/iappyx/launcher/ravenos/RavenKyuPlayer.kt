@@ -17,9 +17,23 @@ internal class RavenKyuPlayer(context: Context, private val chibi: Boolean = fal
         private const val CHIBI_DIGEST = "55ce53109bab5dfaae41399259c5b1b4b9d6b58e29f77592a6f785e330cbbaad"
         private const val CHIBI_PATH = "ravenos/faeryware/chibi/kyu-chibi-6001.png"
         private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+        private fun chibiBytes(context: Context): ByteArray {
+            val bytes = ByteArray(370162)
+            context.assets.open(CHIBI_PATH).use { input ->
+                var at = 0
+                while (at < bytes.size) {
+                    val n = input.read(bytes, at, bytes.size - at)
+                    require(n > 0)
+                    at += n
+                }
+                require(input.read() == -1)
+            }
+            require(sha(bytes) == CHIBI_DIGEST)
+            return bytes
+        }
         fun chibiReady(context: Context): Boolean = runCatching {
-            val bytes = context.assets.open(CHIBI_PATH).use { it.readBytes() }
-            bytes.size == 370162 && sha(bytes) == CHIBI_DIGEST
+            chibiBytes(context)
+            true
         }.getOrDefault(false)
         const val FADE = 240L
         val digests = mapOf(
@@ -83,8 +97,7 @@ internal class RavenKyuPlayer(context: Context, private val chibi: Boolean = fal
     private fun load(id: Int): Sheet {
         if (chibi) {
             require(id == RavenChibiPolicy.IDLE)
-            val bytes = context.assets.open(CHIBI_PATH).use { it.readBytes() }
-            require(bytes.size == 370162 && sha(bytes) == CHIBI_DIGEST)
+            val bytes = chibiBytes(context)
             return Sheet(id, requireNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size)), CHIBI_CELL, true)
         }
         val bytes = context.assets.open("ravenos/faeryware/kyu-$id.png").use {
