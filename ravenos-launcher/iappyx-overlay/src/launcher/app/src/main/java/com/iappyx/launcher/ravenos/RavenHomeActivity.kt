@@ -108,13 +108,13 @@ class RavenHomeActivity : AppCompatActivity() {
 
     private val chibiHomeOwner = Any()
     private var chibiHomeResumed = false
-    private fun updateChibiHomeFocus() {
-        RavenKyuOverlay.homeFocus(chibiHomeOwner,chibiHomeResumed && hasWindowFocus() && !isFinishing && !isDestroyed)
+    private fun updateChibiHomeFocus(focused: Boolean = hasWindowFocus()) {
+        RavenKyuOverlay.homeFocus(chibiHomeOwner,chibiHomeResumed && focused && !isFinishing && !isDestroyed)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        updateChibiHomeFocus()
+        updateChibiHomeFocus(hasFocus)
     }
 
     override fun onResume() {

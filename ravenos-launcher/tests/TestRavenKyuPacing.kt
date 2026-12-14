@@ -16,6 +16,8 @@ fun main() {
     p.observe(303000,true,Attention.OPEN); e(p.mode(303000)==Mode.SETTLING); p.observe(100,false,Attention.OPEN); e(p.mode(303001)==Mode.SUPPRESSED)
     p.observe(200,true,Attention.OPEN); e(p.mode(303001)==Mode.SUPPRESSED); p.observe(304000,true,Attention.UNKNOWN); e(p.mode(999999)==Mode.SUPPRESSED)
     p.observe(305000,true,Attention.OPEN); e(!p.permits(304999,Extra.ROAM)); e(!p.claim(319999,Extra.ROAM)); e(!p.claim(320000,Extra.ROAM)); e(p.claim(331000,Extra.ROAM))
+    p.observe(350000,false,Attention.OPEN); p.observe(349999,true,Attention.OPEN); e(p.mode(500000)==Mode.SUPPRESSED)
+    p.observe(350001,true,Attention.OPEN); e(p.mode(350001)==Mode.SETTLING); e(!p.claim(365000,Extra.ROAM)); e(p.claim(376000,Extra.ROAM))
     // 15-minute fresh engaged observations do not reset dwell or produce roaming.
     val c=RavenKyuPacing(); var reactions=0
     for (t in 0L..900000L step 1000) { c.observe(t,true,Attention.ENGAGED);e(!c.permits(t,Extra.ROAM));if(c.claim(t,Extra.SPONTANEOUS))reactions++ }
