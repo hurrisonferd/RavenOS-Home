@@ -124,6 +124,7 @@ object RavenGoblinVisionOverlay {
         expiry?.let(handler::removeCallbacks)
         expiry = null
         waitingPreview = false
+        RavenKyuOverlay.previewWaiting(false)
         waitingRead = false
         clearInterpretation()
         previewExcerpt = null
@@ -181,6 +182,7 @@ object RavenGoblinVisionOverlay {
         if (previewCleanupBlocked) return
         val generation = previewGeneration
         waitingPreview = true
+        RavenKyuOverlay.previewWaiting(true)
         pendingRunnable?.let(handler::removeCallbacks)
         pendingRunnable = null
         pendingReaction = null
@@ -193,6 +195,7 @@ object RavenGoblinVisionOverlay {
                 return@requestSnapshot
             }
             waitingPreview = false
+            RavenKyuOverlay.previewWaiting(false)
             val safe = bitmap != null && setPreviewSecure(true)
             if (!safe) bitmap?.recycle()
             previewBitmap = if (safe) bitmap else null

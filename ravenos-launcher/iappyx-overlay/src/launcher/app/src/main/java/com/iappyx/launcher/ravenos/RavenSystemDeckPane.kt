@@ -88,7 +88,7 @@ class RavenSystemDeckPane(
 
         val awareness = expandable("Awareness & permissions")
         awareness.addView(section("Explicit and revocable"), top(0))
-        awareness.addView(text("Haunt intensity never grants permissions. Calm and Lived-in suppress Follow-Me; Haunted and above require separately enabled overlay access and Follow-Me Office.", 12f, RavenSurfaceStyle.muted, false), top(6))
+        awareness.addView(text("Haunt intensity never grants permissions. Calm and Lived-in suppress the Office overlay; Haunted and above require separately enabled overlay access and Follow-Me Office.", 12f, RavenSurfaceStyle.muted, false), top(6))
         awareness.addView(text("RavenOS can become aggressively context-aware without hiding what it can see. Each Android special-access lane is granted separately and can be revoked in Settings.", 13f, 0xFFD5D5DF.toInt(), false), top(8))
         awareness.addView(button("INSPECT OMNI AWARENESS") {
             RavenPermissionDeck.showOmniAwareness(activity)
@@ -125,7 +125,7 @@ class RavenSystemDeckPane(
             RavenKyuOverlay.enable(activity)
             updateReadiness()
         }, top(12))
-        awareness.addView(text("Kyu floats independently. Drag to move her or tap to change her expression. Office can stay hidden.", 11f, 0xFFAAAABA.toInt(), false), top(3))
+        awareness.addView(text("Drag Kyu to move her. Tap to cycle 30 animations. She reacts to Office events and permitted playback even with the Office overlay hidden.", 11f, 0xFFAAAABA.toInt(), false), top(3))
         awareness.addView(button("HIDE FOLLOW-ME KYU") {
             RavenKyuOverlay.disable(activity)
             updateReadiness()

@@ -61,6 +61,11 @@ replace_once(
     new_post,
 )
 
+# A repeated Office Bar pass can restore the old sender beside the ranked one.
+posted = listener.read_text(encoding="utf-8")
+if new_post in posted and old_post in posted:
+    listener.write_text(posted.replace(old_post, ""), encoding="utf-8")
+
 replace_once(
     listener,
     "RAVENOS WHOLE PHONE: notification removal payoff",

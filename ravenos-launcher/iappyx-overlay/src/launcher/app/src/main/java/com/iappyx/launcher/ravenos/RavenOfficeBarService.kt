@@ -205,7 +205,11 @@ class RavenOfficeBarService : Service() {
             settleSurface(member, packet, signal, detail, manual, quiet, hauntMode)
             RavenMetaSceneOS.notePostedBit(packet.markerId, packet.owner, packet.dialogueFamily,
                 packet.detail, packet.dialogue, android.os.SystemClock.elapsedRealtime())
-            RavenGoblinBrain.settlePostedCast(this, packet, manual, quiet, requireNotNull(marker))
+            val postedMarker = requireNotNull(marker)
+            RavenGoblinBrain.settlePostedCast(this, packet, manual, quiet, postedMarker)
+            RavenKyuOverlay.posted(postedMarker.key, postedMarker.tags, packet.visualState,
+                "APP_SWITCH_BURST" in packet.complexTags, packet.sourceTrusted, quiet,
+                packet.interruptible && packet.dialogue.isNotBlank())
             RavenOfficeStateStore.read(this)?.let { snapshot ->
                 RavenSurfaceIntegrity.mark(this, RavenSurfaceIntegrity.OFFICE_BAR, "POSTED", snapshot.updatedAt, "foreground_notification")
             }
@@ -401,6 +405,11 @@ class RavenOfficeBarService : Service() {
         const val ACTION_DISABLE = "com.ravenos.launcher.office.DISABLE"
         const val ACTION_RESTORE = "com.ravenos.launcher.office.RESTORE"
         const val ACTION_HAUNT_CYCLE = "com.ravenos.launcher.office.HAUNT_CYCLE"
+
+        internal fun canReactToMusic(context: Context): Boolean =
+            isEnabled(context) && !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_QUIET,false) &&
+                RavenInterruptibilityOS.canPostAmbient(RavenInterruptibilityOS.sessionQuietGeneration()) &&
+                RavenMediaSessionSenseOS.canUseAmbientReport(context)
 
         fun isEnabled(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY_ENABLED, false)

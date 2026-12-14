@@ -1,20 +1,16 @@
 package com.iappyx.launcher.ravenos
 
-import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.content.*
 import android.graphics.*
-import android.graphics.drawable.AnimatedImageDrawable
 import android.os.*
 import android.provider.Settings
 import android.view.*
-import android.widget.ImageView
 import android.widget.Toast
-import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
-/** Independently opted-in, local artwork only. No Office routing or screen access. */
+/** Independent orb. Only coarse categories from existing posted events, no screen content. */
 internal object RavenKyuOverlay {
     private val main = Handler(Looper.getMainLooper())
     private var window: Orb? = null
@@ -22,6 +18,21 @@ internal object RavenKyuOverlay {
     private fun prefs(c: Context) = c.getSharedPreferences("ravenos_follow_me_kyu", Context.MODE_PRIVATE)
     fun enabled(c: Context) = prefs(c).getBoolean("enabled", false)
     fun mounted() = window != null
+
+    fun posted(event: String, tags: Set<String>, visual: String, burst: Boolean,
+               trusted: Boolean, quiet: Boolean, spoken: Boolean) {
+        window?.let { orb ->
+            if (orb.active && !orb.dragging)
+                orb.cycle.cue(SystemClock.uptimeMillis(),event,tags,visual,burst,trusted,quiet,spoken)?.let(orb.view::select)
+        }
+    }
+    fun previewWaiting(waiting: Boolean) {
+        window?.let { orb ->
+            if (!orb.active || orb.dragging) return
+            val now = SystemClock.uptimeMillis()
+            (if (waiting) orb.cycle.waiting(now) else orb.cycle.ready(now))?.let(orb.view::select)
+        }
+    }
 
     fun enable(c: android.app.Activity) {
         prefs(c).edit().putBoolean("enabled", true).apply()
@@ -102,44 +113,23 @@ internal object RavenKyuOverlay {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.LEFT }
-        val view = ImageView(c).apply {
-            contentDescription = "Kyu. Tap for another face or drag to move."
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            val pad = (5 * density).roundToInt()
-            setPadding(pad, pad, pad, pad)
+        val view = RavenKyuPlayer(c).apply {
+            contentDescription = "Kyu. Tap to cycle animations or drag to move."
         }
-        private fun bytes(name: String) = RavenVisualAssetStore.openOrb(c, name).use { RavenOrbPack.readAsset(name, it) }
-        private val hover = ImageDecoder.decodeDrawable(ImageDecoder.createSource(
-            ByteBuffer.wrap(bytes("kyu-orb-hover.webp")))) as AnimatedImageDrawable
-        private val atlas = bytes("kyu-orb-expressions.png").let {
-            requireNotNull(BitmapFactory.decodeByteArray(it, 0, it.size))
-        }
-        private val float = ObjectAnimator.ofFloat(view, View.TRANSLATION_Y, -4f*density, 4f*density).apply {
-            duration = 2400L
-            repeatCount = ValueAnimator.INFINITE
-            repeatMode = ValueAnimator.REVERSE
-        }
-        private var face = -1
-        private var ordinal = 0
-        private var active = false
-        private var dragging = false
+        var cycle = RavenKyuCycle()
+        var active = false
+        var dragging = false
         private val check = Runnable { if (window === this) reconcile(c) }
-        private val change = Runnable {
-            if (window === this && active) {
-                if (face == -1) setFace(RavenOrbPresentation.kyuIdleFace(ordinal++))
-                else setFace(-1)
+        private var playing = false
+        private val change = object : Runnable {
+            override fun run() {
+                if (window !== this@Orb || !active) return
+                if (!dragging) cycle.tick(SystemClock.uptimeMillis(),playing)?.let(view::select)
+                main.postDelayed(this,160L)
             }
         }
-
-        private fun setFace(cell: Int) {
-            main.removeCallbacks(change)
-            face = cell
-            hover.stop()
-            if (cell == -1) {
-                view.setImageDrawable(hover)
-                if (active) hover.start()
-            } else view.setImageBitmap(Bitmap.createBitmap(atlas, cell % 4 * 128, cell / 4 * 128, 128, 128))
-            if (active) main.postDelayed(change, if (cell == -1) 10400L else 4200L)
+        private fun tap() {
+            if (active) view.select(cycle.tap(SystemClock.uptimeMillis()))
         }
 
         private fun relocate(x: Int, y: Int, update: Boolean) {
@@ -158,9 +148,7 @@ internal object RavenKyuOverlay {
 
         fun show() {
             relocate(store.getInt("x", (16*density).toInt()), store.getInt("y", (260*density).toInt()), false)
-            hover.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-            setFace(0)
-            view.setOnClickListener { setFace((face + 1) % 16) }
+            view.setOnClickListener { tap() }
             val slop = ViewConfiguration.get(c).scaledTouchSlop
             var downX = 0f
             var downY = 0f
@@ -204,24 +192,22 @@ internal object RavenKyuOverlay {
                 power == null || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE)
             if (animate != active) {
                 active = animate
-                if (active) {
-                    float.start()
-                    setFace(-1)
-                } else {
-                    float.cancel()
-                    view.translationY = 0f
-                    setFace(0)
-                }
+                main.removeCallbacks(change)
+                cycle = RavenKyuCycle()
+                view.motion(active)
+                if (active) main.post(change)
             }
+            // Reuse existing media permission and quiet gates. Never retain session text.
+            playing = active && RavenOfficeBarService.canReactToMusic(c) &&
+                RavenMediaSessionSenseOS.ambientSnapshot(c).let { it.available && it.playing }
             main.postDelayed(check, if (view.isAttachedToWindow) 1500L else 250L)
         }
 
         fun close() {
             main.removeCallbacks(check)
             main.removeCallbacks(change)
-            float.cancel()
-            hover.stop()
-            view.setImageDrawable(null)
+            active = false
+            view.close()
             runCatching { wm.removeViewImmediate(view) }
         }
     }
