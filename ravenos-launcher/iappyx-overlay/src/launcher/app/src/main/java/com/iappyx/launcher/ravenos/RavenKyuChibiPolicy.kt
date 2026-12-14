@@ -6,7 +6,7 @@ internal class RavenKyuChibiPolicy(private val clips: List<Clip>) {
     enum class Pose { AIR, STAND, SEATED, CINEMA_AIR, CINEMA_SEATED }
     enum class Kind { BASELINE, REACTION, TRANSITION, LOCOMOTION }
     data class Clip(val id: String, val start: Pose, val end: Pose, val kind: Kind,
-        val duration: Long, val activities: Set<Activity>, val approved: Boolean)
+        val duration: Long, val activities: Set<Activity>, val approved: Boolean, val events: Set<String> = emptySet())
     data class Token(val epoch: Long, val serial: Long)
     data class Beat(val clip: Clip, val token: Token)
     private val available = clips.filter { it.approved && it.duration in 100..10000 &&
@@ -26,10 +26,21 @@ internal class RavenKyuChibiPolicy(private val clips: List<Clip>) {
     private var lastSpontaneous = -1L
     private var travel: Travel? = null
     data class Travel(val token: Token, val x0: Int, val y0: Int, val x1: Int, val y1: Int)
-    private fun invalidate() { epoch++; active = null; travel = null }
+    var poseKnown = true; private set
+    private fun invalidate() {
+        if (active?.clip?.kind == Kind.TRANSITION) poseKnown = false
+        epoch++; active = null; travel = null
+    }
+    /** Called only after the renderer confirms a known baseline has actually been restored. */
+    fun restoreBaseline(id: String): Boolean {
+        if (!allowed || gesture || active != null || travel != null) return false
+        val clip = available.firstOrNull { it.id == id && it.kind == Kind.BASELINE &&
+            (activity in it.activities || Activity.UNKNOWN in it.activities) } ?: return false
+        pose = clip.start; poseKnown = true; invalidate(); return true
+    }
     fun gate(on: Boolean) {
         if (allowed != on) { allowed = on; invalidate(); gesture = false }
-        if (!on) { lock = null; activity = Activity.UNKNOWN; lastObservation = -1; lastEvent = -1; pose = Pose.AIR }
+        if (!on) { lock = null; activity = Activity.UNKNOWN; lastObservation = -1; lastEvent = -1; pose = Pose.AIR; poseKnown = true }
     }
     fun observe(value: Activity, trusted: Boolean, observedAt: Long, now: Long) {
         if (!allowed || observedAt < 0 || observedAt > now || observedAt <= lastObservation || now-observedAt > 5000) return
@@ -44,11 +55,11 @@ internal class RavenKyuChibiPolicy(private val clips: List<Clip>) {
     }
     fun lock(value: Activity?) { if (allowed) { lock = value; activity = value ?: Activity.UNKNOWN; invalidate(); lastObservation = -1 } }
     fun gesture(on: Boolean) { if (allowed && on != gesture) { gesture = on; invalidate() } }
-    fun baseline(): Clip? = if (!allowed) null else available.firstOrNull { it.kind == Kind.BASELINE && it.start == pose && activity in it.activities }
+    fun baseline(): Clip? = if (!allowed || !poseKnown) null else available.firstOrNull { it.kind == Kind.BASELINE && it.start == pose && activity in it.activities }
         ?: available.firstOrNull { it.kind == Kind.BASELINE && it.start == pose && Activity.UNKNOWN in it.activities }
     private fun start(clip: Clip): Beat = Beat(clip, Token(epoch,++serial)).also { active = it }
     fun route(target: Pose): List<Clip>? {
-        if (!allowed || gesture || active != null || travel != null) return null
+        if (!allowed || !poseKnown || gesture || active != null || travel != null) return null
         val queue = java.util.ArrayDeque<Pair<Pose,List<Clip>>>()
         val seen = mutableSetOf(pose)
         queue.add(pose to emptyList())
@@ -60,20 +71,21 @@ internal class RavenKyuChibiPolicy(private val clips: List<Clip>) {
         }
         return null
     }
-    fun transition(id: String): Beat? = if (!allowed || gesture || active != null || travel != null) null else available.firstOrNull {
+    fun transition(id: String): Beat? = if (!allowed || !poseKnown || gesture || active != null || travel != null) null else available.firstOrNull {
         it.id == id && it.kind == Kind.TRANSITION && it.start == pose && activity in it.activities
     }?.let(::start)
-    fun react(now: Long, eventAt: Long, trusted: Boolean, quiet: Boolean, manual: Boolean = false): Beat? {
-        if (!allowed || gesture || active != null || travel != null || quiet || (!manual && !trusted) || eventAt < 0 || eventAt > now || now-eventAt > 5000 || (!manual && eventAt <= lastEvent)) return null
-        val options = available.filter { it.kind == Kind.REACTION && it.start == pose && activity in it.activities }
+    fun react(now: Long, eventAt: Long, trusted: Boolean, quiet: Boolean, manual: Boolean = false, event: String? = null): Beat? {
+        if (!allowed || !poseKnown || gesture || active != null || travel != null || quiet || (!manual && !trusted) || eventAt < 0 || eventAt > now || now-eventAt > 5000 || (!manual && eventAt <= lastEvent)) return null
+        val options = available.filter { it.kind == Kind.REACTION && it.start == pose && activity in it.activities &&
+            (manual || if (event == null) it.events.isEmpty() else event in it.events) }
         if (options.isEmpty()) return null
         if (!manual) lastEvent = eventAt
         return start(options[Math.floorMod(reactionIndex++, options.size)])
     }
     fun spontaneous(now: Long, quiet: Boolean): Beat? {
-        if (!allowed || gesture || active != null || travel != null || quiet || now < 0 ||
+        if (!allowed || !poseKnown || gesture || active != null || travel != null || quiet || now < 0 ||
             (lastSpontaneous >= 0 && now-lastSpontaneous < 30000)) return null
-        val options = available.filter { it.kind == Kind.REACTION && it.start == pose && activity in it.activities }
+        val options = available.filter { it.kind == Kind.REACTION && it.start == pose && activity in it.activities && it.events.isEmpty() }
         if (options.isEmpty()) return null
         lastSpontaneous = now
         return start(options[Math.floorMod(reactionIndex++, options.size)])
@@ -85,7 +97,7 @@ internal class RavenKyuChibiPolicy(private val clips: List<Clip>) {
         return baseline()
     }
     fun roam(now: Long, enabled: Boolean, geometryKnown: Boolean): Boolean {
-        if (!allowed || gesture || active != null || travel != null || !enabled || !geometryKnown || now < 0 || (lastRoam >= 0 && now-lastRoam < 30000)) return false
+        if (!allowed || !poseKnown || gesture || active != null || travel != null || !enabled || !geometryKnown || now < 0 || (lastRoam >= 0 && now-lastRoam < 30000)) return false
         lastRoam = now; return true
     }
     fun beginRoam(now: Long, enabled: Boolean, bounds: Rect?, forbidden: List<Rect>?, size: Int,
@@ -96,6 +108,14 @@ internal class RavenKyuChibiPolicy(private val clips: List<Clip>) {
         return Travel(Token(epoch,++serial),x,y,target.first,target.second).also { travel=it }
     }
     fun travelCurrent(token: Token): Boolean = allowed && travel?.token == token && token.epoch == epoch
+    /** Check the remaining route when actual geometry changes. Never reuse missing geometry. */
+    fun revalidateTravel(token: Token, bounds: Rect?, forbidden: List<Rect>?, size: Int, x: Int, y: Int): Boolean {
+        if (!travelCurrent(token)) return false
+        val route = travel ?: return false
+        if (bounds != null && forbidden != null && safePath(bounds, forbidden, size, x, y, route.x1, route.y1)) return true
+        travel = null
+        return false
+    }
     fun finishTravel(token: Token): Boolean {
         if (!travelCurrent(token)) return false
         travel = null; return true
