@@ -106,8 +106,21 @@ class RavenHomeActivity : AppCompatActivity() {
         }
     }
 
+    private val chibiHomeOwner = Any()
+    private var chibiHomeResumed = false
+    private fun updateChibiHomeFocus() {
+        RavenKyuOverlay.homeFocus(chibiHomeOwner,chibiHomeResumed && hasWindowFocus() && !isFinishing && !isDestroyed)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        updateChibiHomeFocus()
+    }
+
     override fun onResume() {
         super.onResume()
+        chibiHomeResumed = true
+        updateChibiHomeFocus()
         mainHandler.post { RavenKyuOverlay.reconcile(applicationContext) }
         if (assistPending) {
             assistPending = false
@@ -122,12 +135,22 @@ class RavenHomeActivity : AppCompatActivity() {
         mainHandler.post { signalHomeIfNeeded() }
     }
 
+    override fun onPause() {
+        chibiHomeResumed = false
+        updateChibiHomeFocus()
+        super.onPause()
+    }
+
     override fun onStop() {
+        chibiHomeResumed = false
+        updateChibiHomeFocus()
         mainHandler.removeCallbacks(clockTick)
         super.onStop()
     }
 
     override fun onDestroy() {
+        chibiHomeResumed = false
+        updateChibiHomeFocus()
         mainHandler.removeCallbacks(clockTick)
         super.onDestroy()
     }

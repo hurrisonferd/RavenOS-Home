@@ -19,6 +19,14 @@ internal object RavenKyuOverlay {
     private val main = Handler(Looper.getMainLooper())
     private var window: Orb? = null
     private var listening = false
+    // Own launcher window lifecycle only; no retained Activity, window content or new permission.
+    private var focusedHome: Any? = null
+    fun homeFocus(owner: Any, visible: Boolean) {
+        if (visible) focusedHome = owner
+        else if (focusedHome === owner) focusedHome = null
+        else return
+        if (!visible) window?.takeIf { it.chibi }?.homeFocusLost()
+    }
     private fun prefs(c: Context) = c.getSharedPreferences("ravenos_follow_me_kyu", Context.MODE_PRIVATE)
     fun enabled(c: Context) = prefs(c).getBoolean("enabled", false)
     fun mounted() = window != null
@@ -165,6 +173,7 @@ internal object RavenKyuOverlay {
         }
         var cycle = RavenKyuCycle()
         private val policy = RavenKyuChibiPolicy(listOf(Clip("hover",Pose.AIR,Pose.AIR,Kind.BASELINE,1600L,Activity.values().toSet(),true)))
+        private val pacing = RavenKyuPacing()
         private var activityLock = false
         private var foreground = Activity.UNKNOWN
         private var foregroundAt = -1L
@@ -172,7 +181,12 @@ internal object RavenKyuOverlay {
         private var homeReady = false
         private var travel: ValueAnimator? = null
         private var travelToken: RavenKyuChibiPolicy.Token? = null
-        fun activityLabel() = policy.activity.name + if (activityLock) " (LOCKED)" else ""
+        fun activityLabel() = policy.activity.name + (if (activityLock) " (LOCKED)" else "") + " / " + pacing.mode(SystemClock.uptimeMillis()).name
+        fun homeFocusLost() {
+            homeReady = false
+            pacing.observe(SystemClock.uptimeMillis(),false,RavenKyuPacing.Attention.UNKNOWN)
+            cancelTravel()
+        }
         fun foreground(value: Activity, at: Long) {
             foreground = value
             foregroundAt = at
@@ -194,8 +208,8 @@ internal object RavenKyuOverlay {
                 RavenFollowMeOverlay.isEnabled(c) || RavenOfficeBarService.isEnabled(c) ||
                 !RavenOfficeBarService.canPresentChibiRoam(c) || RavenScreenWatchService.isActive(c)) return false
             if (Build.VERSION.SDK_INT < 30 || view.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != false) return false
-            return policy.activity == Activity.HOME && homeReady &&
-                RavenCommentaryContext.windowObservation.current(SystemClock.elapsedRealtime(),true) == RavenCommentaryContext.WindowOwner.LAUNCHER
+            return policy.activity == Activity.HOME && homeReady && focusedHome != null &&
+                pacing.mode(SystemClock.uptimeMillis()) == RavenKyuPacing.Mode.OPEN
         }
         private fun maybeRoam(now: Long) {
             if (!roamGeometryKnown()) { if (travel != null) cancelTravel(); return }
@@ -206,12 +220,14 @@ internal object RavenKyuOverlay {
                 if (token == null || !policy.revalidateTravel(token,RavenKyuChibiPolicy.Rect(0,0,b.x,b.y),emptyList(),size,params.x,params.y)) cancelTravel()
                 return
             }
+            if (!pacing.permits(now,RavenKyuPacing.Extra.ROAM)) return
             val maxX = (b.x-size).coerceAtLeast(0)
             val maxY = (b.y-size).coerceAtLeast(0)
             val edge = (maxX*.08f).roundToInt()
             val far = if (params.x < maxX/2) maxX-edge else edge
             val route = policy.beginRoam(now,true,RavenKyuChibiPolicy.Rect(0,0,b.x,b.y),emptyList(),size,params.x,params.y,
                 listOf(far to (maxY*.62f).roundToInt(),maxX/2 to maxY/2)) ?: return
+            if (!pacing.claim(now,RavenKyuPacing.Extra.ROAM)) { policy.finishTravel(route.token); return }
             val animator = ValueAnimator.ofFloat(0f,1f).apply {
                 duration = 1600L
                 interpolator = android.view.animation.AccelerateDecelerateInterpolator()
@@ -322,7 +338,7 @@ internal object RavenKyuOverlay {
                 if (chibi) { scale.onTouchEvent(e); longGesture.onTouchEvent(e) }
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        if (chibi) { held = true; cancelTravel(); policy.gesture(true) }
+                        if (chibi) { held = true; cancelTravel(); policy.gesture(true); pacing.touch(SystemClock.uptimeMillis()) }
                         downX = e.rawX
                         downY = e.rawY
                         x = params.x
@@ -383,29 +399,40 @@ internal object RavenKyuOverlay {
                 main.removeCallbacks(change)
                 cycle = RavenKyuCycle()
                 view.motion(active)
-                if (chibi) { policy.gate(active); if (!active) { cancelTravel(); activityLock = false; foregroundAt = -1L } }
+                if (chibi) { policy.gate(active); if (!active) { cancelTravel(); activityLock = false; foregroundAt = -1L; pacing.observe(SystemClock.uptimeMillis(),false,RavenKyuPacing.Attention.UNKNOWN) } }
                 if (active) main.post(change)
             }
             if (chibi && active) {
                 val now = SystemClock.uptimeMillis()
                 val quiet = !RavenOfficeBarService.canPresentChibiRoam(c)
-                homeReady = !quiet && RavenCommentaryContext.windowObservation.current(SystemClock.elapsedRealtime(),true) == RavenCommentaryContext.WindowOwner.LAUNCHER &&
-                    RavenSceneFreshness.focus(RavenMarkerBus.recent(c,64),System.currentTimeMillis())?.key == "HOME_ENTER"
+                homeReady = !quiet && focusedHome != null
                 if (quiet) {
                     cancelTravel()
                     policy.gate(false)
                     activityLock = false
                     foregroundAt = -1L
+                    pacing.observe(now,false,RavenKyuPacing.Attention.UNKNOWN)
                 } else {
                     policy.gate(true)
                     val fresh = RavenHauntModeStore.get(c).foregroundRouting && foregroundAt >= 0 && now >= foregroundAt && now-foregroundAt <= 5000L
+                    val media = if (RavenOfficeBarService.canReactToMusic(c)) RavenMediaSessionSenseOS.ambientSnapshot(c) else null
+                    val mediaPlaying = media?.let { it.available && it.playing } == true
                     val observed = when {
-                        fresh && foreground == Activity.CINEMA -> Activity.CINEMA
-                        RavenOfficeBarService.canReactToMusic(c) && RavenMediaSessionSenseOS.ambientSnapshot(c).let { it.available && it.playing } -> Activity.MUSIC
-                        fresh -> foreground
+                        fresh && foreground == Activity.CINEMA && !homeReady -> Activity.CINEMA
+                        mediaPlaying && media?.packageName != "com.google.android.youtube" -> Activity.MUSIC
+                        mediaPlaying -> Activity.UNKNOWN // Playback alone is not evidence of viewing a video.
+                        homeReady -> Activity.HOME
+                        fresh && foreground != Activity.HOME -> foreground
                         else -> Activity.UNKNOWN
                     }
                     policy.observe(observed,true,now,now)
+                    val attention = when {
+                        policy.activity == Activity.REST -> RavenKyuPacing.Attention.REST
+                        mediaPlaying || policy.activity in setOf(Activity.CINEMA,Activity.MUSIC,Activity.TYPING,Activity.GAMING,Activity.READING,Activity.ENGINEERING) -> RavenKyuPacing.Attention.ENGAGED
+                        policy.activity == Activity.HOME && homeReady -> RavenKyuPacing.Attention.OPEN
+                        else -> RavenKyuPacing.Attention.UNKNOWN
+                    }
+                    pacing.observe(now,true,attention)
                 }
             }
             // Reuse existing media permission and quiet gates. Never retain session text.
@@ -420,6 +447,7 @@ internal object RavenKyuOverlay {
             active = false
             cancelTravel()
             policy.gate(false)
+            pacing.observe(SystemClock.uptimeMillis(),false,RavenKyuPacing.Attention.UNKNOWN)
             view.close()
             runCatching { wm.removeViewImmediate(view) }
         }
