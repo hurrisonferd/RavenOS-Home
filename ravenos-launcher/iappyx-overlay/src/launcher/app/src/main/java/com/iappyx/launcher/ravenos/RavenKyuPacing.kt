@@ -15,7 +15,7 @@ internal class RavenKyuPacing {
     private fun valid(now: Long) = now >= 0 && now >= clock
     fun observe(now: Long, allowed: Boolean, value: Attention) {
         // Denial is immediate, including when a late callback arrives.
-        if (!allowed) { eligible = false; attention = Attention.UNKNOWN; since = -1; lastTouch = -1; return }
+        if (!allowed) { if (valid(now)) clock = now; eligible = false; attention = Attention.UNKNOWN; since = -1; lastTouch = -1; return }
         if (!valid(now)) return
         clock = now
         if (!eligible || attention != value) { since = now; lastTouch = -1 }
