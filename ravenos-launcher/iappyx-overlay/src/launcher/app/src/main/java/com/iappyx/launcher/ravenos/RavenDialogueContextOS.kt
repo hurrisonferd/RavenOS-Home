@@ -40,6 +40,12 @@ internal object RavenDialogueContextOS {
         if (music && any(listOf("music","song","playlist","album","track")) &&
             listOf("music","song","playlist","album","track","now playing").count { matches(v,it) } >= 2) return "MUSIC"
         if (dialogue && any(listOf("character","personality","jokes","showrunner","sitcom"))) return "DIALOGUE"
+        if (any(listOf("spritesheet","sprite sheet","animation","keyframe","gif")) &&
+            any(listOf("transparent","frames","loop","wings","rig","idle"))) return "ANIMATION"
+        if (any(listOf("inventory","quest","checkpoint","respawn","boss")) &&
+            any(listOf("game","level","stamina","xp","mana","loot"))) return "GAME"
+        if (any(listOf("episode","season","subtitles","trailer")) &&
+            any(listOf("watch","episodes","anime","series","streaming"))) return "SHOW"
         return null
     }
     fun topicsForSnapshot(text: String): List<String> {

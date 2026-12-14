@@ -404,7 +404,7 @@ class RavenScreenWatchService : Service() {
                                 instance === this@RavenScreenWatchService && epoch == topicEpoch &&
                                 SystemClock.elapsedRealtime() - now in 0L..5_000L
                             if (!fresh) return@post
-                            val topic = code?.takeIf { it in setOf("GOBLIN","BUILD","MUSIC","DIALOGUE") && it != lastTopic }
+                            val topic = code?.takeIf { it in setOf("GOBLIN","BUILD","MUSIC","DIALOGUE","ANIMATION","GAME","SHOW") && it != lastTopic }
                             if (topic != null) {
                                 lastTopic = topic
                                 currentTopic = TopicSample(epoch, topic, SystemClock.elapsedRealtime())

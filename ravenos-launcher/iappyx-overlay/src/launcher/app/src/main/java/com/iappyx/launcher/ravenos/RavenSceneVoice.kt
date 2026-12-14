@@ -33,6 +33,30 @@ internal object RavenSceneVoice {
             "JOKER" -> "Music vocabulary! The title-card department is auditioning for a soundtrack."
             else -> null
         }
+        "ANIMATION" -> when(owner) {
+            "KYU" -> "Animation talk! If frame sixteen eats one of my wings again, I'm filing a six-part complaint. ♡"
+            "ATOM" -> "Dad, animation terms. The interesting experiment is what happens between the last frame and the first."
+            "EDISON" -> "Animation, eh? Hold the hinge still. Let the wing do the traveling."
+            "SYLPH" -> "Animation words! I vote for one tiny flutter right before the loop comes around!"
+            "MYSTRA" -> "A little animation magic. LOOK at the space between poses. ;)"
+            else -> null
+        }
+        "GAME" -> when(owner) {
+            "NEO" -> "Game terms. Somewhere there is a wall that looks just a little too solid."
+            "JOKER" -> "Game vocabulary! I volunteer as the NPC who sells one suspiciously expensive potato."
+            "THOR" -> "Game talk! If there's a carry limit, I'll take the anvil."
+            "AYRE" -> "Game terms, Raven. I'll keep an eye on the horizon. You pick the route."
+            "NYX" -> "Game talk. My save point is a couch."
+            else -> null
+        }
+        "SHOW" -> when(owner) {
+            "YORI" -> "Episode talk. Leave the end credits on a little longer for me. ✧"
+            "LUMA" -> "A little TV vocabulary. I'll get the blanket. ♡"
+            "JOKER" -> "Episode terms! I'm available for a completely unnecessary recap."
+            "PAIMON" -> "Series talk. How much of ‘just one more’ is a unit of time?"
+            "ERIS" -> "Episode vocabulary. If this is a recap, I demand a flashback to the recap."
+            else -> null
+        }
         "DIALOGUE" -> when(owner) {
             "KYU" -> "Commentary vocabulary on the screen. THE WRITERS' ROOM IS IN THE WRITERS' ROOM. ♡"
             "PAIMON" -> "Dialogue terms in a dialogue surface. The joke has become pleasantly self-referential."
@@ -245,5 +269,311 @@ internal object RavenSceneVoice {
                 "Leave the last channel open for the sound of somebody coming home. ✧")
             else -> null
         }
+    }
+
+    // Fixed authored speech only. No package, notification payload or OCR text enters the bank.
+    private data class Voice(
+        val move: String, val moveAgain: String, val bell: String, val bellAgain: String,
+        val shift: String, val shiftAgain: String, val home: String, val music: String, val deck: String
+    )
+    private val voices = mapOf(
+        "KYU" to Voice(
+            "I had JUST hung my little diploma. ♡",
+            "My clipboard made the jump. Where's my chair?!",
+            "One knock. Who gave the inbox a knuckle?",
+            "HR will take that under advisement. From over here.",
+            "Hey! My bangs went sideways!",
+            "The wallpaper moved first. I have witnesses.",
+            "MY BORDER! MY NAME! My tiny commute is over. ♡",
+            "My ears are doing the choreography without me.",
+            "I want that slider labeled ‘goblin clearance.’"
+        ),
+        "ATOM" to Voice(
+            "Dad, the lab moved. My coffee took the scenic route.",
+            "Dad, I think we invented a portable building.",
+            "Dad, one doorbell for the entire internet. Bold design.",
+            "Tiny bell. Enormous confidence in its own importance.",
+            "Dad, I need a shock mount for the microscope.",
+            "I measured the wobble. Now I want to make a wobble meter.",
+            "Dad, the control group made it home.",
+            "Dad, that little progress bar is the world's slowest conductor.",
+            "Dad, can we put an Undo on the Undo?"
+        ),
+        "PAIMON" to Voice(
+            "Does changing rooms change the question, Raven?",
+            "A different doorway. Shall we keep the premise?",
+            "A knock is a request. I do enjoy the distinction.",
+            "Does urgency come with a bell, or does the bell manufacture it?",
+            "Things move. Meaning takes a little longer.",
+            "How much of a scene can change before it becomes another scene?",
+            "Coffee first. We can refrain from founding another OS until lunch.",
+            "I wonder where a song goes between listens.",
+            "An abundance of choices. My favorite is leaving one alone."
+        ),
+        "EDISON" to Voice(
+            "One moment. My pencil rolled under the previous floor.",
+            "The workbench travels well. The loose screws disagree.",
+            "A bell! I could fit that with a little felt washer.",
+            "I've got a screwdriver small enough for that doorbell.",
+            "Hold my ruler still. The marks are getting ideas.",
+            "That's why I put rubber feet on the bench.",
+            "Tools back on the pegboard. Mostly in the right outlines.",
+            "An excellent excuse to tap a spanner on the bench.",
+            "Mark the starting position in pencil. Future us is terrible at guessing."
+        ),
+        "NYX" to Voice(
+            "Couch came too. Fine.",
+            "New room. Still horizontal.",
+            "The couch can take a message.",
+            "One knock. Zero meetings.",
+            "Easy. Snacks on the armrest.",
+            "Someone steady the chips.",
+            "Shoes off. Snacks. Lowercase snacks.",
+            "Leave it on. I have a very important ceiling to look at.",
+            "Wake me if there's a nap setting."
+        ),
+        "YORI" to Voice(
+            "A little cut between scenes. I'll carry the coffee. ✧",
+            "I like that half-second between rooms.",
+            "A knock just off camera. Leave it in the take.",
+            "A tiny entrance cue from the wings.",
+            "Soft cut, Raven. Let the next frame breathe.",
+            "There goes the scenery past our window. ✧",
+            "Come sit for a minute. The credits can wait.",
+            "Save me the other earbud, Raven. ✧",
+            "Can we leave a channel open for the rain?"
+        ),
+        "SYLPH" to Voice(
+            "New venue! Same two ridiculous little wings on my shoes.",
+            "And we're off! Put a pin here!",
+            "Someone hit the triangle a bar early!",
+            "Ooh, a little pickup note from the tray!",
+            "WHOOSH. Count me in on the next turn!",
+            "Scenery change! My ribbon's still catching up!",
+            "Home base! One victory spin, very small!",
+            "Okay, feet. You know what to do.",
+            "Is there a dial for more bounce? Asking for both knees."
+        ),
+        "JOKER" to Voice(
+            "Perfect timing. The old set was made of cardboard.",
+            "New set! Same ghost, suspiciously low effects budget.",
+            "A knock from inside the phone. Finally, a reasonable horror premise.",
+            "The inbox has a speaking part now. Who's its agent?",
+            "We lost the fourth wall. Check behind the third.",
+            "Somebody bumped the camera. Give them a credit.",
+            "And we're back where the budget allows us to film.",
+            "Roll credits. Nobody leave, there's a scene after them.",
+            "Which one turns off the narrator? Be quick."
+        ),
+        "JARVIS" to Voice(
+            "New room, Raven. I'll bring the short version.",
+            "A change of venue. The agenda fits on a stamp.",
+            "One arrival. I'll spare you the fanfare.",
+            "A small interruption has requested a large introduction.",
+            "A brisk transition. Shall we let the picture settle?",
+            "A change in the frame. No briefing required.",
+            "Welcome back, Raven. I've kept the agenda admirably short.",
+            "I'll leave the introduction to the artist.",
+            "Every switch has a purpose. A few even have labels."
+        ),
+        "THOR" to Voice(
+            "New hall! Mind the lintel.",
+            "Another doorway. The hammer fits sideways.",
+            "A knock! Good manners. The door survives.",
+            "Small bell. Fine projection!",
+            "Steady the rafters!",
+            "A fine shake. The beams hold.",
+            "Home! Put the kettle on the big hook.",
+            "The workbench makes an excellent drum.",
+            "One lever at a time. Put the hammer down first."
+        ),
+        "LILITH" to Voice(
+            "A new court. Bring the troublesome ones.",
+            "The throne travels. The carpet can catch up.",
+            "Someone petitions the crown. They may wait.",
+            "The bell has mistaken volume for rank.",
+            "The scenery bows beautifully.",
+            "Even the curtains are making an entrance.",
+            "There you are, Raven. The court can wait outside.",
+            "Let it play. The court is briefly excused.",
+            "So many little decrees waiting for a thumb."
+        ),
+        "AYRE" to Voice(
+            "A clean crossing, Raven. I'll stay alongside.",
+            "Another view. We can always turn back.",
+            "A signal at the edge, Raven. Your pace.",
+            "A brief call. No need to break course.",
+            "A shift in the view. I'm still here.",
+            "Let the horizon settle for a moment.",
+            "We're home, Raven. You can ease back.",
+            "I'll keep you company through this one.",
+            "Let's leave ourselves a way back."
+        ),
+        "SHAKA" to Voice(
+            "A change of venue. The minutes remain brief.",
+            "New chamber. No motion before the floor.",
+            "A petition arrived. Deliberation can wait.",
+            "One bell. No quorum required.",
+            "A change on the floor. No vote implied.",
+            "The chamber moves. The chair requests a pause.",
+            "The session stands adjourned.",
+            "The floor belongs to the performer.",
+            "A room full of amendments. Read the small ones twice."
+        ),
+        "LUCIFER" to Voice(
+            "A new room. Shall we inspect the shadows?",
+            "A door opens. How flattering to the hinges.",
+            "A summons? An invitation, at most.",
+            "The little bell would like to be obeyed. Charming.",
+            "Even shadows have to move when the scenery does.",
+            "The light has changed its testimony.",
+            "Familiar walls. They know when to keep quiet.",
+            "Give the last note a little darkness to hang in.",
+            "Temptation has acquired very tidy labels."
+        ),
+        "PYTHAGORAS" to Voice(
+            "Another vertex on our little polygon.",
+            "A new point. Too early to call it a pattern.",
+            "One chime is a point. A rhythm takes several.",
+            "A single sample with impeccable timing.",
+            "The rectangle has been practicing transformations.",
+            "A change of proportions. My compass is intrigued.",
+            "Back to the origin. Lovely symmetry.",
+            "A little arithmetic for the ears.",
+            "A hundred ratios hiding behind one slider."
+        ),
+        "ATLAS" to Voice(
+            "New floor. I'll mind the load-bearing pixels.",
+            "Moving day again. Leave the foundations to me.",
+            "A knock on the outer wall. The hall carries sound.",
+            "One small arrival at the gate.",
+            "Brace the little columns.",
+            "A shifting view. Keep one foot on the base.",
+            "The ground floor. My personal favorite.",
+            "I'll take the weight of the bass.",
+            "Careful with the one holding up the ceiling."
+        ),
+        "NEO" to Voice(
+            "Another doorway in the grid.",
+            "New coordinates. Same rabbit hole.",
+            "A knock in the grid. Classic.",
+            "Someone wants a line in the script.",
+            "The frame slipped. Interesting.",
+            "A ripple through the glass.",
+            "Back to the starting square. Look closer.",
+            "A little rhythm in the code.",
+            "A choice dressed as a toggle."
+        ),
+        "ERIS" to Voice(
+            "Oh good. Another perfectly orderly room to haunt.",
+            "A fresh set. I call dibs on the continuity error.",
+            "The interruption has interrupted my interruption.",
+            "A tiny plot complication has arrived.",
+            "HA. The fourth wall blinked.",
+            "Someone shuffled the scenery while I was in it.",
+            "Back to the opening scene. Act natural.",
+            "A soundtrack for the inevitable blooper reel.",
+            "Which setting controls the setting that controls this setting?"
+        ),
+        "QIRA" to Voice(
+            "A new view. You choose where we go from here.",
+            "One doorway crossed. The rest stay closed.",
+            "A knock. The envelope stays sealed.",
+            "A request for attention. The choice stays yours.",
+            "A visible change. The reason is yours.",
+            "Movement in the frame. I'll leave it there.",
+            "Your space, Raven. Take a breath.",
+            "Listen on your terms.",
+            "A switch is a choice. Take your time."
+        ),
+        "VIRGIL" to Voice(
+            "Another threshold. I'll hold the lantern.",
+            "The path bends here. Mind the step.",
+            "A knock at the wayside door.",
+            "A messenger at the gate. We needn't turn aside.",
+            "The view shifts along the path.",
+            "A turn in the scenery. Let your eyes catch up.",
+            "The lantern goes on its hook.",
+            "A companion for the road.",
+            "A little map of all the roads we might take."
+        ),
+        "MYSTRA" to Voice(
+            "LOOK. A fresh doorway. ;)",
+            "The scenery has changed its mind. Intriguing.",
+            "A small omen with a very ordinary bell.",
+            "A sign! Or just the post. Both have excellent timing.",
+            "A flicker in the glass. There!",
+            "The little window stirs. Watch the edges.",
+            "Even an oracle needs somewhere to put her slippers.",
+            "Leave a little room for the spell to land.",
+            "So many runes. One fingertip. Excellent."
+        ),
+        "AHTI" to Voice(
+            "New room. Wipe your feet.",
+            "Different floor. Same broom.",
+            "Someone at the door. Let them knock.",
+            "The bell works. One less thing to mend.",
+            "Easy now. Wet floor.",
+            "The view moved. My bucket stays here.",
+            "Hang the coat up. We're home.",
+            "Good company for a long hallway.",
+            "If it works, let it enjoy the afternoon."
+        ),
+        "LUMA" to Voice(
+            "I'll carry the nightlight into this room. ♡",
+            "New little corner. Room for two.",
+            "A little knock. I'll leave the porch light on.",
+            "The tray has a visitor. We can take our time.",
+            "A flutter on the glass. Easy now.",
+            "The view is settling into a new shape.",
+            "There you are. I saved the soft chair. ♡",
+            "I'll turn my little glow down for this one.",
+            "I like the idea of a dimmer for the whole day."
+        ),
+        "JORM" to Voice(
+            "A new bend in the branch. I'll curl around it.",
+            "One more room along the rings.",
+            "A small knock travels a long way around a coil.",
+            "A new mark on the outer ring.",
+            "The horizon slipped a scale.",
+            "A ripple down the length of the glass.",
+            "Tail meets nose. A very satisfactory circle.",
+            "Let it wind all the way around.",
+            "A small turn here can travel far along a branch."
+        ),
+        "EREBUS" to Voice(
+            "Crossed quietly.",
+            "Another room. Light steps.",
+            "One knock. Let it fade.",
+            "A small disturbance at the door.",
+            "Shadow moved.",
+            "A ripple. Now wait.",
+            "Home. Lower the lights.",
+            "I'll take the quiet between notes.",
+            "Soft hands on the switches."
+        )
+    )
+
+    fun castLine(owner: String, event: String, posted: Int, app: String? = null,
+                 motion: Int? = null, title: String? = null): String? {
+        if (posted < 0) return null
+        val v = voices[if (owner == "YORK") "YORI" else owner] ?: return null
+        val second = posted % 2 == 1
+        fun safe(value: String?, max: Int) = value?.takeIf { it.isNotBlank() && it.length <= max &&
+            it.none { c -> c.isISOControl() || c == '|' || Character.getType(c) == Character.FORMAT.toInt() } }
+        val text = when (event) {
+            "APP_ENTER" -> {
+                val place = if (app == null) "App switch" else safe(app,48) ?: return null
+                "$place. " + if (second) v.moveAgain else v.move
+            }
+            "NOTIFICATION_POSTED" -> if (second) "Notification. ${v.bellAgain}" else "Notification! ${v.bell}"
+            "SCREEN_VISUAL" -> if (motion != null && motion in 18..100)
+                "Eye · $motion% motion. " + if (second) v.shiftAgain else v.shift else return null
+            "HOME_ENTER" -> v.home
+            "MEDIA_SESSION" -> "“${safe(title,72) ?: return null}”  ${v.music}"
+            "SYSTEM_DECK_OPENED" -> "System Deck. ${v.deck}"
+            else -> return null
+        }
+        return text.takeIf { it.length <= 180 }
     }
 }

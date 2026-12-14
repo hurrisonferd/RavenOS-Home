@@ -185,6 +185,13 @@ object RavenMetaSceneOS {
     private val friendlyPackages = mapOf("com.openai.chatgpt" to "ChatGPT", "com.android.chrome" to "Chrome",
         "com.sec.android.app.sbrowser" to "Samsung Internet", "com.google.android.youtube" to "YouTube",
         "com.google.android.apps.youtube.music" to "YouTube Music", "com.spotify.music" to "Spotify",
+        "org.mozilla.firefox" to "Firefox", "com.microsoft.emmx" to "Edge",
+        "com.google.android.apps.photos" to "Google Photos", "com.sec.android.gallery3d" to "Gallery",
+        "com.google.android.apps.docs" to "Drive", "com.sec.android.app.myfiles" to "My Files",
+        "com.android.vending" to "Play Store", "com.google.android.apps.maps" to "Maps",
+        "com.github.android" to "GitHub", "com.reddit.frontpage" to "Reddit",
+        "com.netflix.mediaclient" to "Netflix", "tv.twitch.android.app" to "Twitch",
+        "com.google.android.calculator" to "Calculator", "com.sec.android.app.popupcalculator" to "Calculator",
         "com.android.settings" to "Settings", "com.ravenos.launcher" to "RavenOS")
     // The existing exact-label and burst/retirement admission remains authoritative.
     internal fun voiceApp(fact: Fact?): String? = fact?.takeIf {

@@ -46,7 +46,7 @@ object RavenGoblinBrain {
             marker.detail.split('|').containsAll(listOf("state:changed","raw_persist:false","cloud:false")))
             RavenScreenWatchService.eligibleTopic(marker.detail) else null
         val topicLine = eyeTopic?.let { RavenSceneVoice.topicLine(member.id,it) }
-        val allowed = (!attributedOnly || baseScene.text.isNotBlank() || voiceApp != null || topicLine != null) &&
+        val allowed = (!attributedOnly || baseScene.text.isNotBlank() || voiceApp != null || voiceFact?.kind == RavenMetaSceneOS.Kind.HOME || topicLine != null) &&
             RavenInterruptibilityOS.allow(context, marker, complex, hauntMode, quiet)
         // App-first on the first posted turn, then alternate with eligible media joins.
         val mediaTurn = voiceApp == null || RavenMetaSceneOS.appMediaTurn()
@@ -72,28 +72,35 @@ object RavenGoblinBrain {
         val eyeVoice = allowed && voiceFact?.kind == RavenMetaSceneOS.Kind.MOTION &&
             "VISUAL_CHANGE" in marker.tags && marker.detail.split('|').containsAll(listOf("state:changed","raw_persist:false","cloud:false")) &&
             RavenScreenWatchService.canReadPreview()
+        val turns = RavenSitcomDirectorOS.motifCount(member.id, marker.key)
+        fun castLine() = RavenSceneVoice.castLine(member.id, marker.key, turns, voiceApp,
+            voiceFact?.count, voiceFact?.title)
         val voice = if (!allowed || !sense.trusted || quiet || "BOUNDARY" in marker.tags) null else when {
             topicLine != null -> topicLine
             liveTitle != null -> RavenSceneVoice.line(member.id, marker.key, voiceApp, liveTitle, null, complex.occurrence)
-            joined != null -> null // retain the existing historical-report join and its proof
+            joined != null -> null
+            baseScene.family == "META_ATTRIBUTED_ALERT" || baseScene.family == "META_ATTRIBUTED_SWITCH" -> castLine()
             voiceApp != null && marker.key == "APP_ENTER" && complex.occurrence > 0 -> {
                 val stage = RavenSitcomDirectorOS.officeStage(android.os.SystemClock.elapsedRealtime())
-                val count = RavenSitcomDirectorOS.motifCount(member.id, marker.key)
-                (if (stage != 0 || count % 4 != 3) RavenSceneVoice.officeLine(member.id,voiceApp,stage) else null)
-                    ?: RavenSceneVoice.line(member.id, marker.key, voiceApp, null, null, complex.occurrence)
+                (if (stage != 0 || turns % 4 != 3) RavenSceneVoice.officeLine(member.id,voiceApp,stage) else null)
+                    ?: (if (turns % 3 == 2) RavenSceneVoice.line(member.id,marker.key,voiceApp,null,null,complex.occurrence) else null)
+                    ?: castLine()
             }
-            voiceApp != null -> RavenSceneVoice.line(member.id, marker.key, voiceApp, null, null, complex.occurrence)
             voiceFact?.kind == RavenMetaSceneOS.Kind.MEDIA && voiceFact.state == "PLAYING" ->
-                RavenSceneVoice.line(member.id, marker.key, null, voiceFact.title, null, complex.occurrence)
-            eyeVoice -> RavenSceneVoice.line(member.id, marker.key, null, null, voiceFact?.count, complex.occurrence)
-            marker.key == "SYSTEM_DECK_OPENED" -> RavenSceneVoice.deck(member.id,
-                RavenSitcomDirectorOS.motifCount(member.id, marker.key),
+                (if (turns % 3 != 1) RavenSceneVoice.line(member.id,marker.key,null,voiceFact.title,null,complex.occurrence) else null)
+                    ?: castLine()
+            eyeVoice -> (if (turns % 3 == 2) RavenSceneVoice.line(member.id,marker.key,null,null,voiceFact?.count,complex.occurrence) else null)
+                ?: castLine()
+            voiceFact?.kind == RavenMetaSceneOS.Kind.HOME -> if (turns % 2 == 1) baseScene.text.ifBlank { castLine().orEmpty() } else castLine()
+            marker.key == "SYSTEM_DECK_OPENED" -> (if (turns % 4 == 3) null else RavenSceneVoice.deck(member.id,
+                turns - turns / 4,
                 RavenSitcomDirectorOS.motifCount("ATOM", marker.key) > 0 &&
-                    RavenSitcomDirectorOS.sceneComedyAllowed("ATOM", marker.key))
+                    RavenSitcomDirectorOS.sceneComedyAllowed("ATOM", marker.key))) ?: castLine()
             else -> null
         }?.takeIf { it.length <= 196 }
         val liveVoice = voice != null && liveTitle != null
         val fusedScene = if (voice != null) RavenMetaSceneOS.Beat(voice, when {
+            baseScene.family == "META_ATTRIBUTED_ALERT" || baseScene.family == "META_ATTRIBUTED_SWITCH" -> baseScene.family
             topicLine != null -> "META_ATTRIBUTED_EYE_TOPIC"
             liveVoice -> "META_ATTRIBUTED_LIVE_MEDIA"
             eyeVoice -> "META_ATTRIBUTED_EYE_VOICE"
@@ -108,7 +115,7 @@ object RavenGoblinBrain {
         // Historical comedy is downstream of current admission. Protect exact retired
         // app-burst receipts. Joined scenes keep their exact family and sensor-specific revalidation.
         val fact = if (attributedOnly && allowed) RavenMetaSceneOS.observe(marker, complex) else null
-        val protectedScene = fact == null ||
+        val protectedScene = fact == null || fusedScene.family in setOf("META_ATTRIBUTED_ALERT","META_ATTRIBUTED_SWITCH") ||
             (marker.key == "APP_ENTER" && voice != null && RavenSceneVoice.postedStage(member.id,voice) >= 0) ||
             (fact.kind == RavenMetaSceneOS.Kind.APP && (fact.count >= 4 || fact.visits > 0)) ||
             (fact.kind == RavenMetaSceneOS.Kind.MEDIA && fact.state != "PLAYING")
@@ -221,6 +228,9 @@ object RavenGoblinBrain {
                 "GOBLIN" -> listOf("KYU","PAIMON","ATOM","JOKER","LILITH","NYX","YORI","SYLPH")
                 "BUILD" -> listOf("ATOM","THOR","PAIMON","KYU","JOKER")
                 "MUSIC" -> listOf("SYLPH","YORI","KYU","NYX","JOKER")
+                "ANIMATION" -> listOf("KYU","ATOM","EDISON","SYLPH","MYSTRA")
+                "GAME" -> listOf("NEO","JOKER","THOR","AYRE","NYX")
+                "SHOW" -> listOf("YORI","LUMA","JOKER","PAIMON","ERIS")
                 "DIALOGUE" -> listOf("KYU","PAIMON","JOKER","LILITH","ATOM")
                 else -> listOf("PAIMON", "SYLPH", "NEO", "NYX", "MYSTRA", "JOKER")
             }
@@ -269,7 +279,7 @@ object RavenGoblinBrain {
             packet.lootGene.isNotBlank() && packet.dialogue.contains(packet.lootGene))
             RavenSitcomDirectorOS.markGenePosted(packet.markerId,member.id,packet.lootEvent,
                 packet.lootReceiver,packet.lootGene)
-        if (packet.sourceTrusted && packet.dialogueFamily in setOf("META_ATTRIBUTED_VOICE",
+        if (packet.sourceTrusted && packet.dialogueFamily in setOf("META_ATTRIBUTED_ALERT","META_ATTRIBUTED_SWITCH","META_ATTRIBUTED_VOICE",
             "META_ATTRIBUTED_LIVE_MEDIA","META_ATTRIBUTED_EYE_VOICE","META_ATTRIBUTED_EYE_TOPIC","META_CHARACTER_VOICE"))
             RavenSitcomDirectorOS.markScenePosted(packet.markerId,member.id,event,
                 if (event == "APP_ENTER" && packet.dialogueFamily == "META_ATTRIBUTED_VOICE")

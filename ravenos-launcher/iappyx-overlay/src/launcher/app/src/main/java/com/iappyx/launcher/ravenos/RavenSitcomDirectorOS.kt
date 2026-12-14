@@ -160,7 +160,7 @@ internal object RavenSitcomDirectorOS {
     @Synchronized fun markScenePosted(marker: String, owner: String, event: String,
                                       stage: Int = -1, now: Long = 0L) {
         if (marker.isBlank() || owner.isBlank() ||
-            (event !in events && event != "SYSTEM_DECK_OPENED") || !geneMarkers.add(marker)) return
+            (event !in events && event != "SYSTEM_DECK_OPENED" && event != "NOTIFICATION_POSTED") || !geneMarkers.add(marker)) return
         while (geneMarkers.size > 96) geneMarkers.remove(geneMarkers.first())
         if (event == "APP_ENTER" && stage in 0..2) {
             officeBeat = if (stage == officeStage(now)) (stage+1)%3 else 0
