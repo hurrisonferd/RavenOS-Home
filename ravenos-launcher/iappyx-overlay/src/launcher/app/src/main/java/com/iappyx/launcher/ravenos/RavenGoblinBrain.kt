@@ -20,6 +20,7 @@ object RavenGoblinBrain {
         quiet: Boolean,
         hauntMode: RavenHauntMode,
         record: Boolean = true,
+        freshSignal: Boolean = false,
     ): Result {
         val marker = RavenMarkerBus.emit(context, signal, detail)
         val complex = RavenComplexEventOS.analyze(context, marker)
@@ -32,7 +33,11 @@ object RavenGoblinBrain {
         val member = cast(context, marker, complex, manualOwner, quiet)
         val meta = if (attributedOnly) null else RavenMetaCommentaryOS.compose(context, member, marker, complex, episode)
         val sceneBeat = if (attributedOnly) null else RavenMetaGoblinDialogueOS.select(context, member, marker, complex, episode)
-        val baseScene = RavenMetaSceneOS.compose(context, member, marker, complex, callback)
+        val ambient = freshSignal && sense.trusted && !quiet && marker.source == "ANDROID" && "BOUNDARY" !in marker.tags
+        val baseScene = RavenMetaSceneOS.compose(context, member, marker, complex, callback,
+            foreground = ambient && hauntMode.foregroundRouting && signal in setOf("FOREGROUND_APP","FOREGROUND_USAGE","APP_LAUNCH"),
+            alerts = ambient && hauntMode.notificationRouting && signal == "NOTIFICATION_SENSE",
+            eye = ambient && marker.key == "SCREEN_VISUAL" && RavenScreenWatchService.canReadPreview())
         val voiceFact = if (attributedOnly && sense.trusted && !quiet && marker.source == "ANDROID")
             RavenMetaSceneOS.observe(marker, complex) else null
         val voiceApp = RavenMetaSceneOS.voiceApp(voiceFact)
@@ -43,7 +48,9 @@ object RavenGoblinBrain {
         val topicLine = eyeTopic?.let { RavenSceneVoice.topicLine(member.id,it) }
         val allowed = (!attributedOnly || baseScene.text.isNotBlank() || voiceApp != null || topicLine != null) &&
             RavenInterruptibilityOS.allow(context, marker, complex, hauntMode, quiet)
-        val joined = if (allowed && attributedOnly && sense.trusted && !quiet &&
+        // App-first on the first posted turn, then alternate with eligible media joins.
+        val mediaTurn = voiceApp == null || RavenMetaSceneOS.appMediaTurn()
+        val joined = if (mediaTurn && allowed && attributedOnly && sense.trusted && !quiet &&
             ((marker.key in setOf("APP_ENTER", "HOME_ENTER") &&
                 RavenMediaSessionSenseOS.canUseAmbientReport(context)) ||
                 (marker.key == "SCREEN_VISUAL" && RavenScreenWatchService.isActive(context)))) {
@@ -58,7 +65,8 @@ object RavenGoblinBrain {
             } else null
         } else null
         // Use a fresh, permission-checked player observation instead of extending a stale marker.
-        val liveTitle = if (allowed && voiceFact != null && marker.key in setOf("APP_ENTER","HOME_ENTER") &&
+        val liveTitle = if (allowed && voiceFact != null &&
+            mediaTurn && marker.key in setOf("APP_ENTER","HOME_ENTER") &&
             (voiceApp != null || voiceFact.kind == RavenMetaSceneOS.Kind.HOME))
             RavenMediaSessionSenseOS.ambientPlayingTitle(context) else null
         val eyeVoice = allowed && voiceFact?.kind == RavenMetaSceneOS.Kind.MOTION &&

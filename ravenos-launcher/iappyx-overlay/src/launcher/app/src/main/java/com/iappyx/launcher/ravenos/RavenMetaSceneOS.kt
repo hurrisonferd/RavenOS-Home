@@ -17,6 +17,14 @@ object RavenMetaSceneOS {
     // Session-only, exact posted stinger target. Posting is not proof of perception.
     internal data class PostedBit internal constructor(val markerId: String, val owner: String,
         val subject: String, val postedAt: Long)
+    // A posted app-only beat earns one chance to join music. Never store the package or title.
+    @Volatile private var mediaTurn = false
+    internal fun appMediaTurn(): Boolean = mediaTurn
+    @Synchronized internal fun noteAppPost(key: String, family: String, spoken: Boolean) {
+        if (key == "APP_ENTER" && spoken) {
+            mediaTurn = family != "META_ATTRIBUTED_LIVE_MEDIA" && family != "META_ATTRIBUTED_SCENE_JOIN"
+        }
+    }
     private var postedBit: PostedBit? = null
     private var retirement: Pair<Any, PostedBit>? = null
     private const val KYU_APP_STINGER = " Clipboard cardio! ♡"
@@ -45,7 +53,7 @@ object RavenMetaSceneOS {
         if (token != null && retirement?.first === token) retirement = null
     }
 
-    @Synchronized internal fun clearPostedBit() { postedBit = null }
+    @Synchronized internal fun clearPostedBit() { postedBit = null; mediaTurn = false }
 
     @Synchronized private fun retired(owner: String, subject: String?): Boolean =
         retirement?.second?.let { it.owner == owner && it.subject == subject } == true
@@ -71,6 +79,9 @@ object RavenMetaSceneOS {
         marker: RavenMarkerBus.Marker,
         complex: RavenComplexEventOS.Result,
         callback: RavenCallbackMemoryOS.Callback,
+        foreground: Boolean = false,
+        alerts: Boolean = false,
+        eye: Boolean = false,
     ): Beat {
         if (complex.occurrence <= 0) return Beat("", "")
         // Recurrence counts remain in evidence. A diagnostic sentence must never displace the cast.
@@ -79,9 +90,46 @@ object RavenMetaSceneOS {
         // Transient OS chrome is still observed and retained as marker evidence, but does not earn a spoken beat.
         if (fact.kind in setOf(Kind.APP, Kind.WINDOW) && fact.label in transientPackages) return Beat("", "")
         // A routine observation is evidence, not an obligation to interrupt.
-        if (fact.kind == Kind.WINDOW || fact.kind == Kind.NOTIFICATION) return Beat("", "")
-        if (fact.kind == Kind.APP && fact.label !in friendlyPackages) return Beat("", "")
-        if (fact.kind == Kind.MOTION && fact.count < 45) return Beat("", "")
+        if (fact.kind == Kind.WINDOW) return Beat("", "")
+        if (fact.kind == Kind.NOTIFICATION) {
+            if (!alerts || fact.state != "posted" || fact.label == null ||
+                fact.label in transientPackages || fact.label.startsWith("com.ravenos.launcher") ||
+                "ATTENTION" !in marker.tags) return Beat("", "")
+            val fields = marker.detail.split('|')
+            // Only ranked, interrupting posts. Never interpolate a label, channel, title or body.
+            val required = listOf("state:posted","alerting:true","matches_filter:true","ambient:false","ongoing:false")
+            if (required.any { token -> fields.singleOrNull { it.substringBefore(':') == token.substringBefore(':') } != token })
+                return Beat("", "")
+            val line = when (member.id) {
+                "KYU" -> "A notification! Whoever installed a doorbell in my office, we need to talk. ♡"
+                "ATOM" -> "Dad, a notification. I think the doorbell is the loudest component by volume."
+                "PAIMON" -> "A notification arrived. I admire its confidence in its own importance."
+                "NYX" -> "A notification. I'm letting the couch answer."
+                "JOKER" -> "A notification just slid under the door. We live in a phone. Who built a door?"
+                "QIRA" -> "A notification arrived. The envelope stays sealed."
+                else -> if (complex.occurrence % 2 == 0) "Another notification. The inbox has learned to knock."
+                    else "A notification just knocked on the glass."
+            }
+            return Beat(line, "META_ATTRIBUTED_ALERT")
+        }
+        if (fact.kind == Kind.APP && fact.label !in friendlyPackages) {
+            if (!foreground || fact.label == null || fact.label.startsWith("com.ravenos.launcher"))
+                return Beat("", "")
+            val line = when (member.id) {
+                "KYU" -> "App switch! I just got the little nameplate straight. ♡"
+                "ATOM" -> "Dad, the app changed. I'm putting the office on a swivel."
+                "NYX" -> "Different app. Same couch. Excellent."
+                "JOKER" -> "The app changed. I was halfway through haunting the last one."
+                "PAIMON" -> "Another app. Shall we take the unanswered question with us?"
+                else -> if (complex.occurrence % 2 == 0) "App change. Our little ghost gets a new address."
+                    else "A new app takes the stage. The office sneaks in through the side door."
+            }
+            return Beat(line, "META_ATTRIBUTED_SWITCH")
+        }
+        if (fact.kind == Kind.MOTION && fact.count < 45 &&
+            !(eye && fact.count >= 18 && "VISUAL_CHANGE" in marker.tags &&
+              marker.detail.split('|').containsAll(listOf("state:changed","cloud:false","raw_persist:false"))))
+            return Beat("", "")
         if (fact.kind == Kind.MEDIA && fact.state in setOf("BUFFERING", "CONNECTING")) return Beat("", "")
         if (fact.kind in setOf(Kind.MEDIA_FLAG, Kind.EYE_STATE, Kind.OCR_STATUS)) return Beat("", "")
         if (fact.kind == Kind.APP && fact.visits > 0 && member.id != "KYU") return Beat("", "")

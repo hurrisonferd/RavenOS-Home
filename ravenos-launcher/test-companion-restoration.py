@@ -59,7 +59,39 @@ fun main(args:Array<String>) {
   expect(beat(owner,"NOTIFICATION_POSTED","source:unknown").text.isEmpty(),"unattributed notification")
  }
  if(!baseline){
-  val greetings=owners.map{beat(it,"HOME_ENTER","").text}
+  fun admitted(key:String,detail:String,tags:Set<String> = emptySet(),enabled:Boolean=true) =
+    RavenMetaSceneOS.compose(ctx,RavenOfficeMember("KYU"),RavenMarkerBus.Marker("id",key,detail,tags),
+        RavenComplexEventOS.Result(1,emptySet(),0),callback,enabled,enabled,enabled)
+val pkg="package:org.example.privateapp"
+val alert=pkg+"|state:posted|matches_filter:true|alerting:true|ambient:false|ongoing:false|title:SECRET|body:SECRET"
+val attention=setOf("ATTENTION")
+val bell=admitted("NOTIFICATION_POSTED",alert,attention)
+expect(bell.text.contains("notification") && "SECRET" !in bell.text && "privateapp" !in bell.text,"metadata only")
+for(field in listOf("ambient:false","ongoing:false","matches_filter:true","alerting:true","state:posted"))
+    expect(admitted("NOTIFICATION_POSTED",alert.replace(field,""),attention).text.isEmpty(),field)
+expect(admitted("NOTIFICATION_POSTED",alert+"|alerting:false",attention).text.isEmpty(),"ambiguous ranking")
+expect(admitted("NOTIFICATION_POSTED",alert,attention,false).text.isEmpty(),"disabled")
+expect(admitted("NOTIFICATION_REMOVED",alert,attention).text.isEmpty(),"removal")
+expect(admitted("NOTIFICATION_POSTED",alert.replace("org.example.privateapp","com.ravenos.launcher.kyu"),attention).text.isEmpty(),"self alert")
+val swap=admitted("APP_ENTER","app:SECRET|"+pkg)
+expect(swap.text.isNotBlank() && "SECRET" !in swap.text && "privateapp" !in swap.text,"anonymous switch")
+expect(admitted("APP_ENTER",pkg,setOf("BOUNDARY")).text.isEmpty(),"boundary")
+expect(admitted("APP_ENTER","package:com.android.systemui").text.isEmpty(),"chrome")
+val motion="state:changed|motion:18|cloud:false|raw_persist:false"
+expect(admitted("SCREEN_VISUAL",motion,setOf("VISUAL_CHANGE")).text.contains("18%"),"eye change")
+expect(admitted("SCREEN_VISUAL",motion,setOf("VISUAL_CHANGE"),false).text.isEmpty(),"inactive")
+expect(admitted("SCREEN_VISUAL",motion.replace("18","17"),setOf("VISUAL_CHANGE")).text.isEmpty(),"noise")
+RavenMetaSceneOS.clearPostedBit()
+expect(!RavenMetaSceneOS.appMediaTurn(),"app first")
+RavenMetaSceneOS.noteAppPost("APP_ENTER","META_ATTRIBUTED_VOICE",false)
+expect(!RavenMetaSceneOS.appMediaTurn(),"silent does not advance")
+for(family in listOf("META_ATTRIBUTED_LIVE_MEDIA","META_ATTRIBUTED_SCENE_JOIN")){
+    RavenMetaSceneOS.noteAppPost("APP_ENTER","META_ATTRIBUTED_VOICE",true)
+    expect(RavenMetaSceneOS.appMediaTurn(),"app allows soundtrack")
+    RavenMetaSceneOS.noteAppPost("APP_ENTER",family,true)
+    expect(!RavenMetaSceneOS.appMediaTurn(),"soundtrack returns turn to app")
+}
+val greetings=owners.map{beat(it,"HOME_ENTER","").text}
   expect(greetings.toSet().size==owners.size && greetings.none{it.isBlank()||it.contains("reported",true)},"natural distinct home greetings")
   for(owner in owners){
    expect(beat(owner,"APP_ENTER","package:com.example.unknown").text.isEmpty(),"unknown app stays silent")

@@ -38,7 +38,7 @@ object RavenInterruptibilityOS {
         val minimum = when (haunt) {
             RavenHauntMode.CALM -> 7
             RavenHauntMode.LIVED_IN -> 5
-            RavenHauntMode.HAUNTED -> 3
+            RavenHauntMode.HAUNTED -> if (marker.key == "APP_ENTER") 2 else 3
             RavenHauntMode.FERAL -> 2
             RavenHauntMode.APOCALYPSE -> 0
         }

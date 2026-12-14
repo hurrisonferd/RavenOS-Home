@@ -129,11 +129,11 @@ class RavenOfficeBarService : Service() {
         }
 
         if (!prefs.getBoolean(KEY_ENABLED, false)) return START_NOT_STICKY
-        dispatchCommentary()
+        dispatchCommentary(action == ACTION_SIGNAL)
         return START_STICKY
     }
 
-    private fun dispatchCommentary() {
+    private fun dispatchCommentary(freshSignal: Boolean) {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val signal = prefs.getString(KEY_SIGNAL, "HOME") ?: "HOME"
         val detail = prefs.getString(KEY_DETAIL, "") ?: ""
@@ -150,6 +150,8 @@ class RavenOfficeBarService : Service() {
             quiet = quiet,
             hauntMode = hauntMode,
             record = false,
+            freshSignal = freshSignal && getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == false &&
+                getSystemService(android.os.PowerManager::class.java)?.isInteractive == true,
         )
         val member = brain.member
         val reaction = brain.packet
@@ -176,7 +178,9 @@ class RavenOfficeBarService : Service() {
                     RavenMediaSessionSenseOS.ambientPlayingTitle(this) == candidate.liveMediaTitle
                 "META_ATTRIBUTED_EYE_TOPIC" -> RavenMarkerBus.recent(this,64).lastOrNull()?.id == candidate.markerId &&
                     RavenScreenWatchService.eligibleTopic(candidate.detail) != null
-                "META_ATTRIBUTED_EYE_VOICE" -> RavenMarkerBus.recent(this,64).lastOrNull()?.id == candidate.markerId &&
+                "META_ATTRIBUTED_ALERT" -> RavenHauntModeStore.get(this).notificationRouting && !quiet
+                "META_ATTRIBUTED_SWITCH" -> RavenHauntModeStore.get(this).foregroundRouting && !quiet
+                "META_ATTRIBUTED_MOTION", "META_ATTRIBUTED_EYE_VOICE" -> RavenMarkerBus.recent(this,64).lastOrNull()?.id == candidate.markerId &&
                     RavenScreenWatchService.canReadPreview()
                 else -> true
             }
@@ -206,6 +210,8 @@ class RavenOfficeBarService : Service() {
             RavenMetaSceneOS.notePostedBit(packet.markerId, packet.owner, packet.dialogueFamily,
                 packet.detail, packet.dialogue, android.os.SystemClock.elapsedRealtime())
             val postedMarker = requireNotNull(marker)
+            RavenMetaSceneOS.noteAppPost(postedMarker.key, packet.dialogueFamily,
+                freshSignal && packet.sourceTrusted && !quiet && ambient && packet.interruptible)
             RavenGoblinBrain.settlePostedCast(this, packet, manual, quiet, postedMarker)
             RavenKyuOverlay.posted(postedMarker.key, postedMarker.tags, packet.visualState,
                 "APP_SWITCH_BURST" in packet.complexTags, packet.sourceTrusted, quiet,
